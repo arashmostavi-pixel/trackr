@@ -30,7 +30,8 @@ export async function setFindingStatusAction(formData: FormData) {
     await tx.insert(schema.insightFindingEvent).values({ orgId: ctx.orgId, findingId: row.id, fromStatus: row.status, toStatus: status, note: String(formData.get("note") ?? "") || null });
   });
   revalidatePath("/insights");
-  redirect(String(formData.get("back") || "/insights"));
+  const back = String(formData.get("back") ?? "");
+  redirect(back === "/insights?dismissed=1" ? back : "/insights");
 }
 
 /** Saves one rule's switch and thresholds for this organization. Out-of-range values fall back to the default. */

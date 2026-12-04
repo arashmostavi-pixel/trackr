@@ -6,6 +6,10 @@ import { twoFactor } from "better-auth/plugins";
 import { authDb } from "./db";
 
 function build() {
+  const secret = process.env.BETTER_AUTH_SECRET ?? "";
+  if (process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build" && secret.length < 32) {
+    throw new Error("BETTER_AUTH_SECRET must be set to at least 32 random characters in production");
+  }
   return betterAuth({
     appName: "Trackr",
     baseURL: process.env.BETTER_AUTH_URL,

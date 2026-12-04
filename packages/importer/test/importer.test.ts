@@ -96,6 +96,9 @@ describe("rent-roll template", () => {
     expect(codes).toContain("7:warning:personal_id_dropped");
     const csv = issuesToCsv(v.issues);
     expect(csv).toContain("bad_period");
+    const hostile = issuesToCsv([{ rowNo: 1, column: "=cmd()", severity: "error", code: "x", message: "+1+1", raw: {} }]);
+    expect(hostile).toContain(`"'=cmd()"`);
+    expect(hostile).toContain(`"'+1+1"`);
     expect(csv).not.toContain("1800101123456".slice(0, 13) + '"'); // the report shows the row, never as a stored value
   });
 

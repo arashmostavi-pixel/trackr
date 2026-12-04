@@ -165,7 +165,8 @@ export function validateRows(
 
 /** The downloadable error report. */
 export function issuesToCsv(issues: RowIssue[]): string {
-  const q = (s: string) => `"${s.replace(/"/g, '""')}"`;
+  // A leading = + - @ would be run as a formula by spreadsheet programs; neutralise it.
+  const q = (s: string) => `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
   const lines = [["row", "severity", "column", "code", "message", "row content"].map(q).join(",")];
   for (const i of issues) {
     lines.push([String(i.rowNo), i.severity, i.column ?? "", i.code, i.message, Object.entries(i.raw).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join(" | ")].map(q).join(","));
