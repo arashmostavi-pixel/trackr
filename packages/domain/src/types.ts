@@ -138,6 +138,11 @@ export interface CapexRow {
 export interface Dataset {
   asOf: string;
   currency: string;
+  /**
+   * False until the organization has recorded at least one payment. Collection, arrears and
+   * payment-behaviour figures are then not computed: every charge would look unpaid.
+   */
+  tracksPayments: boolean;
   properties: PropertyRow[];
   units: UnitRow[];
   leases: LeaseRow[];

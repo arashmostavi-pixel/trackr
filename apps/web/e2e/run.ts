@@ -100,6 +100,7 @@ async function rentRollFile(): Promise<string> {
     [3, "E2E", "Gama Soft SRL", "RO90000030", "540 MP.", "2882 EUR", null, 4.97, 2882, "30.01.2007-312.12.20231", null],
     [4, "E2E", "Ion Exemplu", "1800101123456", 23, 76, 37, "3,3", 113, "31.12.2027", null],
     [5, "E2E", "Beta Retail SA", 90000022, 142, 540, 156, 3.8, 696, "31.12.2027", null],
+    [6, "E2E", "Liber", null, "75 MP", null, null, null, null, null, null],
     [null, null, null, null, "Total", "Total", "Total", "Total", "Total"],
   ]);
   const path = join(tmpdir(), `e2e-rent-roll-${Date.now()}.xlsx`);
@@ -192,21 +193,22 @@ async function main() {
       await page.click('button:has-text("Upload and map columns")');
       await page.waitForURL(/\/import\/[0-9a-f-]{36}/);
       assert.equal(await page.locator('select[name="map_rent"]').inputValue(), "5", "rent column guessed");
-      assert.equal(await page.locator(".kpi .val").first().innerText(), "4", "4 valid rows");
+      assert.equal(await page.locator(".kpi .val").first().innerText(), "5", "5 valid rows");
       assert.ok((await page.locator("text=cannot be read").count()) >= 1, "the unreadable date is reported");
       await page.click('button:has-text("Apply import")');
       await page.waitForURL(/done=1/);
       const notice = await page.locator(".notice.ok").innerText();
-      if (round === 1) assert.match(notice, /4 new, 0 updated, 0 unchanged; \d tenants and 4 units created/);
+      if (round === 1) assert.match(notice, /4 new, 0 updated, 0 unchanged; \d tenants and 5 units created\. 1 vacant units/);
       else assert.match(notice, /0 new, 0 updated, 4 unchanged; 0 tenants and 0 units created/);
     }
     step("a rent roll imports, and importing it again changes nothing");
     await page.click(".notice.ok a.link");
     await page.waitForSelector(".stack .u");
-    assert.equal(await page.locator(".stack .u").count(), 4);
+    assert.equal(await page.locator(".stack .u").count(), 5);
+    assert.equal(await page.locator(".stack .u.vacant").count(), 1);
     const body = await page.locator("body").innerText();
     assert.ok(!body.includes("1800101123456"), "the personal ID number is nowhere on the page");
-    step("the imported property shows its 4 units; the personal ID was not stored");
+    step("the imported property shows 4 let units and 1 vacant; the personal ID was not stored");
     const [errorsCsv] = await Promise.all([page.waitForEvent("download"), page.goBack().then(() => page.click("a:has-text('Download error report')"))]);
     assert.match(errorsCsv.suggestedFilename(), /^import-errors-.*\.csv$/);
     step("the error report downloads");
@@ -226,6 +228,47 @@ async function main() {
     await page.waitForURL(/deleted=1/);
     assert.equal(await page.locator("tr:has-text('E2E Manual Tenant SRL')").count(), 0);
     step("a record can be created, edited and deleted by hand");
+
+    console.log("collections");
+    await page.goto(`${BASE}/collections`);
+    const unpaid = Number((await page.locator(".kpi .val").first().innerText()).replace(/\D/g, ""));
+    assert.ok(unpaid > 3, "unpaid charges listed");
+    await page.locator('input[name="chargeId"]').nth(0).check();
+    await page.locator('input[name="chargeId"]').nth(1).check();
+    await page.click("button:has-text('Record ticked charges as paid')");
+    await page.waitForSelector("text=2 charges recorded as paid");
+    assert.equal(Number((await page.locator(".kpi .val").first().innerText()).replace(/\D/g, "")), unpaid - 2);
+    step("charges can be recorded as paid");
+
+    console.log("members");
+    const memberEmail = `member-${randomUUID().slice(0, 8)}@example.test`;
+    await page.goto(`${BASE}/settings`);
+    await page.fill('form:has(input[name="email"]) input[name="name"]', "E2E Member");
+    await page.fill('form:has(input[name="email"]) input[name="email"]', memberEmail);
+    await page.selectOption('form:has(input[name="email"]) select[name="role"]', "accountant");
+    await page.fill('form:has(input[name="email"]) input[name="password"]', "short");
+    await page.click('form:has(input[name="email"]) button[type="submit"]');
+    await page.waitForSelector("text=initial password of at least 12");
+    await page.fill('form:has(input[name="email"]) input[name="name"]', "E2E Member");
+    await page.fill('form:has(input[name="email"]) input[name="email"]', memberEmail);
+    await page.selectOption('form:has(input[name="email"]) select[name="role"]', "accountant");
+    await page.fill('form:has(input[name="email"]) input[name="password"]', PASSWORD);
+    await page.click('form:has(input[name="email"]) button[type="submit"]');
+    await page.waitForSelector(`tr:has-text('${memberEmail}')`);
+    const mctx = await newContext(browser);
+    const mp = await mctx.newPage();
+    await signInOk(mp, memberEmail, PASSWORD);
+    await mp.waitForSelector("h1:has-text('Portfolio overview')");
+    assert.equal(await mp.locator("nav a:has-text('Import')").count(), 1, "an accountant can import");
+    await mp.goto(`${BASE}/settings`);
+    assert.equal(await mp.locator("h2:has-text('Members')").count(), 0, "an accountant cannot manage members");
+    page.once("dialog", (d) => d.accept());
+    await page.click(`tr:has-text('${memberEmail}') button:has-text('Remove')`);
+    await page.waitForFunction((e) => !document.body.innerText.includes(e), memberEmail);
+    await mp.goto(`${BASE}/`);
+    await mp.waitForURL(/\/no-organization/);
+    await mctx.close();
+    step("an owner can add a member with a role and remove them; removal takes effect at once");
 
     console.log("share links");
     await page.goto(`${BASE}/settings`);

@@ -64,6 +64,7 @@ const GRID = [
   [4, "Demo 1", "Ion Exemplu", "1800101123456", 23, 76, 37, "3,3", 113, "31.12.2026", "20 PARCARE"],
   [5, "Demo 1", "Beta Retail SA", 90000022, 142, 540, 156, 3.8, 696, "31.12.2026", null],
   [6, "Demo 1", "Delta Fara Suprafata SRL", "123", "n/a", 500, null, null, 500, "31.12.2026", null],
+  [7, "Demo 1", "Liber", null, "75 MP", null, null, null, null, null, null],
   [null, null, null, null, "Total", "Total", "Total", "Total", "Total"],
   [null, null, null, null, null, null, null, null, 16991],
 ];
@@ -86,7 +87,8 @@ describe("rent-roll template", () => {
 
   it("validates rows, reports what it cannot read and skips totals", () => {
     const v = validateRows(sheet, mapping);
-    expect(v.rows.map((r) => r.rowNo)).toEqual([4, 5, 7, 8]);
+    expect(v.rows.map((r) => r.rowNo)).toEqual([4, 5, 7, 8, 10]);
+    expect(v.rows[4]).toMatchObject({ vacant: true, area: 75 });
     expect(v.skipped).toBe(2);
     expect(v.rows[0]).toMatchObject({ tenantName: "Alfa Farm SRL", taxId: "90000014", area: 108, rent: 2300, serviceCharge: 0, currency: "EUR", start: "2025-06-28", end: "2031-06-27" });
     expect(v.rows[2]).toMatchObject({ tenantName: "Ion Exemplu", taxId: null, naturalPerson: true, start: null, end: "2026-12-31", comment: "20 PARCARE" });
@@ -110,7 +112,7 @@ describe("rent-roll template", () => {
     for (const r of GRID) ws.addRow(r);
     const buf = new Uint8Array(await wb.xlsx.writeBuffer());
     const fromXlsx = toSheet(await readGrid("rentroll.xlsx", buf));
-    expect(validateRows(fromXlsx, guessMapping(fromXlsx.headers)).rows).toHaveLength(4);
+    expect(validateRows(fromXlsx, guessMapping(fromXlsx.headers)).rows).toHaveLength(5);
     await expect(readGrid("old.xls", buf)).rejects.toBeInstanceOf(UnsupportedFileError);
   });
 });
@@ -134,7 +136,8 @@ describe("applying a rent roll", () => {
     const count = (q: ReturnType<typeof sql>) => withOrg(db, ctx, async (tx) => Number((await tx.execute<{ n: number }>(q)).rows[0]!.n));
 
     const first = await withOrg(db, ctx, (tx) => applyRentRoll(tx, { orgId: ctx.orgId, propertyId, rows, asOf: "2026-06-01" }));
-    expect(first).toMatchObject({ created: 4, updated: 0, unchanged: 0, tenantsCreated: 3, unitsCreated: 4, failed: [] });
+    expect(first).toMatchObject({ created: 4, updated: 0, unchanged: 0, tenantsCreated: 3, unitsCreated: 5, vacantUnits: 1, failed: [] });
+    expect(await count(sql`select count(*)::int n from unit u where not exists (select 1 from lease_unit lu where lu.unit_id = u.id)`)).toBe(1);
     expect(await count(sql`select count(*)::int n from tenant where kind = 'natural_person' and tax_id is null`)).toBe(1);
 
     const again = await withOrg(db, ctx, (tx) => applyRentRoll(tx, { orgId: ctx.orgId, propertyId, rows, asOf: "2026-06-15" }));

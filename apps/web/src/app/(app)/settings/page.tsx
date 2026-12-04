@@ -2,11 +2,13 @@ import { schema } from "@trackr/db";
 import { desc, eq, isNull } from "drizzle-orm";
 import { cookies, headers } from "next/headers";
 import { ConfirmButton } from "@/components/client-bits";
+import { PasswordPanel } from "@/components/password-panel";
 import { TwoFactorPanel } from "@/components/two-factor-panel";
 import { inOrg, requireCtx } from "@/lib/context";
 import { date } from "@/lib/format";
 import { tr } from "@/lib/i18n";
 import { anonymiseTenantAction, createShareLinkAction, revokeShareLinkAction } from "./actions";
+import { addMemberAction, changeMemberAction, saveOrganizationAction } from "./member-actions";
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const ctx = await requireCtx();
@@ -23,11 +25,15 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     audit: ctx.canAdmin
       ? await tx.select({ id: schema.auditLog.id, at: schema.auditLog.at, actorId: schema.auditLog.actorId, entityType: schema.auditLog.entityType, entityId: schema.auditLog.entityId, action: schema.auditLog.action }).from(schema.auditLog).orderBy(desc(schema.auditLog.at)).limit(60)
       : [],
-    members: await tx.select({ id: schema.appUser.id, name: schema.appUser.name }).from(schema.appUser),
+    members: await tx.select({ id: schema.appUser.id, name: schema.appUser.name, email: schema.appUser.email, twoFactor: schema.appUser.twoFactorEnabled }).from(schema.appUser),
+    memberships: await tx.select().from(schema.membership).where(isNull(schema.membership.deletedAt)).orderBy(schema.membership.createdAt),
   }));
   const propertyName = new Map(data.properties.map((p) => [p.id, p.name]));
   const memberName = new Map(data.members.map((m) => [m.id, m.name]));
   const now = Date.now();
+  const userById = new Map(data.members.map((m) => [m.id, m]));
+  const roles = schema.memberRole.enumValues.filter((r) => r !== "owner" || ctx.role === "owner");
+  const str = (v: unknown) => (typeof v === "string" ? v : null);
 
   return (
     <>
@@ -43,6 +49,88 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <TwoFactorPanel enabled={ctx.twoFactorEnabled} />
         <p className="muted small" style={{ marginBottom: 0 }}>{ctx.email} · {ctx.role.replace(/_/g, " ")}</p>
       </section>
+      <section className="card" style={{ marginTop: 12 }}>
+        <header><h3>Password</h3></header>
+        <PasswordPanel />
+      </section>
+
+      {ctx.canAdmin && (
+        <>
+          <h2>Organization</h2>
+          <section className="card">
+            {sp.orgSaved === "1" && <div className="notice ok" role="status">✓</div>}
+            <form className="bar" action={saveOrganizationAction}>
+              <input type="text" name="name" defaultValue={ctx.orgName} maxLength={120} required aria-label="Organization name" style={{ minWidth: 260 }} />
+              <label htmlFor="orgLocale">{t("settings.language")}</label>
+              <select id="orgLocale" name="locale" defaultValue={ctx.locale}>
+                <option value="ro">Română</option>
+                <option value="en">English</option>
+              </select>
+              <button className="btn" type="submit">{t("action.save")}</button>
+            </form>
+          </section>
+
+          <h2 id="members">Members</h2>
+          <section className="card">
+            {str(sp.memberError) && <div className="notice err" role="alert">{str(sp.memberError)}</div>}
+            {sp.memberAdded === "new" && <div className="notice ok" role="status">Account created and added. Give them the initial password and ask them to change it under Settings.</div>}
+            {sp.memberAdded === "existing" && <div className="notice ok" role="status">This person already had an account and was added with their existing password.</div>}
+            {sp.memberSaved === "1" && <div className="notice ok" role="status">✓</div>}
+            <table className="tbl">
+              <thead><tr><th>Name</th><th>Email</th><th>Two-factor</th><th>Role</th><th /></tr></thead>
+              <tbody>
+                {data.memberships.map((m) => {
+                  const u = userById.get(m.userId);
+                  const self = m.userId === ctx.userId;
+                  const locked = self || (m.role === "owner" && ctx.role !== "owner");
+                  return (
+                    <tr key={m.id}>
+                      <td>{u?.name ?? "–"}{self && <span className="muted"> (you)</span>}</td>
+                      <td>{u?.email ?? "–"}</td>
+                      <td>{u?.twoFactor ? "on" : <span className="muted">off</span>}</td>
+                      <td>
+                        {locked ? (
+                          m.role.replace(/_/g, " ")
+                        ) : (
+                          <form className="bar" action={changeMemberAction}>
+                            <input type="hidden" name="membershipId" value={m.id} />
+                            <select name="role" defaultValue={m.role} aria-label="Role">
+                              {schema.memberRole.enumValues.filter((r) => r !== "owner" || ctx.role === "owner").map((r) => <option key={r} value={r}>{r.replace(/_/g, " ")}</option>)}
+                            </select>
+                            <button className="btn sm" type="submit" name="intent" value="role">{t("action.save")}</button>
+                          </form>
+                        )}
+                      </td>
+                      <td className="num">
+                        {!locked && (
+                          <form action={changeMemberAction}>
+                            <input type="hidden" name="membershipId" value={m.id} />
+                            <input type="hidden" name="intent" value="remove" />
+                            <ConfirmButton label="Remove" message="Remove this person from the organization? They lose access immediately." />
+                          </form>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <h3 style={{ marginTop: 16 }}>Add a member</h3>
+            <form className="bar" action={addMemberAction} style={{ marginTop: 8 }}>
+              <input type="text" name="name" placeholder="Name" aria-label="Name" maxLength={120} />
+              <input type="email" name="email" placeholder="Email" aria-label="Email" required />
+              <select name="role" defaultValue="viewer" aria-label="Role">
+                {roles.map((r) => <option key={r} value={r}>{r.replace(/_/g, " ")}</option>)}
+              </select>
+              <input type="password" name="password" placeholder="Initial password (12+), new accounts only" aria-label="Initial password" autoComplete="new-password" style={{ minWidth: 280 }} />
+              <button className="btn primary" type="submit">{t("action.new")}</button>
+            </form>
+            <p className="muted small" style={{ marginBottom: 0 }}>
+              Owner and asset manager administer the organization. Property manager and accountant enter and import data. Viewer is read-only (investors, banks).
+            </p>
+          </section>
+        </>
+      )}
 
       {ctx.canAdmin && (
         <>

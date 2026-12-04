@@ -73,7 +73,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
           <div className="notice">{t("share.invalid")}</div>
         )
       ) : (
-        <PortfolioView dash={dash} prev={null} compareLabel="" locale={locale} propertyHref={null} maskTenants={link.mask_tenant_names} />
+        <PortfolioView dash={dash} tracksPayments={ds.tracksPayments} prev={null} compareLabel="" locale={locale} propertyHref={null} maskTenants={link.mask_tenant_names} />
       )}
     </main>
   );

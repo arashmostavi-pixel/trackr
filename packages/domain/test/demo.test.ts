@@ -149,6 +149,21 @@ describe("insights engine", () => {
   });
 });
 
+describe("organizations that record no payments", () => {
+  it("show no collection or arrears figures and raise no payment findings, instead of calling everyone late", () => {
+    const quiet: Dataset = { ...ds, tracksPayments: false, openCharges: [], payStats: [] };
+    const d = computeDashboard(quiet);
+    expect(d.portfolio.collectionRate).toBeNull();
+    expect(d.portfolio.dso).toBeNull();
+    expect(d.portfolio.arrears.total).toBe(0);
+    expect(unitViews(quiet).some((u) => u.status === "arrears")).toBe(false);
+    expect(runInsights(quiet, [], d).some((f) => f.ruleKey === "payment_worsening")).toBe(false);
+    // Everything that does not depend on payments is unchanged.
+    expect(d.portfolio.passingRent).toBe(dash.portfolio.passingRent);
+    expect(d.portfolio.noiTtm).toBe(dash.portfolio.noiTtm);
+  });
+});
+
 describe("nightly job", () => {
   it("refreshes every organization and reports failures without stopping", async () => {
     const out = await runNightly(db, AS_OF);

@@ -34,6 +34,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       </div>
       <PortfolioView
         dash={dash}
+        tracksPayments={ds.tracksPayments}
         prev={prev}
         compareLabel={period.compareDate ? `vs ${date(period.compareDate, ctx.locale)}` : ""}
         locale={ctx.locale}

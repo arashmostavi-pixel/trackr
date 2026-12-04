@@ -36,6 +36,7 @@ export default async function ImportBatchPage({ params, searchParams }: { params
       {done && (
         <div className="notice ok" role="status">
           {t("import.done")}: {counts.created ?? 0} new, {counts.updated ?? 0} updated, {counts.unchanged ?? 0} unchanged; {counts.tenantsCreated ?? 0} tenants and {counts.unitsCreated ?? 0} units created.
+          {(counts.vacantUnits ?? 0) > 0 && ` ${counts.vacantUnits} vacant units.`}
           {(counts.failed ?? 0) > 0 && ` ${counts.failed} rows could not be applied (see the error report).`}{" "}
           {property && <Link className="link" href={`/properties/${property.id}`}>{property.name} →</Link>}
         </div>
@@ -125,14 +126,14 @@ export default async function ImportBatchPage({ params, searchParams }: { params
               {v.rows.slice(0, 25).map((r) => (
                 <tr key={r.rowNo}>
                   <td className="num muted">{r.rowNo}</td>
-                  <td>{r.tenantName}</td>
+                  <td>{r.vacant ? <span className="badge vacant">vacant</span> : r.tenantName}</td>
                   <td className="muted">{r.taxId ?? (r.naturalPerson ? "(person)" : "–")}</td>
                   <td className="muted">{r.unitCode ?? "auto"}</td>
                   <td className="num">{num(r.area, ctx.locale, 1)}</td>
                   <td className="num">{num(r.rent, ctx.locale, 2)} {r.currency}</td>
                   <td className="num">{num(r.serviceCharge, ctx.locale, 2)}</td>
                   <td>{date(r.start, ctx.locale)}</td>
-                  <td>{date(r.end, ctx.locale)}</td>
+                  <td>{r.vacant ? "–" : date(r.end, ctx.locale)}</td>
                 </tr>
               ))}
             </tbody>

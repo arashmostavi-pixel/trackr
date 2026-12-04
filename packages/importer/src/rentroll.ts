@@ -27,6 +27,9 @@ export const FIELDS: FieldDef[] = [
   { key: "comment", required: false, label: { en: "Comment", ro: "Comentarii" }, synonyms: ["comentarii", "observatii", "comments", "comment", "notes"] },
 ];
 
+/** Tenant-name cells that mean the space is empty. */
+const VACANT = /^(vacant|vacanta|liber|libera|spatiu liber|neinchiriat|neinchiriata|gol|empty|available|disponibil)$/i;
+
 export type Mapping = Partial<Record<FieldKey, number>>;
 
 /** Proposes a column for each field from the header names; computed columns are never proposed. */
@@ -64,6 +67,8 @@ export interface RentRollRow {
   start: string | null;
   end: string;
   comment: string | null;
+  /** A row that describes empty space: creates the unit, no tenant and no lease. */
+  vacant?: boolean;
 }
 
 export interface RowIssue {
@@ -108,6 +113,18 @@ export function validateRows(
       continue;
     }
     const errors: RowIssue[] = [];
+    if (VACANT.test(fold(name))) {
+      const vacantArea = parseNumber(get("area"));
+      if (vacantArea == null || vacantArea <= 0) {
+        issues.push({ rowNo: r.rowNo, column: col("area"), severity: "error", code: "bad_area", message: `Area "${cleanText(get("area"))}" is not a positive number`, raw });
+      } else {
+        rows.push({
+          rowNo: r.rowNo, tenantName: name, taxId: null, naturalPerson: false, unitCode: cleanText(get("unitCode")) || null, area: vacantArea,
+          rent: 0, serviceCharge: 0, currency: fallbackCurrency, start: null, end: "", comment: cleanText(get("comment")) || null, vacant: true,
+        });
+      }
+      continue;
+    }
     const issue = (severity: "error" | "warning", k: FieldKey, code: string, message: string) =>
       (severity === "error" ? errors : issues).push({ rowNo: r.rowNo, column: col(k), severity, code, message, raw });
 

@@ -12,7 +12,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { href: "/", label: t("nav.overview") },
     { href: "/properties", label: t("nav.properties") },
     { href: "/insights", label: t("nav.insights") },
-    ...(ctx.canWrite ? [{ href: "/import", label: t("nav.import") }, { href: "/data", label: t("nav.data") }] : []),
+    ...(ctx.canWrite ? [{ href: "/import", label: t("nav.import") }, { href: "/collections", label: t("nav.collections") }, { href: "/data", label: t("nav.data") }] : []),
     { href: "/settings", label: t("nav.settings") },
   ];
   const other = ctx.locale === "ro" ? "en" : "ro";

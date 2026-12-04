@@ -20,6 +20,7 @@ export interface ApplyResult {
   unchanged: number;
   tenantsCreated: number;
   unitsCreated: number;
+  vacantUnits: number;
   failed: { rowNo: number; message: string }[];
 }
 
@@ -36,7 +37,7 @@ export function rowKeys(rows: RentRollRow[]): Map<number, string> {
       out.set(r.rowNo, `u:${fold(r.unitCode)}`);
       continue;
     }
-    const tenant = r.taxId ?? fold(r.tenantName);
+    const tenant = r.vacant ? "vacant" : (r.taxId ?? fold(r.tenantName));
     const n = (seen.get(tenant) ?? 0) + 1;
     seen.set(tenant, n);
     out.set(r.rowNo, `t:${tenant}#${n}`);
@@ -49,7 +50,7 @@ export async function applyRentRoll(
   opts: { orgId: string; propertyId: string; rows: RentRollRow[]; asOf: string; batchId?: string },
 ): Promise<ApplyResult> {
   const { orgId, propertyId, rows, asOf } = opts;
-  const result: ApplyResult = { created: 0, updated: 0, unchanged: 0, tenantsCreated: 0, unitsCreated: 0, failed: [] };
+  const result: ApplyResult = { created: 0, updated: 0, unchanged: 0, tenantsCreated: 0, unitsCreated: 0, vacantUnits: 0, failed: [] };
 
   const [property] = await tx.select().from(s.property).where(eq(s.property.id, propertyId));
   if (!property) throw new Error("Property not found");
@@ -74,6 +75,21 @@ export async function applyRentRoll(
     try {
       // Each row is its own savepoint: one bad row does not undo the others.
       await tx.transaction(async (sp) => {
+        if (row.vacant) {
+          // Empty space: make sure the unit and its area exist; there is no tenant and no lease.
+          const vCode = row.unitCode ?? `VAC-${createHash("sha1").update(key).digest("hex").slice(0, 6).toUpperCase()}`;
+          let vUnit = unitByCode.get(fold(vCode));
+          if (!vUnit) {
+            const [u] = await sp.insert(s.unit).values({ orgId, propertyId, floorId: floor!.id, code: vCode, useType, lettable: true, positionIndex: unitByCode.size }).returning({ id: s.unit.id });
+            vUnit = u!.id;
+            unitByCode.set(fold(vCode), vUnit);
+            result.unitsCreated += 1;
+            await sp.insert(s.unitArea).values({ orgId, unitId: vUnit, glaSqm: money(row.area), validFrom: asOf });
+          }
+          result.vacantUnits += 1;
+          return;
+        }
+
         // tenant
         let tenantId = (row.taxId && tenantByTax.get(row.taxId)) || tenantByName.get(fold(row.tenantName));
         if (!tenantId) {

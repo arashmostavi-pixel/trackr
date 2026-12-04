@@ -8,6 +8,8 @@ import { Kpi, Tip } from "./kpi";
 
 export interface PortfolioViewProps {
   dash: Dashboard;
+  /** False until the organization records payments; the collection figures are then hidden. */
+  tracksPayments?: boolean;
   prev: Dashboard | null;
   compareLabel: string;
   locale: Locale;
@@ -18,7 +20,7 @@ export interface PortfolioViewProps {
   insightsHref?: string | null;
 }
 
-export function PortfolioView({ dash, prev, compareLabel, locale, propertyHref, maskTenants, findings, insightsHref }: PortfolioViewProps) {
+export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel, locale, propertyHref, maskTenants, findings, insightsHref }: PortfolioViewProps) {
   const t = tr(locale);
   const cur = dash.currency;
   const k = dash.portfolio;
@@ -102,6 +104,7 @@ export function PortfolioView({ dash, prev, compareLabel, locale, propertyHref, 
       </div>
 
       <h2>{t("overview.collection")}</h2>
+      {!tracksPayments && <div className="notice warn">{t("overview.noPayments")}</div>}
       <div className="grid g3">
         <div className="kpis c1">
           <Kpi {...base} metricKey="collectionRate" value={k.collectionRate} previous={cmp((x) => x.collectionRate)} />

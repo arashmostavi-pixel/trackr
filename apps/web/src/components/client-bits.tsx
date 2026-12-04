@@ -8,6 +8,24 @@ export function PrintButton({ label }: { label: string }) {
   );
 }
 
+/** Ticks or clears every checkbox with the given name in the surrounding form. */
+export function TickAll({ name, label }: { name: string; label: string }) {
+  return (
+    <label style={{ display: "inline-flex", gap: 6, alignItems: "center", color: "var(--ink)" }}>
+      <input
+        type="checkbox"
+        onChange={(e) => {
+          const form = e.currentTarget.closest("form");
+          form?.querySelectorAll<HTMLInputElement>(`input[type="checkbox"][name="${name}"]`).forEach((box) => {
+            box.checked = e.currentTarget.checked;
+          });
+        }}
+      />
+      {label}
+    </label>
+  );
+}
+
 /** A submit button that asks first; used for deletes and other irreversible actions. */
 export function ConfirmButton({ label, message, className = "btn danger sm" }: { label: string; message: string; className?: string }) {
   return (

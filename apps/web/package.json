@@ -9,7 +9,9 @@
     "start": "next start",
     "typecheck": "next typegen && tsc -p tsconfig.json",
     "demo-user": "tsx scripts/demo-user.ts",
-    "e2e": "tsx e2e/run.ts"
+    "e2e": "tsx e2e/run.ts",
+    "bootstrap": "tsx scripts/bootstrap.ts",
+    "set-password": "tsx scripts/set-password.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.29",

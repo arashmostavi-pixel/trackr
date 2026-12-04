@@ -18,6 +18,8 @@
     "demo:user": "pnpm --filter @trackr/web demo-user",
     "e2e": "pnpm --filter @trackr/web e2e",
     "jobs:nightly": "pnpm --filter @trackr/domain snapshot",
-    "docs:metrics": "pnpm --filter @trackr/domain docs"
+    "docs:metrics": "pnpm --filter @trackr/domain docs",
+    "bootstrap": "pnpm --filter @trackr/web bootstrap",
+    "user:password": "pnpm --filter @trackr/web set-password"
   }
 }
