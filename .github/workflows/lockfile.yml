@@ -1,0 +1,20 @@
+# Temporary: regenerates pnpm-lock.yaml where the SheetJS download site is reachable.
+name: lockfile
+on:
+  push:
+    branches: [xls-import]
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm install --no-frozen-lockfile --lockfile-only
+      - run: grep -n -A4 "xlsx@" pnpm-lock.yaml | head -30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lockfile
+          path: pnpm-lock.yaml

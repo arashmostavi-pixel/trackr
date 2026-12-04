@@ -13,7 +13,8 @@
   "dependencies": {
     "@trackr/db": "workspace:*",
     "drizzle-orm": "^0.45.2",
-    "exceljs": "^4.4.0"
+    "exceljs": "^4.4.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
