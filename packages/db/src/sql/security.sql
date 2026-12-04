@@ -85,8 +85,12 @@ BEGIN
       EXECUTE format(
         'CREATE TRIGGER trg_touch BEFORE INSERT OR UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION app.touch()', t);
       EXECUTE format('DROP TRIGGER IF EXISTS trg_audit ON public.%I', t);
-      EXECUTE format(
-        'CREATE TRIGGER trg_audit AFTER INSERT OR UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION app.audit()', t);
+      -- Derived data and logs are not audited: they are reproducible or are themselves a log.
+      IF t NOT IN ('metric_snapshot', 'raw_payload', 'sync_run', 'import_row_error',
+                   'share_link_access', 'insight_finding_event') THEN
+        EXECUTE format(
+          'CREATE TRIGGER trg_audit AFTER INSERT OR UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION app.audit()', t);
+      END IF;
     END IF;
   END LOOP;
 END $$;
@@ -121,3 +125,28 @@ DROP POLICY IF EXISTS user_update ON public.app_user;
 CREATE POLICY user_update ON public.app_user FOR UPDATE
   USING (id = app.current_user_id()) WITH CHECK (id = app.current_user_id());
 GRANT SELECT, INSERT, UPDATE ON public.app_user TO trackr_app;
+
+-- Global reference data (no org_id): readable by everyone, written by the sync worker.
+DO $$
+DECLARE
+  t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['fx_rate', 'reference_rate'] LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format('DROP POLICY IF EXISTS reference_all ON public.%I', t);
+    EXECUTE format('CREATE POLICY reference_all ON public.%I USING (true) WITH CHECK (true)', t);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE ON public.%I TO trackr_app', t);
+  END LOOP;
+END $$;
+
+-- A unit cannot be let twice for overlapping periods (soft-deleted rows excluded).
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'lease_unit_no_overlap') THEN
+    ALTER TABLE public.lease_unit ADD CONSTRAINT lease_unit_no_overlap
+      EXCLUDE USING gist (unit_id WITH =, daterange(from_date, to_date, '[]') WITH &&)
+      WHERE (deleted_at IS NULL);
+  END IF;
+END $$;

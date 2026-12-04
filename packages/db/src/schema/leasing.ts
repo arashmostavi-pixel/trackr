@@ -101,6 +101,9 @@ export const leaseUnit = pgTable(
     leaseVersionId: uuid("lease_version_id").notNull(),
     unitId: uuid("unit_id").notNull(),
     areaSqm: area("area_sqm").notNull(),
+    /** Occupation period. A database constraint forbids two overlapping periods on one unit. */
+    fromDate: date("from_date").notNull(),
+    toDate: date("to_date").notNull(),
   },
   (t) => [
     unique().on(t.orgId, t.leaseVersionId, t.unitId),

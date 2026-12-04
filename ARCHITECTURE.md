@@ -56,12 +56,30 @@ framework-free packages that both processes call.
 - Personal ID numbers (CNP) are never stored.
 - A new organization starts empty. Demo data lives only in a separate, fictional organization.
 
-## Schema so far
+## Schema
 
-Identity: `organization`, `app_user`, `membership`, `audit_log`.
-Assets: `legal_entity`, `portfolio`, `portfolio_property`, `property`, `building`, `floor`, `unit`, `unit_area`.
-Leasing: `tenant`, `lease`, `lease_version`, `lease_unit`, `rent_step`.
+63 tables in `packages/db/src/schema`, one file per area:
 
-Still to add (increment 1b): lease options, incentives, securities, service-charge terms, market
-rent, charges, payments, expenses, budgets, valuations, loans and covenants, development
-projects, metric snapshots, insight findings, and the connector and reconciliation tables.
+| File | Tables |
+| --- | --- |
+| `organization`, `identity`, `sharing` | organization, app_user, membership, audit_log, share_link, share_link_access, org_setting |
+| `assets` | legal_entity, portfolio, portfolio_property, property, building, floor, unit, unit_area |
+| `leasing`, `leasing-terms` | tenant, contact, lease, lease_version, lease_unit, rent_step, lease_option, lease_incentive, lease_security, service_charge_term, leasing_activity, market_rent, unit_status_history |
+| `finance` | charge (expected), payment (actual), payment_allocation, supplier, expense, expense_category, budget, budget_line, valuation, capex_plan, fx_rate, reference_rate |
+| `debt` | loan, loan_property, loan_schedule_line, loan_covenant, covenant_test |
+| `development` | development_project, development_stage, development_budget_line, development_sale |
+| `analytics` | metric_snapshot, insight_rule_config, insight_finding, insight_finding_event |
+| `integration` | connection, sync_run, raw_payload, import_batch, import_mapping, import_row_error, bank_account, bank_transaction, document, reconciliation_match |
+
+Rules the database enforces:
+
+- A unit cannot be let twice for overlapping periods (exclusion constraint on `lease_unit`).
+- `charge`, `payment` and `expense` carry `source`, `external_id` and `recon_status`;
+  `(org_id, source, external_id)` is unique, which makes re-import an upsert.
+- `fx_rate` and `reference_rate` are global reference data: readable by every organization.
+- Derived data and logs (`metric_snapshot`, `raw_payload`, `sync_run`, `import_row_error`,
+  `share_link_access`, `insight_finding_event`) are not audited.
+
+Short enumerations are stored as text and typed in TypeScript; the ones that drive
+reconciliation and accounting (`record_source`, `recon_status`, `charge_type`,
+`expense_nature`) are database enums.

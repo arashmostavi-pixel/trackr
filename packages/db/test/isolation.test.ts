@@ -152,7 +152,7 @@ describe("schema guard", () => {
       where n.nspname = 'public' and c.relkind = 'r'
     `);
     expect(r.rows.length).toBeGreaterThan(10);
-    const globalTables = new Set(["organization", "app_user"]);
+    const globalTables = new Set(["organization", "app_user", "fx_rate", "reference_rate"]);
     for (const t of r.rows) {
       expect(t.relrowsecurity, `${t.relname}: RLS enabled`).toBe(true);
       expect(t.relforcerowsecurity, `${t.relname}: RLS forced`).toBe(true);

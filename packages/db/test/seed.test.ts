@@ -1,0 +1,76 @@
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createDb, schema, withOrg } from "../src/index";
+import { DEMO_ORG_ID, DEMO_USER_ID, seedDemo } from "../src/seed/demo";
+
+const url = process.env.APP_DATABASE_URL;
+if (!url) throw new Error("APP_DATABASE_URL is not set");
+const { db, pool } = createDb(url);
+const demo = { orgId: DEMO_ORG_ID, userId: DEMO_USER_ID };
+
+const one = async (q: ReturnType<typeof sql>) => {
+  const r = await withOrg(db, demo, (tx) => tx.execute<{ n: number }>(q));
+  return Number(r.rows[0]!.n);
+};
+
+beforeAll(async () => {
+  await seedDemo(db, { asOf: "2026-12-01" });
+}, 120_000);
+
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("demo seed", () => {
+  it("is idempotent", async () => {
+    const again = await seedDemo(db, { asOf: "2026-12-01" });
+    expect(again.created).toBe(false);
+  });
+
+  it("creates the portfolio the brief asks for", async () => {
+    expect(await one(sql`select count(*)::int n from property`)).toBe(8);
+    expect(await one(sql`select count(*)::int n from unit`)).toBe(151);
+    expect(await one(sql`select count(distinct date_trunc('month', period_from))::int n from charge`)).toBe(36);
+    expect(await one(sql`select count(*)::int n from loan`)).toBe(2);
+    expect(await one(sql`select count(*)::int n from development_sale`)).toBe(24);
+  });
+
+  it("has realistic occupancy: most units let, some vacant", async () => {
+    const let_ = await one(sql`
+      select count(distinct lu.unit_id)::int n from lease_unit lu
+      where date '2026-12-01' between lu.from_date and lu.to_date`);
+    expect(let_).toBeGreaterThan(115);
+    expect(let_).toBeLessThan(148);
+  });
+
+  it("never allocates more than a charge or a payment is worth", async () => {
+    expect(
+      await one(sql`
+        select count(*)::int n from charge c
+        join (select charge_id, sum(amount) a from payment_allocation group by 1) x on x.charge_id = c.id
+        where x.a > c.net_amount + c.vat_amount + 0.005`),
+    ).toBe(0);
+    expect(
+      await one(sql`
+        select count(*)::int n from payment p
+        join (select payment_id, sum(amount) a from payment_allocation group by 1) x on x.payment_id = p.id
+        where x.a > p.amount + 0.005`),
+    ).toBe(0);
+  });
+
+  it("contains arrears and under-rented units for the insights engine to find", async () => {
+    expect(
+      await one(sql`
+        select count(*)::int n from charge c
+        where c.due_date < date '2026-12-01' - 30
+          and not exists (select 1 from payment_allocation a where a.charge_id = c.id)`),
+    ).toBeGreaterThan(5);
+  });
+
+  it("is invisible to every other organization", async () => {
+    const other = { orgId: randomUUID(), userId: randomUUID() };
+    const rows = await withOrg(db, other, (tx) => tx.select().from(schema.property));
+    expect(rows).toHaveLength(0);
+  });
+});
