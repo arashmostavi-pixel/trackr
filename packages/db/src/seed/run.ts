@@ -1,9 +1,9 @@
 import { createDb } from "../client";
+import { databaseUrl } from "../env";
 import { seedDemo } from "./demo";
 
 async function main() {
-  const url = process.env.APP_DATABASE_URL;
-  if (!url) throw new Error("APP_DATABASE_URL is not set");
+  const url = databaseUrl("app");
   const { db, pool } = createDb(url);
   try {
     const summary = await seedDemo(db, { asOf: process.env.SEED_AS_OF });

@@ -12,7 +12,8 @@ function build() {
   }
   return betterAuth({
     appName: "Trackr",
-    baseURL: process.env.BETTER_AUTH_URL,
+    // RENDER_EXTERNAL_URL is set by the host; an explicit BETTER_AUTH_URL (custom domain) wins.
+    baseURL: process.env.BETTER_AUTH_URL ?? process.env.RENDER_EXTERNAL_URL,
     secret: process.env.BETTER_AUTH_SECRET,
     database: drizzleAdapter(authDb(), {
       provider: "pg",

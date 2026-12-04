@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createDb, schema, withOrg, withUser } from "../src/index";
+import { createDb, databaseUrl, schema, withOrg, withUser } from "../src/index";
 
 const url = process.env.APP_DATABASE_URL;
 if (!url) throw new Error("APP_DATABASE_URL is not set (run migrations first, see README)");
@@ -101,6 +101,16 @@ describe("organization isolation", () => {
   it("lets a user list their own memberships before choosing an organization", async () => {
     const mine = await withUser(db, A.userId, (tx) => tx.select().from(membership));
     expect(mine.map((m) => m.orgId)).toEqual([A.orgId]);
+  });
+});
+
+describe("connection strings", () => {
+  it("derives the role URLs from the migration URL when they are not given", () => {
+    const env = { MIGRATION_DATABASE_URL: "postgres://owner:secret@db.internal:5432/trackr?sslmode=require", APP_DB_PASSWORD: "a+b/c=", AUTH_DB_PASSWORD: "x" };
+    expect(databaseUrl("app", env)).toBe("postgres://trackr_app:a%2Bb%2Fc%3D@db.internal:5432/trackr?sslmode=require");
+    expect(databaseUrl("auth", env)).toBe("postgres://trackr_auth:x@db.internal:5432/trackr?sslmode=require");
+    expect(databaseUrl("app", { ...env, APP_DATABASE_URL: "postgres://explicit" })).toBe("postgres://explicit");
+    expect(() => databaseUrl("app", { MIGRATION_DATABASE_URL: env.MIGRATION_DATABASE_URL })).toThrow(/APP_DB_PASSWORD/);
   });
 });
 

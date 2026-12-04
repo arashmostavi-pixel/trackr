@@ -1,0 +1,54 @@
+# Render Blueprint: one click creates the database, the web app and the nightly job in Frankfurt (EU).
+# Dashboard -> New -> Blueprint -> pick this repository. See DEPLOY.md.
+databases:
+  - name: trackr-db
+    databaseName: trackr
+    user: trackr
+    region: frankfurt
+    postgresMajorVersion: "16"
+    ipAllowList: [] # reachable only from the services below, not from the internet
+
+envVarGroups:
+  - name: trackr-secrets
+    envVars:
+      - key: APP_DB_PASSWORD
+        generateValue: true
+      - key: AUTH_DB_PASSWORD
+        generateValue: true
+      - key: BETTER_AUTH_SECRET
+        generateValue: true
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+
+services:
+  - type: web
+    name: trackr-web
+    runtime: node
+    region: frankfurt
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm build
+    preDeployCommand: pnpm db:migrate
+    startCommand: pnpm start
+    healthCheckPath: /sign-in
+    envVars:
+      - key: MIGRATION_DATABASE_URL
+        fromDatabase:
+          name: trackr-db
+          property: connectionString
+      - fromGroup: trackr-secrets
+
+  # Every day at 11:30 UTC, after BNR publishes the day's exchange rates.
+  - type: cron
+    name: trackr-nightly
+    runtime: node
+    region: frankfurt
+    schedule: "30 11 * * *"
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false
+    startCommand: pnpm jobs:nightly
+    envVars:
+      - key: MIGRATION_DATABASE_URL
+        fromDatabase:
+          name: trackr-db
+          property: connectionString
+      - fromGroup: trackr-secrets

@@ -1,10 +1,9 @@
-import { createDb } from "@trackr/db";
+import { createDb, databaseUrl } from "@trackr/db";
 import { syncBnrRates } from "../fx";
 import { runNightly } from "./nightly";
 
 async function main() {
-  const url = process.env.APP_DATABASE_URL;
-  if (!url) throw new Error("APP_DATABASE_URL is not set");
+  const url = databaseUrl("app");
   const { db, pool } = createDb(url);
   try {
     if (process.env.SKIP_FX !== "1") {

@@ -3,12 +3,12 @@ import { fileURLToPath } from "node:url";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
+import { databaseUrl } from "./env";
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
 async function main() {
-  const url = process.env.MIGRATION_DATABASE_URL;
-  if (!url) throw new Error("MIGRATION_DATABASE_URL is not set");
+  const url = databaseUrl("migration");
 
   const client = new pg.Client({ connectionString: url });
   await client.connect();

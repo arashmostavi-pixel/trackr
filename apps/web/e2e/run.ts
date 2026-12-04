@@ -9,7 +9,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createDb, schema, withOrg } from "@trackr/db";
+import { createDb, databaseUrl, schema, withOrg } from "@trackr/db";
 import { DEMO_ORG_ID } from "@trackr/db/seed";
 import { hashPassword } from "better-auth/crypto";
 import ExcelJS from "exceljs";
@@ -65,8 +65,8 @@ async function newContext(browser: Browser): Promise<BrowserContext> {
 
 /** A second user with their own empty organization, and a read-only viewer of the demo organization. */
 async function createUsers() {
-  const app = createDb(process.env.APP_DATABASE_URL!);
-  const auth = createDb(process.env.AUTH_DATABASE_URL!);
+  const app = createDb(databaseUrl("app"));
+  const auth = createDb(databaseUrl("auth"));
   const tag = randomUUID().slice(0, 8);
   const other = { id: randomUUID(), email: `other-${tag}@example.test`, orgId: randomUUID() };
   const viewer = { id: randomUUID(), email: `viewer-${tag}@example.test` };

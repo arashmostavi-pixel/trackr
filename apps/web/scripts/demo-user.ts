@@ -2,16 +2,15 @@
  * Gives the seeded demo user (demo@trackr.test) a password so you can sign in locally.
  * Run after `pnpm db:seed`. Refuses to run in production.
  */
-import { createDb, schema } from "@trackr/db";
+import { createDb, databaseUrl, schema } from "@trackr/db";
 import { DEMO_USER_ID } from "@trackr/db/seed";
 import { hashPassword } from "better-auth/crypto";
 import { and, eq } from "drizzle-orm";
 
 async function main() {
   if (process.env.NODE_ENV === "production") throw new Error("The demo user must not be created in production");
-  const url = process.env.AUTH_DATABASE_URL;
+  const url = databaseUrl("auth");
   const password = process.env.DEMO_PASSWORD;
-  if (!url) throw new Error("AUTH_DATABASE_URL is not set");
   if (!password || password.length < 12) throw new Error("DEMO_PASSWORD must be set and at least 12 characters long");
 
   const { db, pool } = createDb(url);

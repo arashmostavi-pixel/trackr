@@ -40,7 +40,8 @@ describe("demo seed", () => {
   it("has realistic occupancy: most units let, some vacant", async () => {
     const let_ = await one(sql`
       select count(distinct lu.unit_id)::int n from lease_unit lu
-      where ${AS_OF}::date between lu.from_date and lu.to_date`);
+      join unit u on u.id = lu.unit_id join property p on p.id = u.property_id
+      where ${AS_OF}::date between lu.from_date and lu.to_date and p.name not like 'E2E%'`);
     expect(let_).toBeGreaterThan(115);
     expect(let_).toBeLessThan(148);
   });

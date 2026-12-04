@@ -14,7 +14,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const flash = (await cookies()).get("trackr_flash_share")?.value;
   const h = await headers();
-  const origin = process.env.BETTER_AUTH_URL ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+  const origin = process.env.BETTER_AUTH_URL ?? process.env.RENDER_EXTERNAL_URL ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
 
   const data = await inOrg(ctx, async (tx) => ({
     links: ctx.canAdmin ? await tx.select().from(schema.shareLink).where(isNull(schema.shareLink.deletedAt)).orderBy(desc(schema.shareLink.createdAt)).limit(50) : [],
