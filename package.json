@@ -9,6 +9,6 @@
     "db:migrate": "pnpm --filter @trackr/db migrate",
     "db:seed": "pnpm --filter @trackr/db seed",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r test"
+    "test": "pnpm -r --workspace-concurrency=1 test"
   }
 }

@@ -301,6 +301,7 @@ export async function seedDemo(db: Db, opts: { asOf?: string } = {}): Promise<Se
         return extensionFrom && d >= extensionFrom ? extendedRent : baseRent;
       };
       const active = months.filter((m) => m >= p.start && m <= end);
+      const dueCount = active.filter((m) => addDays(m, 9) <= asOf).length;
       active.forEach((m, idx) => {
         const due = addDays(m, 9);
         const vat = residential ? 0 : vatRate(m);
@@ -315,7 +316,7 @@ export async function seedDemo(db: Db, opts: { asOf?: string } = {}): Promise<Se
           rows.push({ id, gross: Number(m2(net)) + Number(m2(net * vat)) });
         }
         if (rows.length === 0) return;
-        const fromEnd = active.length - 1 - idx; // 0 = most recent month
+        const fromEnd = dueCount - 1 - idx; // 0 = the most recent month already due
         const stillRunning = end >= monthStart(asOf);
         let delay = int(-3, 5);
         let pays = true;
