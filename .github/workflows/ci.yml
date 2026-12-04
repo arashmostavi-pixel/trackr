@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: trackr
+          POSTGRES_PASSWORD: trackr
+          POSTGRES_DB: trackr
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U trackr"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      MIGRATION_DATABASE_URL: postgres://trackr:trackr@localhost:5432/trackr
+      APP_DB_PASSWORD: trackr_app
+      APP_DATABASE_URL: postgres://trackr_app:trackr_app@localhost:5432/trackr
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm db:migrate
+      - run: pnpm test

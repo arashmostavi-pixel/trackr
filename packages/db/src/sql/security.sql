@@ -1,0 +1,123 @@
+-- Applied after every schema migration. Idempotent: safe to run any number of times.
+-- Any public table with an `org_id` column gets row-level security, grants,
+-- an audit trigger and a touch trigger without further code.
+
+CREATE SCHEMA IF NOT EXISTS app;
+
+CREATE OR REPLACE FUNCTION app.current_org_id() RETURNS uuid
+LANGUAGE sql STABLE AS $$
+  SELECT nullif(current_setting('app.org_id', true), '')::uuid
+$$;
+
+CREATE OR REPLACE FUNCTION app.current_user_id() RETURNS uuid
+LANGUAGE sql STABLE AS $$
+  SELECT nullif(current_setting('app.user_id', true), '')::uuid
+$$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'trackr_app') THEN
+    CREATE ROLE trackr_app NOLOGIN NOBYPASSRLS;
+  END IF;
+END $$;
+
+GRANT USAGE ON SCHEMA public TO trackr_app;
+GRANT USAGE ON SCHEMA app TO trackr_app;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA app TO trackr_app;
+
+-- Sets updated_at / updated_by on every update, created_by on insert.
+CREATE OR REPLACE FUNCTION app.touch() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    NEW.created_by := coalesce(NEW.created_by, app.current_user_id());
+  END IF;
+  NEW.updated_at := now();
+  NEW.updated_by := app.current_user_id();
+  RETURN NEW;
+END $$;
+
+-- Writes one audit_log row per insert or update, in the same transaction.
+CREATE OR REPLACE FUNCTION app.audit() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  new_row jsonb := to_jsonb(NEW);
+  old_row jsonb := CASE WHEN TG_OP = 'UPDATE' THEN to_jsonb(OLD) ELSE NULL END;
+  org uuid;
+  act text;
+BEGIN
+  org := CASE WHEN TG_TABLE_NAME = 'organization'
+              THEN (new_row->>'id')::uuid
+              ELSE (new_row->>'org_id')::uuid END;
+  act := CASE
+    WHEN TG_OP = 'INSERT' THEN 'insert'
+    WHEN old_row->>'deleted_at' IS NULL AND new_row->>'deleted_at' IS NOT NULL THEN 'soft_delete'
+    ELSE 'update' END;
+  INSERT INTO public.audit_log (org_id, actor_id, entity_type, entity_id, action, before, after)
+  VALUES (org, app.current_user_id(), TG_TABLE_NAME, (new_row->>'id')::uuid, act, old_row, new_row);
+  RETURN NULL;
+END $$;
+
+DO $$
+DECLARE
+  t text;
+BEGIN
+  FOR t IN
+    SELECT c.table_name
+    FROM information_schema.columns c
+    JOIN information_schema.tables tb
+      ON tb.table_schema = c.table_schema AND tb.table_name = c.table_name
+    WHERE c.table_schema = 'public' AND c.column_name = 'org_id' AND tb.table_type = 'BASE TABLE'
+  LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format('DROP POLICY IF EXISTS org_isolation ON public.%I', t);
+    EXECUTE format(
+      'CREATE POLICY org_isolation ON public.%I USING (org_id = app.current_org_id()) WITH CHECK (org_id = app.current_org_id())', t);
+
+    IF t = 'audit_log' THEN
+      -- Append-only for the application.
+      EXECUTE format('GRANT SELECT, INSERT ON public.%I TO trackr_app', t);
+    ELSE
+      -- No DELETE: rows are soft-deleted through deleted_at.
+      EXECUTE format('GRANT SELECT, INSERT, UPDATE ON public.%I TO trackr_app', t);
+      EXECUTE format('DROP TRIGGER IF EXISTS trg_touch ON public.%I', t);
+      EXECUTE format(
+        'CREATE TRIGGER trg_touch BEFORE INSERT OR UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION app.touch()', t);
+      EXECUTE format('DROP TRIGGER IF EXISTS trg_audit ON public.%I', t);
+      EXECUTE format(
+        'CREATE TRIGGER trg_audit AFTER INSERT OR UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION app.audit()', t);
+    END IF;
+  END LOOP;
+END $$;
+
+-- organization: the row id is the org id.
+ALTER TABLE public.organization ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.organization FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_isolation ON public.organization;
+CREATE POLICY org_isolation ON public.organization
+  USING (id = app.current_org_id()) WITH CHECK (id = app.current_org_id());
+GRANT SELECT, INSERT, UPDATE ON public.organization TO trackr_app;
+DROP TRIGGER IF EXISTS trg_audit ON public.organization;
+CREATE TRIGGER trg_audit AFTER INSERT OR UPDATE ON public.organization
+  FOR EACH ROW EXECUTE FUNCTION app.audit();
+
+-- membership: a signed-in user can also list their own memberships, to pick an organization.
+DROP POLICY IF EXISTS own_membership ON public.membership;
+CREATE POLICY own_membership ON public.membership FOR SELECT
+  USING (user_id = app.current_user_id());
+
+-- app_user is global. A user sees themself and the members of the current organization.
+ALTER TABLE public.app_user ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.app_user FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS user_select ON public.app_user;
+CREATE POLICY user_select ON public.app_user FOR SELECT USING (
+  id = app.current_user_id()
+  OR EXISTS (SELECT 1 FROM public.membership m WHERE m.user_id = app_user.id)
+);
+DROP POLICY IF EXISTS user_insert ON public.app_user;
+CREATE POLICY user_insert ON public.app_user FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS user_update ON public.app_user;
+CREATE POLICY user_update ON public.app_user FOR UPDATE
+  USING (id = app.current_user_id()) WITH CHECK (id = app.current_user_id());
+GRANT SELECT, INSERT, UPDATE ON public.app_user TO trackr_app;

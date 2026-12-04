@@ -1,0 +1,165 @@
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createDb, schema, withOrg, withUser } from "../src/index";
+
+const url = process.env.APP_DATABASE_URL;
+if (!url) throw new Error("APP_DATABASE_URL is not set (run migrations first, see README)");
+
+const { db, pool } = createDb(url);
+const { organization, appUser, membership, property, building, auditLog } = schema;
+
+const A = { orgId: randomUUID(), userId: randomUUID() };
+const B = { orgId: randomUUID(), userId: randomUUID() };
+let propA = "";
+let propB = "";
+
+async function seedOrg(ctx: typeof A, name: string) {
+  return withOrg(db, ctx, async (tx) => {
+    await tx.insert(appUser).values({ id: ctx.userId, email: `${ctx.userId}@example.test`, name });
+    await tx.insert(organization).values({ id: ctx.orgId, name });
+    await tx.insert(membership).values({ orgId: ctx.orgId, userId: ctx.userId, role: "owner" });
+    const [p] = await tx
+      .insert(property)
+      .values({ orgId: ctx.orgId, name: `${name} Tower`, type: "office" })
+      .returning();
+    return p!.id;
+  });
+}
+
+beforeAll(async () => {
+  propA = await seedOrg(A, "Org A");
+  propB = await seedOrg(B, "Org B");
+});
+
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("application role", () => {
+  it("is not a superuser and cannot bypass row-level security", async () => {
+    const r = await db.execute(
+      sql`select rolsuper, rolbypassrls from pg_roles where rolname = current_user`,
+    );
+    expect(r.rows[0]).toEqual({ rolsuper: false, rolbypassrls: false });
+  });
+});
+
+describe("organization isolation", () => {
+  it("returns nothing without an organization context", async () => {
+    expect(await db.select().from(property)).toHaveLength(0);
+    expect(await db.select().from(organization)).toHaveLength(0);
+  });
+
+  it("shows an organization only its own rows", async () => {
+    const rows = await withOrg(db, A, (tx) => tx.select().from(property));
+    expect(rows.map((r) => r.id)).toEqual([propA]);
+    const orgs = await withOrg(db, A, (tx) => tx.select().from(organization));
+    expect(orgs.map((o) => o.id)).toEqual([A.orgId]);
+  });
+
+  it("cannot read another organization's row by id", async () => {
+    const rows = await withOrg(db, A, (tx) =>
+      tx.select().from(property).where(eq(property.id, propB)),
+    );
+    expect(rows).toHaveLength(0);
+  });
+
+  it("cannot insert a row into another organization", async () => {
+    await expect(
+      withOrg(db, A, (tx) =>
+        tx.insert(property).values({ orgId: B.orgId, name: "Intruder", type: "office" }),
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("cannot update another organization's row", async () => {
+    const changed = await withOrg(db, A, (tx) =>
+      tx.update(property).set({ name: "Hijacked" }).where(eq(property.id, propB)).returning(),
+    );
+    expect(changed).toHaveLength(0);
+    const [b] = await withOrg(db, B, (tx) => tx.select().from(property));
+    expect(b!.name).toBe("Org B Tower");
+  });
+
+  it("cannot move its own row into another organization", async () => {
+    await expect(
+      withOrg(db, A, (tx) =>
+        tx.update(property).set({ orgId: B.orgId }).where(eq(property.id, propA)),
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("cannot attach a child to another organization's parent", async () => {
+    await expect(
+      withOrg(db, A, (tx) =>
+        tx.insert(building).values({ orgId: A.orgId, propertyId: propB, name: "Annex" }),
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("lets a user list their own memberships before choosing an organization", async () => {
+    const mine = await withUser(db, A.userId, (tx) => tx.select().from(membership));
+    expect(mine.map((m) => m.orgId)).toEqual([A.orgId]);
+  });
+});
+
+describe("soft delete and audit", () => {
+  it("refuses hard deletes", async () => {
+    await expect(
+      withOrg(db, A, (tx) => tx.delete(property).where(eq(property.id, propA))),
+    ).rejects.toThrow();
+  });
+
+  it("records every change with the acting user", async () => {
+    await withOrg(db, A, (tx) =>
+      tx.update(property).set({ city: "Bucharest" }).where(eq(property.id, propA)),
+    );
+    const log = await withOrg(db, A, (tx) =>
+      tx.select().from(auditLog).where(eq(auditLog.entityId, propA)).orderBy(auditLog.at),
+    );
+    expect(log.map((l) => l.action)).toEqual(["insert", "update"]);
+    expect(log.every((l) => l.actorId === A.userId)).toBe(true);
+    expect((log[1]!.before as { city: string | null }).city).toBeNull();
+    expect((log[1]!.after as { city: string | null }).city).toBe("Bucharest");
+  });
+
+  it("keeps the audit log append-only and private to its organization", async () => {
+    await expect(
+      withOrg(db, A, (tx) => tx.update(auditLog).set({ action: "tampered" })),
+    ).rejects.toThrow();
+    const leaked = await withOrg(db, B, (tx) =>
+      tx.select().from(auditLog).where(eq(auditLog.entityId, propA)),
+    );
+    expect(leaked).toHaveLength(0);
+  });
+});
+
+describe("schema guard", () => {
+  it("every table has forced row-level security and at least one policy", async () => {
+    const r = await db.execute<{
+      relname: string;
+      relrowsecurity: boolean;
+      relforcerowsecurity: boolean;
+      policies: number;
+      has_org: boolean;
+    }>(sql`
+      select c.relname, c.relrowsecurity, c.relforcerowsecurity,
+             (select count(*)::int from pg_policy p where p.polrelid = c.oid) as policies,
+             exists (select 1 from pg_attribute a
+                     where a.attrelid = c.oid and a.attname = 'org_id' and not a.attisdropped) as has_org
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind = 'r'
+    `);
+    expect(r.rows.length).toBeGreaterThan(10);
+    const globalTables = new Set(["organization", "app_user"]);
+    for (const t of r.rows) {
+      expect(t.relrowsecurity, `${t.relname}: RLS enabled`).toBe(true);
+      expect(t.relforcerowsecurity, `${t.relname}: RLS forced`).toBe(true);
+      expect(t.policies, `${t.relname}: has a policy`).toBeGreaterThan(0);
+      if (!globalTables.has(t.relname)) {
+        expect(t.has_org, `${t.relname}: has org_id`).toBe(true);
+      }
+    }
+  });
+});
