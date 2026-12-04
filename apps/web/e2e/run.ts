@@ -40,6 +40,23 @@ async function signIn(page: Page, email: string, password: string) {
   await page.click('button[type="submit"]');
 }
 
+/**
+ * Signs in and waits to leave the sign-in page. The app rate-limits sign-in attempts per
+ * address, and this test signs in many times in a row, so a refused attempt is retried.
+ */
+async function signInOk(page: Page, email: string, password: string) {
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    await signIn(page, email, password);
+    try {
+      await page.waitForURL((u) => !u.pathname.startsWith("/sign-in"), { timeout: 8000 });
+      return;
+    } catch {
+      await page.waitForTimeout(12_000);
+    }
+  }
+  throw new Error(`could not sign in as ${email}`);
+}
+
 async function newContext(browser: Browser): Promise<BrowserContext> {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "en-GB" });
   await ctx.addCookies([{ name: "trackr_locale", value: "en", url: BASE }]);
@@ -109,8 +126,7 @@ async function main() {
     await signIn(page, "demo@trackr.test", "definitely-the-wrong-password");
     await page.waitForSelector('[role="alert"]');
     step("a wrong password is refused");
-    await signIn(page, "demo@trackr.test", PASSWORD);
-    await page.waitForURL(`${BASE}/`);
+    await signInOk(page, "demo@trackr.test", PASSWORD);
     await page.waitForSelector("h1:has-text('Portfolio overview')");
     step("the demo user signs in");
 
@@ -254,7 +270,7 @@ async function main() {
     await page.waitForSelector(".badge:has-text('ON')");
     await page.click("button:has-text('Sign out')");
     await page.waitForURL(/\/sign-in/);
-    await signIn(page, "demo@trackr.test", PASSWORD);
+    await signInOk(page, "demo@trackr.test", PASSWORD);
     await page.waitForURL(/\/two-factor/);
     await page.fill('input[name="code"]', "000000");
     await page.click('button[type="submit"]');
@@ -273,7 +289,7 @@ async function main() {
     console.log("roles and isolation");
     const vctx = await newContext(browser);
     const v = await vctx.newPage();
-    await signIn(v, users.viewer.email, PASSWORD);
+    await signInOk(v, users.viewer.email, PASSWORD);
     await v.waitForSelector("h1:has-text('Portfolio overview')");
     assert.equal(await v.locator("nav a:has-text('Import')").count(), 0);
     await v.goto(`${BASE}/import`);
@@ -286,7 +302,7 @@ async function main() {
 
     const octx = await newContext(browser);
     const o = await octx.newPage();
-    await signIn(o, users.other.email, PASSWORD);
+    await signInOk(o, users.other.email, PASSWORD);
     await o.waitForSelector("text=No properties yet");
     const demoProperty = /properties\/([0-9a-f-]{36})/.exec(shareUrl)?.[1];
     assert.equal(demoProperty, undefined);
