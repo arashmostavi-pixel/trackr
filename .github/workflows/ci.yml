@@ -26,6 +26,10 @@ jobs:
       MIGRATION_DATABASE_URL: postgres://trackr:trackr@localhost:5432/trackr
       APP_DB_PASSWORD: trackr_app
       APP_DATABASE_URL: postgres://trackr_app:trackr_app@localhost:5432/trackr
+      AUTH_DB_PASSWORD: trackr_auth
+      AUTH_DATABASE_URL: postgres://trackr_auth:trackr_auth@localhost:5432/trackr
+      BETTER_AUTH_SECRET: ci-secret-ci-secret-ci-secret-ci-secret
+      BETTER_AUTH_URL: http://localhost:3000
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

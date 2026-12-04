@@ -138,7 +138,7 @@ export async function seedDemo(db: Db, opts: { asOf?: string } = {}): Promise<Se
       return `${h.slice(0, 8).join("")}-${h.slice(8, 12).join("")}-${h.slice(12, 16).join("")}-${h.slice(16, 20).join("")}-${h.slice(20).join("")}`;
     };
 
-    const historyStart = addMonths(monthStart(asOf), -35); // 36 months including the current one
+    const historyStart = addMonths(monthStart(asOf), -36); // 36 full months plus the current one
     const vatRate = (d: string) => (d < "2025-08-01" ? 0.19 : 0.21);
 
     // ----- organization, user, entities, portfolios -----
@@ -347,6 +347,7 @@ export async function seedDemo(db: Db, opts: { asOf?: string } = {}): Promise<Se
       const acquisitionDate = addMonths(historyStart, -int(12, 72));
       let gla = 0;
       let annualRent = 0;
+      let monthlySc = 0;
 
       if (spec.type === "development") {
         devPropertyId = propertyId;
@@ -412,7 +413,10 @@ export async function seedDemo(db: Db, opts: { asOf?: string } = {}): Promise<Se
             addLease({ spec, entityId, unitId, gla: area, start: prevStart, end: prevEnd, rentPerSqm: erv * factor * 0.93, allowExtension: false });
           }
           const r = addLease({ spec, entityId, unitId, gla: area, start, end, rentPerSqm: erv * factor, allowExtension: true });
-          if (r.activeNow) annualRent += r.contractedAnnual;
+          if (r.activeNow) {
+            annualRent += r.contractedAnnual;
+            monthlySc += Math.round(area * spec.serviceCharge);
+          }
         }
       }
       for (const use of useTypes) {
@@ -464,6 +468,7 @@ export async function seedDemo(db: Db, opts: { asOf?: string } = {}): Promise<Se
         budgets.push({ id: budgetId, orgId: org, propertyId, year: y, version: 1, status: "approved" });
         for (let month = 1; month <= 12; month++) {
           budgetLines.push({ orgId: org, budgetId, pnlLine: "rental_income", month, amount: m2((annualRent / 12) * 1.03) });
+          budgetLines.push({ orgId: org, budgetId, pnlLine: "service_charge_income", month, amount: m2(monthlySc * 1.02) });
           for (const c of OPEX_LINES) {
             budgetLines.push({ orgId: org, budgetId, pnlLine: c.line, month, amount: m2(gla * spec.opexPerSqmMonth * c.share * 0.97) });
           }

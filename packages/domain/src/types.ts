@@ -1,0 +1,152 @@
+/** The in-memory picture of one organization on one as-of date. All money is in the reporting currency. */
+
+export type PnlLine =
+  | "rental_income"
+  | "service_charge_income"
+  | "other_income"
+  | "utilities"
+  | "maintenance"
+  | "cleaning_security"
+  | "property_management"
+  | "insurance"
+  | "property_tax"
+  | "marketing_leasing"
+  | "other_opex";
+
+export const INCOME_LINES: PnlLine[] = ["rental_income", "service_charge_income", "other_income"];
+
+export interface PropertyRow {
+  id: string;
+  name: string;
+  type: string;
+  status: string;
+  city: string | null;
+  /** Latest valuation on or before the as-of date; falls back to cost (see `valueIsFallback`). */
+  value: number | null;
+  valueDate: string | null;
+  valueIsFallback: boolean;
+  /** Acquisition cost plus capitalised CAPEX. */
+  totalCost: number | null;
+}
+
+export interface UnitRow {
+  id: string;
+  propertyId: string;
+  floorId: string;
+  floorLevel: number;
+  floorLabel: string;
+  code: string;
+  useType: string;
+  lettable: boolean;
+  positionIndex: number;
+  gla: number;
+  /** Market rent per sqm per month, most specific level available. */
+  ervPerSqm: number | null;
+  /** First day the unit was empty, when it is vacant and was let before. */
+  vacantSince: string | null;
+}
+
+/** One let unit under one lease. Rent of a multi-unit lease is split by area. */
+export interface LeaseRow {
+  leaseId: string;
+  reference: string | null;
+  unitId: string;
+  propertyId: string;
+  tenantId: string;
+  tenantName: string;
+  tenantGroupId: string;
+  sector: string | null;
+  leaseType: string;
+  start: string | null;
+  end: string;
+  breakDate: string | null;
+  area: number;
+  /** Monthly base rent payable today (0 during rent-free). */
+  passingRent: number;
+  /** Monthly base rent ignoring rent-free. */
+  contractedRent: number;
+  serviceCharge: number;
+  renewalStage: string | null;
+}
+
+export interface OpenCharge {
+  chargeId: string;
+  leaseId: string;
+  propertyId: string;
+  tenantId: string;
+  dueDate: string;
+  gross: number;
+  paid: number;
+}
+
+export interface MonthlyIncome {
+  propertyId: string;
+  month: string;
+  line: PnlLine;
+  amount: number;
+}
+
+export interface MonthlyExpense {
+  propertyId: string;
+  month: string;
+  line: PnlLine;
+  amount: number;
+  recoverable: boolean;
+}
+
+export interface MonthlyBilling {
+  propertyId: string;
+  month: string;
+  billed: number;
+  collected: number;
+}
+
+export interface TenantPayStat {
+  tenantId: string;
+  propertyId: string;
+  month: string;
+  /** Average days from due date to payment, for charges due that month that are fully paid. */
+  avgDaysToPay: number | null;
+  paidCount: number;
+  unpaidCount: number;
+}
+
+export interface BudgetRow {
+  propertyId: string;
+  month: string;
+  line: PnlLine;
+  amount: number;
+}
+
+export interface LoanRow {
+  id: string;
+  name: string;
+  lender: string;
+  maturity: string;
+  facility: number;
+  propertyIds: string[];
+  schedule: { date: string; principal: number; interest: number; balance: number }[];
+  covenants: { id: string; kind: string; operator: "max" | "min"; threshold: number }[];
+}
+
+export interface CapexRow {
+  propertyId: string;
+  month: string;
+  amount: number;
+}
+
+export interface Dataset {
+  asOf: string;
+  currency: string;
+  properties: PropertyRow[];
+  units: UnitRow[];
+  leases: LeaseRow[];
+  openCharges: OpenCharge[];
+  income: MonthlyIncome[];
+  expenses: MonthlyExpense[];
+  billing: MonthlyBilling[];
+  payStats: TenantPayStat[];
+  budgets: BudgetRow[];
+  loans: LoanRow[];
+  capex: CapexRow[];
+}

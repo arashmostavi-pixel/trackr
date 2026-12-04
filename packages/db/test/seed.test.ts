@@ -31,7 +31,7 @@ describe("demo seed", () => {
   it("creates the portfolio the brief asks for", async () => {
     expect(await one(sql`select count(*)::int n from property`)).toBe(8);
     expect(await one(sql`select count(*)::int n from unit`)).toBe(151);
-    expect(await one(sql`select count(distinct date_trunc('month', period_from))::int n from charge`)).toBe(36);
+    expect(await one(sql`select count(distinct date_trunc('month', period_from))::int n from charge`)).toBe(37);
     expect(await one(sql`select count(*)::int n from loan`)).toBe(2);
     expect(await one(sql`select count(*)::int n from development_sale`)).toBe(24);
   });

@@ -15,6 +15,13 @@
       "when": 1796415241484,
       "tag": "0001_spicy_venom",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796416480911,
+      "tag": "0002_funny_darwin",
+      "breakpoints": true
     }
   ]
 }

@@ -24,6 +24,12 @@ async function main() {
     if (password) {
       await client.query(`ALTER ROLE trackr_app WITH LOGIN PASSWORD ${client.escapeLiteral(password)}`);
     }
+    const authPassword = process.env.AUTH_DB_PASSWORD;
+    if (authPassword) {
+      await client.query(
+        `ALTER ROLE trackr_auth WITH LOGIN PASSWORD ${client.escapeLiteral(authPassword)}`,
+      );
+    }
     console.log("migrations and security policies applied");
   } finally {
     await client.end();

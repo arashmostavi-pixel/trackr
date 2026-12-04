@@ -150,3 +150,41 @@ BEGIN
       WHERE (deleted_at IS NULL);
   END IF;
 END $$;
+
+-- Authentication role. Owns access to the auth schema; the application role has none.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'trackr_auth') THEN
+    CREATE ROLE trackr_auth NOLOGIN NOBYPASSRLS;
+  END IF;
+END $$;
+GRANT USAGE ON SCHEMA auth TO trackr_auth;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA auth TO trackr_auth;
+GRANT USAGE ON SCHEMA public TO trackr_auth;
+GRANT SELECT, INSERT, UPDATE ON public.app_user TO trackr_auth;
+REVOKE ALL ON SCHEMA auth FROM trackr_app;
+DROP POLICY IF EXISTS auth_all ON public.app_user;
+CREATE POLICY auth_all ON public.app_user TO trackr_auth USING (true) WITH CHECK (true);
+
+-- Lets background jobs iterate over organizations. Returns ids only.
+CREATE OR REPLACE FUNCTION app.list_org_ids() RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT id FROM public.organization WHERE deleted_at IS NULL
+$$;
+REVOKE ALL ON FUNCTION app.list_org_ids() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.list_org_ids() TO trackr_app;
+
+-- Currency conversion at the official rate on or before a date (earliest rate if none before).
+CREATE OR REPLACE FUNCTION app.ron_per_unit(cur text, d date) RETURNS numeric
+LANGUAGE sql STABLE AS $$
+  SELECT CASE WHEN cur = 'RON' THEN 1::numeric ELSE coalesce(
+    (SELECT ron_per_unit FROM public.fx_rate WHERE currency = cur AND rate_date <= d ORDER BY rate_date DESC LIMIT 1),
+    (SELECT ron_per_unit FROM public.fx_rate WHERE currency = cur ORDER BY rate_date ASC LIMIT 1)) END
+$$;
+CREATE OR REPLACE FUNCTION app.convert(amount numeric, cur text, target text, d date) RETURNS numeric
+LANGUAGE sql STABLE AS $$
+  SELECT CASE WHEN cur = target OR amount IS NULL THEN amount
+              ELSE amount * app.ron_per_unit(cur, d) / app.ron_per_unit(target, d) END
+$$;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA app TO trackr_app;
+REVOKE EXECUTE ON FUNCTION app.list_org_ids() FROM PUBLIC;
