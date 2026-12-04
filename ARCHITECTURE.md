@@ -1,85 +1,143 @@
 # Architecture
 
-One codebase, two processes, one database. The web app (Next.js) serves the UI and API; the worker
-runs imports, FX sync, metric snapshots, insight runs and exports. Business logic lives in
-framework-free packages that both processes call.
+One codebase, one web process, one database, one scheduled job. Business logic lives in
+framework-free packages; the web app only loads data, calls them and renders.
+
+```
+browser ──> apps/web (Next.js: pages, server actions, exports)
+                │
+                ├── packages/domain    metrics, dashboard, insights, nightly job
+                ├── packages/importer  spreadsheet parsing, rent-roll upsert
+                └── packages/db        schema, migrations, security, withOrg()
+                        │
+                    PostgreSQL 16 (row-level security)
+```
 
 ## Stack
 
 | Area | Choice | Why |
 | --- | --- | --- |
 | Language | TypeScript end to end | One type system from database to UI |
-| Database | PostgreSQL 16 with row-level security | Isolation enforced by the database, not only by code |
+| Database | PostgreSQL 16 with forced row-level security | Isolation enforced by the database, not only by code |
 | ORM | Drizzle | SQL-first; composite keys and per-transaction settings are natural |
-| Jobs | pg-boss (from increment 2) | Runs on PostgreSQL; jobs enqueue in the same transaction as the change |
-| Web | Next.js App Router + tRPC (from increment 1b) | One deploy; routers call packages only, so the API can be extracted later |
-| Auth | Better Auth, self-hosted (from increment 1b) | Email + password, TOTP, SSO plugin; user data stays in our database |
-| Charts | Apache ECharts | Same chart options on screen and in PDF |
+| Web | Next.js 16 App Router, server components and server actions | Pages call the packages directly with full types; no separate API layer to keep in sync |
+| Auth | Better Auth, self-hosted | Email + password, TOTP two-factor with backup codes; SSO plugin available; user data stays in our database |
+| Charts | Apache ECharts (SVG renderer) | Crisp on screen and in print |
+| Excel | ExcelJS | Reading .xlsx imports and writing exports |
+| Tests | Vitest; Playwright driving Chrome for the end-to-end run | |
 
 ## Multi-tenancy
 
 "Organization" is the SaaS customer. "Tenant" always means a lessee.
 
-- Every organization-owned table has `org_id NOT NULL` and a policy
-  `org_id = app.current_org_id()`, with `FORCE ROW LEVEL SECURITY`.
-- The application connects as `trackr_app`: no superuser, no `BYPASSRLS`, no `DELETE` grant.
-  Migrations run as a separate owner role.
-- `withOrg()` opens a transaction and sets `app.org_id` and `app.user_id` with `SET LOCAL`
-  semantics. Outside it, every organization-owned table returns zero rows.
-- Foreign keys between organization-owned tables are composite `(org_id, id)`, so a row cannot
-  reference another organization's parent. Foreign-key checks bypass row-level security, which
-  is why this is needed.
-- `packages/db/src/sql/security.sql` is idempotent and runs after every migration. It finds every
-  table with an `org_id` column and applies the policy, grants and triggers. A new table cannot
-  be forgotten; the schema-guard test fails the build if any table lacks a forced policy.
+- Every organization-owned table has `org_id NOT NULL` and a policy `org_id = app.current_org_id()`,
+  with `FORCE ROW LEVEL SECURITY`.
+- `withOrg()` opens a transaction and sets `app.org_id` and `app.user_id` for that transaction only.
+  Outside it, every organization-owned table returns zero rows.
+- Foreign keys between organization-owned tables are composite `(org_id, id)`: a row cannot point at
+  another organization's parent. (Foreign-key checks bypass row-level security, so this matters.)
+- `packages/db/src/sql/security.sql` is idempotent and runs after every migration. It applies the
+  policy, grants and triggers to every table with an `org_id` column. A schema-guard test fails the
+  build if any table lacks a forced policy.
 
-## Audit and soft delete
+### Three database roles
+
+| Role | Used by | Can | Cannot |
+| --- | --- | --- | --- |
+| owner (`trackr`) | migrations only | change the schema | be used at runtime |
+| `trackr_app` | pages, actions, jobs | read and write business data inside an organization context | bypass RLS, hard-delete, read the `auth` schema |
+| `trackr_auth` | the authentication library | read and write sessions, password hashes, TOTP secrets, and the user table | read any business table |
+
+A SQL injection in a business query therefore cannot reach password hashes or sessions, and a bug in
+the auth library cannot reach leases or payments.
+
+Three narrow `SECURITY DEFINER` functions cross organizations on purpose: `app.resolve_share_link`
+(token hash to its organization), `app.list_org_ids` (ids only, for the nightly job) and
+`app.anonymise_tenant` (GDPR erasure, limited to the current organization).
+
+## Roles in the application
+
+Owner and Asset Manager administer (rules, share links, privacy tools). Property Manager and
+Accountant can enter and import data. Viewer (investor, bank) is read-only. Checks are in server
+code (`assertWrite`, `assertAdmin`), not only in the UI. Scoping a member to specific properties is
+modelled in the design but not enforced yet: every member sees the whole organization.
+
+## Audit, soft delete, GDPR
 
 - `audit_log` gets one row per insert or update, written by trigger in the same transaction, with
   the acting user and before/after values. The application role can only insert and read it.
-- Rows are never deleted by the application. `deleted_at` marks a soft delete, which the audit
-  log records as `soft_delete`.
+- The application role has no `DELETE` grant. `deleted_at` marks a soft delete.
+- Data portability: Settings → export all organization data as JSON.
+- Erasure: Settings → anonymise a tenant. The financial records stay; the person's name and contact
+  details are removed, including from the audit trail.
+- Personal ID numbers (CNP) are detected on import and never stored.
+- Hosting region and a data-processing agreement are deployment matters and are not decided here.
 
 ## Money and currency
 
 - Amounts are `numeric(18,2)` with a currency code; never floats.
-- Rent is agreed in a contract currency (EUR by default) and invoiced in RON at the BNR rate of
-  the invoice date. Reporting is in the organization's reporting currency.
-- BNR daily rates are stored historically in a global `fx_rate` table (increment 2).
+- Rent is agreed in a contract currency (EUR by default) and invoiced in RON at the BNR rate of the
+  invoice date. Reporting is in the organization's reporting currency.
+- `fx_rate` holds BNR daily rates historically. `app.convert()` uses the rate on or before a date.
+  The feed URL is configurable (`BNR_FX_URL`) and the parser ignores XML namespaces, because BNR has
+  changed both.
+
+## Metrics
+
+- `loadDataset()` reads one organization for one as-of date in a fixed number of aggregate queries.
+- Everything after that is pure functions in `metrics.ts` and `compute.ts`: no database, no clock.
+- The dashboard is computed live from the dataset, so any past date and any comparison is exact.
+  Measured: about 0.4 s to load the demo portfolio (151 units, 8,500 charges) and under 0.5 s to
+  compute a 5,000-unit dashboard with its insights. A test fails if the computation exceeds 2 s.
+  Loading 5,000 units from the database has not been measured.
+- The nightly job stores `metric_snapshot` rows per organization and property. They are the audit
+  trail of what was reported on each day and the basis for long history; the dashboard does not
+  depend on them yet.
+
+## Insights engine
+
+- A rule exports `key`, `version`, an impact class, titles and reasons in both languages, typed
+  parameters with defaults and ranges, and `evaluate(context)`.
+- Rules are registered in one array. Adding a rule is one file plus a test.
+- Organization overrides are validated against the rule's ranges; an invalid value falls back to
+  the default rather than breaking the rule.
+- Findings are persisted with a stable key (rule + entity), so each has a status and a history, and
+  a dismissed finding stays dismissed. Opportunities and risks are ranked separately and never summed.
+
+## Import and the connector layer
+
+- Files are parsed into a grid, the header row is found by matching known column names, and a
+  mapping is proposed; the user can change it and it can be remembered.
+- Validation never guesses: a cell that cannot be read becomes a row in the error report.
+- Applying is an upsert keyed on a stable row key. Re-importing changes nothing; a changed rent,
+  area or end date becomes a new lease version, so history is kept.
+- The uploaded file and the parsed sheet are stored unchanged in `raw_payload` before anything is
+  written, and every financial record carries `source`, `external_id` and `recon_status`.
+- `connection`, `sync_run`, `bank_account`, `bank_transaction`, `document` and `reconciliation_match`
+  exist and are empty: PSD2 bank feeds and e-Factura are later implementations on the same tables.
 
 ## Decisions that shape the model
 
-- Ownership shares are not tracked; a property counts at 100%. `legal_entity` is a plain owner
-  record, kept because bank accounts and e-Factura attach to it later.
+- Ownership shares are not tracked; a property counts at 100%. `legal_entity` is a plain owner record.
 - Every lease has a user-entered end date. An extension is a new `lease_version`.
 - Rent indexation is not modelled. A rent change is a new `rent_step` or lease version.
-- Personal ID numbers (CNP) are never stored.
+- A unit cannot be let twice for overlapping periods (database exclusion constraint).
 - A new organization starts empty. Demo data lives only in a separate, fictional organization.
 
-## Schema
+## Known gaps
 
-63 tables in `packages/db/src/schema`, one file per area:
+Deliberate cuts and unfinished edges, in rough order of importance.
 
-| File | Tables |
+| Gap | Detail |
 | --- | --- |
-| `organization`, `identity`, `sharing` | organization, app_user, membership, audit_log, share_link, share_link_access, org_setting |
-| `assets` | legal_entity, portfolio, portfolio_property, property, building, floor, unit, unit_area |
-| `leasing`, `leasing-terms` | tenant, contact, lease, lease_version, lease_unit, rent_step, lease_option, lease_incentive, lease_security, service_charge_term, leasing_activity, market_rent, unit_status_history |
-| `finance` | charge (expected), payment (actual), payment_allocation, supplier, expense, expense_category, budget, budget_line, valuation, capex_plan, fx_rate, reference_rate |
-| `debt` | loan, loan_property, loan_schedule_line, loan_covenant, covenant_test |
-| `development` | development_project, development_stage, development_budget_line, development_sale |
-| `analytics` | metric_snapshot, insight_rule_config, insight_finding, insight_finding_event |
-| `integration` | connection, sync_run, raw_payload, import_batch, import_mapping, import_row_error, bank_account, bank_transaction, document, reconciliation_match |
-
-Rules the database enforces:
-
-- A unit cannot be let twice for overlapping periods (exclusion constraint on `lease_unit`).
-- `charge`, `payment` and `expense` carry `source`, `external_id` and `recon_status`;
-  `(org_id, source, external_id)` is unique, which makes re-import an upsert.
-- `fx_rate` and `reference_rate` are global reference data: readable by every organization.
-- Derived data and logs (`metric_snapshot`, `raw_payload`, `sync_run`, `import_row_error`,
-  `share_link_access`, `insight_finding_event`) are not audited.
-
-Short enumerations are stored as text and typed in TypeScript; the ones that drive
-reconciliation and accounting (`record_source`, `recon_status`, `charge_type`,
-`expense_nature`) are database enums.
+| Hosting | Nothing is deployed. EU region, backups, TLS, secrets and monitoring are still to set up |
+| User management | No screens to invite users, reset passwords or create an organization; done by script or SQL today. No SSO configured |
+| Old Excel files | `.xls` is refused with a message to save as `.xlsx`. The maintained parser for the old format is not on the public package registry |
+| Import templates | Only the rent roll. Expenses, payments, budgets, valuations and loans are entered by hand |
+| VAT | Generated charges carry 0 VAT until VAT treatment per lease is modelled |
+| Background jobs | One command to schedule daily (`pnpm jobs:nightly`), not a queue. Imports run in the request |
+| PDF | Board-pack layout through the browser's print dialog, not server-rendered files |
+| Property-level access | Members see the whole organization |
+| Vacancy from a rent roll | A rent roll lists let space only; vacant units must be added by hand for occupancy to be right |
+| Snapshots | Written nightly but not yet read by the dashboard |
+| Rate limiting | The auth library's defaults only; no limits on share links or exports |

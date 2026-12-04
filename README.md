@@ -1,57 +1,71 @@
 # Trackr
 
 A property portfolio platform for real-estate owners and investors. Phase 1 is a CEO dashboard:
-portfolio performance at a glance, drill-down to any property, and ranked actions to improve it.
+how the portfolio is performing at a glance, drill-down to any property, unit and lease, and a
+ranked list of concrete actions with their value per year.
 
-No AI services are called at runtime. Every metric and insight is deterministic, rule-based code.
+No AI service is called at runtime. Every metric and insight is deterministic, rule-based code
+with a documented definition.
 
-## Status
+## What is in Phase 1
 
-| Increment | State |
+| Area | What it does |
 | --- | --- |
-| 1a. Database foundation: multi-tenancy, row-level security, audit log, core schema | Done |
-| 1b. Full Phase 1 schema (63 tables) and fictional demo portfolio | Done |
-| 1c. Sign-in with two-factor, web app shell | Next |
-| 2. Excel/CSV import | Planned |
-| 3. Portfolio overview | Planned |
-| 4. Property drill-down and stacking plan | Planned |
-| 5. Insights engine | Planned |
-| 6. PDF/Excel exports and share links | Planned |
+| Portfolio overview | Value, NOI against budget and prior year, yields, occupancy, WAULT, collection, arrears, costs, debt and covenants, 12-month forward cash flow; year-on-year or quarter-on-quarter comparison for any past date |
+| Property drill-down | The same metrics per property against the portfolio, an interactive stacking plan, unit table, lease detail, 36-month P&L |
+| Insights | 8 rules, ranked by annual impact, with per-organization thresholds; findings can be acknowledged or dismissed |
+| Import | Rent-roll wizard for .xlsx and .csv: column mapping, validation, error report, re-import as an update |
+| Manual data | Add, edit and delete for 37 record types, generated from the database schema |
+| Exports | Excel workbook per dashboard; print layout for PDF; expiring, revocable read-only share links |
+| Security | Row-level isolation per organization, separate database role for authentication, two-factor sign-in, roles, audit log, soft deletes |
+| Languages | Romanian and English; EUR and RON with BNR rates |
 
 ## Run it locally
 
 Requirements: Node 22, pnpm 10, Docker.
 
 ```bash
-cp .env.example .env
-docker compose up -d          # PostgreSQL 16
+cp .env.example .env                 # then change BETTER_AUTH_SECRET
+docker compose up -d                 # PostgreSQL 16
 pnpm install
 set -a && source .env && set +a
-pnpm db:migrate               # schema + security policies
-pnpm db:seed                  # optional: fictional demo portfolio
-pnpm test                     # isolation, audit and seed tests
+pnpm db:migrate                      # schema and security policies
+pnpm db:seed                         # optional: fictional demo portfolio
+pnpm demo:user                       # optional: gives the demo user the DEMO_PASSWORD from .env
+pnpm dev                             # http://localhost:3000
 ```
+
+Sign in as `demo@trackr.test` with the `DEMO_PASSWORD` from your `.env`. A new organization
+always starts empty; the demo portfolio lives in its own organization and is entirely invented.
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `pnpm dev` / `pnpm build` / `pnpm start` | Web app |
+| `pnpm db:generate` | Write a migration after changing `packages/db/src/schema` |
+| `pnpm db:migrate` | Apply migrations and security policies |
+| `pnpm db:seed` | Create the demo organization (`SEED_AS_OF=2026-12-01` to fix the date) |
+| `pnpm jobs:nightly` | Sync BNR rates, create the month's expected charges, store metric snapshots and findings. Schedule it once a day |
+| `pnpm test` | Unit and integration tests (needs a migrated database) |
+| `pnpm e2e` | Browser test against a running app with the demo data (needs Google Chrome) |
+| `pnpm docs:metrics` | Regenerate METRICS.md from the code |
 
 ## Layout
 
 ```
-packages/db        Drizzle schema, migrations, security policies, org-scoped client
-apps/              web app and worker (from increment 1b)
+apps/web            Next.js app: pages, server actions, exports
+packages/db         Schema, migrations, security policies, org-scoped client, demo seed
+packages/domain     Metric definitions and functions, dashboard computation, insights engine, nightly job
+packages/importer   Spreadsheet parsing, rent-roll validation and upsert
 ```
 
-## Working with the database
+## Working rules
 
-- Change the schema in `packages/db/src/schema`, then run `pnpm db:generate` and commit the SQL it writes.
-- Give every organization-owned table the `orgCols()` columns. Row-level security, the audit
-  trigger and grants are then applied automatically by `pnpm db:migrate`.
-- Application code reads and writes only through `withOrg(db, { orgId, userId }, fn)`.
+- Application code reads and writes business data only inside `withOrg()` / `inOrg()`.
+- Give every organization-owned table the `orgCols()` columns; security, audit and grants follow automatically.
+- A metric is added in `definitions.ts` (name and definition in both languages) and `metrics.ts` (a pure function with a worked-example test).
+- An insight rule is one file in `packages/domain/src/insights/rules`, registered in `insights/index.ts`.
+- Never export a helper that takes an organization id from a `"use server"` file: every export there is callable from the browser.
 
-## Demo data
-
-`pnpm db:seed` creates one separate organization, "Carpathia Estates (demo)": 8 fictional
-Bucharest properties, 151 units, about 200 leases and 36 months of charges, payments,
-expenses, budgets and valuations, two loans and a development project with a sales pipeline.
-Everything in it is invented, including tenant names and exchange rates. It is deterministic
-for a given date (`SEED_AS_OF=2026-12-01 pnpm db:seed`). A new organization always starts empty.
-
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and [METRICS.md](METRICS.md) for metric definitions.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and the known gaps, and [METRICS.md](METRICS.md) for every definition.

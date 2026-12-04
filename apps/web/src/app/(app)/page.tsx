@@ -1,0 +1,46 @@
+import { runInsights } from "@trackr/domain";
+import { PeriodBar } from "@/components/period-bar";
+import { PortfolioView } from "@/components/portfolio-view";
+import { readPeriod, requireCtx } from "@/lib/context";
+import { getDashboard, getDataset, getRuleConfigs } from "@/lib/data";
+import { date } from "@/lib/format";
+import { tr } from "@/lib/i18n";
+
+export default async function OverviewPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const ctx = await requireCtx();
+  const t = tr(ctx.locale);
+  const period = readPeriod(await searchParams);
+  const [ds, dash, prev, configs] = await Promise.all([
+    getDataset(ctx.orgId, ctx.userId, period.asOf),
+    getDashboard(ctx.orgId, ctx.userId, period.asOf),
+    period.compareDate ? getDashboard(ctx.orgId, ctx.userId, period.compareDate) : null,
+    getRuleConfigs(ctx.orgId, ctx.userId),
+  ]);
+  const findings = runInsights(ds, configs, dash);
+  const qs = `asOf=${period.asOf}&compare=${period.compare}`;
+
+  return (
+    <>
+      <div className="top">
+        <div>
+          <div className="crumbs">{ctx.orgName}</div>
+          <h1>{t("overview.title")}</h1>
+        </div>
+        <div className="grow" />
+        <PeriodBar period={period} locale={ctx.locale} action="/" excelHref={`/api/export/portfolio?${qs}`} />
+      </div>
+      <div className="print-only muted">
+        {ctx.orgName} · {t("period.asOf")} {date(period.asOf, ctx.locale)}
+      </div>
+      <PortfolioView
+        dash={dash}
+        prev={prev}
+        compareLabel={period.compareDate ? `vs ${date(period.compareDate, ctx.locale)}` : ""}
+        locale={ctx.locale}
+        propertyHref={(id) => `/properties/${id}?${qs}`}
+        findings={findings}
+        insightsHref={`/insights?asOf=${period.asOf}`}
+      />
+    </>
+  );
+}

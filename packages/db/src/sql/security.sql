@@ -188,3 +188,56 @@ LANGUAGE sql STABLE AS $$
 $$;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA app TO trackr_app;
 REVOKE EXECUTE ON FUNCTION app.list_org_ids() FROM PUBLIC;
+
+-- Share links: resolves a token hash to its organization and scope without an org context.
+-- Returns nothing for a revoked, expired or unknown link.
+CREATE OR REPLACE FUNCTION app.resolve_share_link(hash text)
+RETURNS TABLE (id uuid, org_id uuid, scope_type text, scope_id uuid, mask_tenant_names boolean, expires_at timestamptz, label text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT s.id, s.org_id, s.scope_type, s.scope_id, s.mask_tenant_names, s.expires_at, s.label
+  FROM public.share_link s
+  WHERE s.token_hash = hash AND s.revoked_at IS NULL AND s.deleted_at IS NULL AND s.expires_at > now()
+$$;
+REVOKE ALL ON FUNCTION app.resolve_share_link(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.resolve_share_link(text) TO trackr_app;
+
+-- GDPR erasure for a tenant who is a natural person: the financial records stay,
+-- the person does not. Also scrubs the person's details from the audit trail.
+CREATE OR REPLACE FUNCTION app.anonymise_tenant(target uuid) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  org uuid := app.current_org_id();
+BEGIN
+  IF org IS NULL THEN RAISE EXCEPTION 'no organization context'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM tenant WHERE id = target AND org_id = org) THEN
+    RAISE EXCEPTION 'tenant not found';
+  END IF;
+  UPDATE tenant SET name = 'Anonymised tenant', tax_id = NULL WHERE id = target AND org_id = org;
+  UPDATE contact SET name = 'Anonymised', email = NULL, phone = NULL, deleted_at = now()
+    WHERE tenant_id = target AND org_id = org;
+  UPDATE payment SET payer_name = NULL, payer_iban = NULL WHERE tenant_id = target AND org_id = org;
+  UPDATE audit_log
+    SET before = CASE WHEN before IS NULL THEN NULL ELSE before - 'name' - 'tax_id' - 'email' - 'phone' - 'payer_name' - 'payer_iban' END,
+        after  = CASE WHEN after  IS NULL THEN NULL ELSE after  - 'name' - 'tax_id' - 'email' - 'phone' - 'payer_name' - 'payer_iban' END
+    WHERE org_id = org AND (
+      (entity_type = 'tenant' AND entity_id = target)
+      OR (entity_type = 'contact' AND entity_id IN (SELECT id FROM contact WHERE tenant_id = target))
+      OR (entity_type = 'payment' AND entity_id IN (SELECT id FROM payment WHERE tenant_id = target)));
+  INSERT INTO audit_log (org_id, actor_id, entity_type, entity_id, action)
+    VALUES (org, app.current_user_id(), 'tenant', target, 'anonymise');
+END $$;
+REVOKE ALL ON FUNCTION app.anonymise_tenant(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.anonymise_tenant(uuid) TO trackr_app;
+
+-- The two SECURITY DEFINER lookups above run as the migration role. Row-level security is
+-- forced for that role too, so it needs an explicit, read-only policy on exactly the two
+-- tables those functions read. The application role is not affected.
+DO $$
+DECLARE
+  t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['organization', 'share_link'] LOOP
+    EXECUTE format('DROP POLICY IF EXISTS definer_read ON public.%I', t);
+    EXECUTE format('CREATE POLICY definer_read ON public.%I FOR SELECT TO %I USING (true)', t, current_user);
+  END LOOP;
+END $$;

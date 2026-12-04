@@ -3,12 +3,21 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.28.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "db:generate": "pnpm --filter @trackr/db generate",
     "db:migrate": "pnpm --filter @trackr/db migrate",
     "db:seed": "pnpm --filter @trackr/db seed",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r --workspace-concurrency=1 test"
+    "test": "pnpm -r --workspace-concurrency=1 test",
+    "dev": "pnpm --filter @trackr/web dev",
+    "build": "pnpm --filter @trackr/web build",
+    "start": "pnpm --filter @trackr/web start",
+    "demo:user": "pnpm --filter @trackr/web demo-user",
+    "e2e": "pnpm --filter @trackr/web e2e",
+    "jobs:nightly": "pnpm --filter @trackr/domain snapshot",
+    "docs:metrics": "pnpm --filter @trackr/domain docs"
   }
 }

@@ -1,0 +1,39 @@
+{
+  "name": "@trackr/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc -p tsconfig.json",
+    "demo-user": "tsx scripts/demo-user.ts",
+    "e2e": "tsx e2e/run.ts"
+  },
+  "dependencies": {
+    "@better-auth/drizzle-adapter": "1.7.29",
+    "@trackr/db": "workspace:*",
+    "@trackr/domain": "workspace:*",
+    "@trackr/importer": "workspace:*",
+    "better-auth": "1.7.29",
+    "drizzle-orm": "^0.45.2",
+    "echarts": "^6.0.0",
+    "exceljs": "^4.4.0",
+    "next": "16.5.0",
+    "pg": "^8.13.0",
+    "qrcode": "^1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.11.0",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "playwright-core": "^1.57.0"
+  }
+}

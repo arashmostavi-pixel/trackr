@@ -1,74 +1,64 @@
 # Metric definitions
 
-One definition per metric, used by the dashboard, exports, insights and tests. None is
-implemented yet; each gains worked-example unit tests when its increment lands.
+Generated from `packages/domain/src/definitions.ts` by `pnpm docs:metrics`. Do not edit by hand.
+Each metric has one definition, used by the dashboard, the exports, the insights engine and the tests.
+The same text is shown in the tooltip next to every figure, in English and Romanian.
 
 ## Conventions
 
-- Stock metrics use an as-of date; flow metrics use a period. Annual flow figures are trailing
-  12 months unless labelled "annualised".
-- Amounts are net of VAT in the reporting currency. Collection and arrears are gross of VAT.
-- Area is GLA in sqm. Lettable area excludes units flagged not lettable, sold, or in development.
-- Land and development properties count in GAV and debt only.
-- Like-for-like comparisons include only properties held throughout both periods.
+- Stock metrics (occupancy, WAULT, LTV) are measured on the as-of date.
+- Flow metrics (NOI, collection, OPEX) cover the 12 full calendar months before the as-of month.
+- Amounts are net of VAT in the organization's reporting currency, converted at the official BNR rate. Collection and arrears include VAT.
+- Area is GLA in sqm. Units flagged not lettable are excluded.
+- Land and development properties count in value and debt only, not in occupancy, rent or yield.
+- Expenses are accrued over their service period: an annual invoice is spread over the months it covers.
+- A metric that cannot be computed (for example a yield with no valuation) is shown as a dash, never as zero.
 
-## Value and income
+## Metrics
 
-| Metric | Definition |
-| --- | --- |
-| Gross Asset Value (GAV) | Sum of each property's latest valuation on or before the as-of date. Fallback: acquisition cost plus capitalised CAPEX, flagged |
-| Passing rent | Annualised base rent payable on the as-of date under current leases. Rent-free units count as 0 |
-| Contracted rent | Annualised base rent under current leases, ignoring rent-free periods |
-| Gross rental income (GRI) | Rent charges accrued in the period |
-| Net operating income (NOI) | GRI + other property income + service charges recovered - property operating expenses |
-| Gross yield | Passing rent / GAV |
-| Net yield | (Passing rent - non-recoverable OPEX, trailing 12 months) / GAV |
-| Yield on cost | NOI trailing 12 months / (acquisition cost + capitalised CAPEX) |
-| ERV | Sum over lettable units of ERV per sqm per month x GLA x 12 |
+| Metric | Unit | Definition |
+| --- | --- | --- |
+| Gross Asset Value | currency | Sum of each property's latest valuation on or before the as-of date. Without a valuation: acquisition cost plus capitalised CAPEX (flagged). |
+| Passing rent | currency | Annualised base rent payable on the as-of date under current leases. Rent-free units count as 0. Excludes service charges and VAT. |
+| Contracted rent | currency | Annualised base rent under current leases, ignoring rent-free periods. |
+| ERV | currency | Estimated rental value: market rent per sqm per month x GLA x 12, over all lettable units. |
+| NOI (12 months) | currency | Rent + other property income + service charges recovered - operating expenses, over the 12 full months before the as-of month. Excludes CAPEX, interest, tax. |
+| Gross yield | % | Passing rent / value of income-producing properties. |
+| Net yield | % | (Passing rent - non-recoverable operating expenses of the last 12 months) / value. |
+| Yield on cost | % | NOI of the last 12 months / (acquisition cost + capitalised CAPEX). |
+| Physical occupancy | % | Let GLA / lettable GLA. A unit is let from lease start to lease end, including rent-free. |
+| Economic occupancy | % | Passing rent / (passing rent + ERV of vacant units). |
+| Vacancy cost per month | currency | ERV per sqm per month x GLA, summed over vacant lettable units. |
+| Under-rented | currency | Sum over let units of (ERV - passing rent) where ERV is higher. Annual. |
+| Over-rented | currency | Sum over let units of (passing rent - ERV) where passing rent is higher. Annual. |
+| WAULT to expiry | years | Sum of (contracted rent x years to lease end) / sum of contracted rent. Expired leases count 0. |
+| WAULT to break | years | As WAULT to expiry, using the earlier of lease end and the first tenant break date. |
+| Collection rate (12 months) | % | Cash allocated to charges due in the period / charges due in the period, including VAT. |
+| Arrears | currency | Unpaid balance of charges past their due date, including VAT. |
+| DSO | days | Open receivables / charges billed in the last 3 full months x 90. |
+| Top-10 tenant concentration | % | Contracted rent of the 10 largest tenant groups / total contracted rent. |
+| OPEX per sqm | currency / sqm / year | Operating expenses of the last 12 months / lettable GLA. Accrued by service period; CAPEX excluded. |
+| OPEX ratio | % | Operating expenses / rental income, same 12 months. |
+| Service-charge recovery | % | Service charges billed to tenants / recoverable expenses incurred, same 12 months. |
+| LTV | % | Outstanding loan principal / value of the secured properties. |
+| DSCR | x | NOI of the secured properties over the last 12 months / scheduled principal and interest of the same period. |
+| ICR | x | NOI of the secured properties over the last 12 months / scheduled interest of the same period. |
+| Covenant headroom | % | Distance from the actual value to the covenant threshold, as a share of the threshold. Positive is safe. |
+| 12-month forward cash flow | currency | Per month: contracted rent and service charges - budgeted OPEX - scheduled debt service - planned CAPEX. No renewals assumed. |
 
-## Occupancy and leasing
+Worked examples for every formula are in `packages/domain/test/metrics.test.ts`.
 
-| Metric | Definition |
-| --- | --- |
-| Physical occupancy | Let GLA / lettable GLA |
-| Economic occupancy | Passing rent / (passing rent + ERV of vacant units) |
-| Vacancy cost | Sum over vacant units of ERV per sqm per month x GLA, per month |
-| Reversionary potential | Sum over let units of (ERV - passing rent); split into under-rented and over-rented |
-| WAULT to expiry | Sum of (contracted rent x years to lease end) / sum of contracted rent. Expired leases count 0 |
-| WAULT to break | Same, using the earlier of lease end and first tenant break date |
-| Lease expiry profile | Contracted rent expiring in each of the next 5 years and beyond, as % of total |
-| Tenant concentration | Contracted rent of the 10 largest tenant groups / total |
-| Sector exposure | Contracted rent by tenant sector / total |
+## Insight rules
 
-## Collection
+Each rule is one file in `packages/domain/src/insights/rules`. Thresholds are per organization (Insights → Rules and thresholds).
 
-| Metric | Definition |
-| --- | --- |
-| Collection rate | Cash allocated to charges due in the period / charges due in the period |
-| Arrears | Unpaid balance of charges past due, bucketed 0-30, 31-60, 61-90, 90+ days |
-| DSO | Open receivables / charges billed in the trailing 90 days x 90 |
-
-## Costs
-
-| Metric | Definition |
-| --- | --- |
-| OPEX per sqm | Operating expenses trailing 12 months / average GLA |
-| OPEX ratio | Operating expenses / GRI, same period |
-| Service-charge recovery | Service charges billed / recoverable expenses incurred, same period |
-
-## Debt
-
-| Metric | Definition |
-| --- | --- |
-| LTV | Outstanding principal / GAV of the secured properties |
-| DSCR | NOI trailing 12 months / (scheduled principal + interest, same period) |
-| ICR | NOI trailing 12 months / interest, same period |
-| Covenant headroom | Distance from actual to threshold as % of threshold; positive is safe |
-| Maturity ladder | Outstanding principal by year of contractual repayment |
-
-## Forward view
-
-| Metric | Definition |
-| --- | --- |
-| 12-month forward cash flow | Per month: contracted rent and service charges due - budgeted OPEX - scheduled debt service - planned CAPEX. No renewals assumed |
-| Budget variance | Actual - budget, in currency and %, per P&L line and period |
+| Rule | Class | Thresholds (default) | Why it matters |
+| --- | --- | --- | --- |
+| Lease ending, no renewal action | risk | Months ahead: 12 | Rent that ends without a renewal or a new tenant in place turns into vacancy and re-letting cost. |
+| Unit let below market rent | opportunity | Below ERV by more than (%): 15 | The gap to market rent is income the property could earn at the next break, expiry or renegotiation. |
+| Long-vacant unit | opportunity | Vacant for more than (days): 180 | Every month a unit stays empty costs its market rent, plus service charges the owner cannot recover. |
+| Tenant paying later or not at all | risk | Days slower than before: 10; Unpaid months in a row: 2 | Slipping payment is the earliest warning of a default; acting early protects the deposit and the rent. |
+| Yield below portfolio average | opportunity | Below average by more than (bps): 100 | A property earning less on its value than the rest of the portfolio is a candidate for re-letting, cost work or sale. |
+| Operating costs above peers | opportunity | Above peer median by more than (%): 20; Minimum properties of the same type: 3 | Costs per sqm well above similar buildings usually point to a contract to retender or consumption to fix. |
+| Service charges under-recovered | opportunity | Recovery below (%): 90 | Recoverable costs that are not billed on to tenants come straight out of NOI. |
+| Loan covenant headroom is thin | risk | Headroom below (%): 15 | A breach can trigger cash sweeps, higher margins or early repayment; it is far cheaper to act before the test date. |

@@ -14,6 +14,9 @@ import type { PnlLine } from "../schema/finance";
 export const DEMO_ORG_ID = "00000000-0000-4000-8000-00000000d3e0";
 export const DEMO_USER_ID = "00000000-0000-4000-8000-00000000d3e1";
 
+/** The date the demo data is built around: SEED_AS_OF if set, otherwise today. */
+export const demoAsOf = () => process.env.SEED_AS_OF ?? new Date().toISOString().slice(0, 10);
+
 // ---------- deterministic helpers ----------
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -117,7 +120,7 @@ async function insertMany<T extends Record<string, unknown>>(
 }
 
 export async function seedDemo(db: Db, opts: { asOf?: string } = {}): Promise<SeedSummary> {
-  const asOf = opts.asOf ?? iso(new Date());
+  const asOf = opts.asOf ?? demoAsOf();
   const ctx = { orgId: DEMO_ORG_ID, userId: DEMO_USER_ID };
   const org = DEMO_ORG_ID;
 

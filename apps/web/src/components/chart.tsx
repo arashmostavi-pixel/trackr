@@ -1,0 +1,114 @@
+"use client";
+
+import { BarChart, LineChart, PieChart } from "echarts/charts";
+import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
+import * as echarts from "echarts/core";
+import { SVGRenderer } from "echarts/renderers";
+import { useEffect, useRef } from "react";
+
+echarts.use([BarChart, LineChart, PieChart, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);
+
+const C = { accent: "#2f5bea", teal: "#0f8a5f", amber: "#d69a2d", red: "#c2362b", violet: "#6b4fd8", grey: "#aab3c2", ink: "#475569", line: "#e4e7ec" };
+const FONT = 'Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+const PALETTE = [C.accent, C.teal, C.amber, C.violet, "#2aa3c4", "#d4627a", C.grey, "#7a8ba3"];
+
+export type ChartSpec =
+  | { kind: "pnl"; months: string[]; noi: number[]; budget: (number | null)[]; rent: number[]; opex: number[]; labels: { noi: string; budget: string; rent: string; opex: string } }
+  | { kind: "expiry"; labels: string[]; expiry: number[]; brk: number[]; names: { expiry: string; brk: string } }
+  | { kind: "cashflow"; months: string[]; inflow: number[]; opex: number[]; debt: number[]; capex: number[]; net: number[]; labels: { inflow: string; opex: string; debt: string; capex: string; net: string } }
+  | { kind: "ladder"; years: string[]; principal: number[]; label: string }
+  | { kind: "donut"; items: { name: string; value: number }[] };
+
+function compact(locale: string, currency: string) {
+  const f = new Intl.NumberFormat(locale, { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 });
+  return (v: number) => f.format(v);
+}
+
+function build(spec: ChartSpec, locale: string, currency: string): echarts.EChartsCoreOption {
+  const money = compact(locale, currency);
+  const pct = (v: number) => `${(v * 100).toFixed(0)}%`;
+  const axis = { axisLine: { lineStyle: { color: C.line } }, axisTick: { show: false }, axisLabel: { color: C.ink, fontSize: 11 } };
+  const yMoney = { type: "value", splitLine: { lineStyle: { color: "#eef0f4" } }, axisLabel: { color: C.ink, fontSize: 11, formatter: money } };
+  const base = {
+    animation: false,
+    textStyle: { fontFamily: FONT },
+    grid: { left: 8, right: 12, top: 30, bottom: 4, containLabel: true },
+    legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 10, itemGap: 18, icon: "roundRect", textStyle: { color: C.ink, fontSize: 11.5, fontFamily: FONT } },
+    tooltip: { trigger: "axis", confine: true, textStyle: { fontSize: 12 }, valueFormatter: (v: unknown) => (typeof v === "number" ? money(v) : "–") },
+  };
+  switch (spec.kind) {
+    case "pnl":
+      return {
+        ...base,
+        xAxis: { type: "category", data: spec.months, ...axis },
+        yAxis: yMoney,
+        series: [
+          { name: spec.labels.rent, type: "bar", stack: "a", data: spec.rent, itemStyle: { color: "#cfdcff" }, barMaxWidth: 14 },
+          { name: spec.labels.opex, type: "bar", stack: "b", data: spec.opex.map((v) => -v), itemStyle: { color: "#f3d3cf" }, barMaxWidth: 14 },
+          { name: spec.labels.noi, type: "line", data: spec.noi, symbol: "none", lineStyle: { width: 2.2, color: C.accent }, itemStyle: { color: C.accent } },
+          { name: spec.labels.budget, type: "line", data: spec.budget, symbol: "none", lineStyle: { width: 1.5, type: "dashed", color: C.ink }, itemStyle: { color: C.ink } },
+        ],
+      };
+    case "expiry":
+      return {
+        ...base,
+        tooltip: { ...base.tooltip, valueFormatter: (v: unknown) => (typeof v === "number" ? pct(v) : "–") },
+        xAxis: { type: "category", data: spec.labels, ...axis },
+        yAxis: { ...yMoney, axisLabel: { color: C.ink, fontSize: 11, formatter: pct } },
+        series: [
+          { name: spec.names.expiry, type: "bar", data: spec.expiry, itemStyle: { color: C.accent, borderRadius: [3, 3, 0, 0] }, barMaxWidth: 26, label: { show: true, position: "top", fontSize: 10.5, color: C.ink, formatter: (p: { value: number }) => pct(p.value) } },
+          { name: spec.names.brk, type: "bar", data: spec.brk, itemStyle: { color: "#b9c8f5", borderRadius: [3, 3, 0, 0] }, barMaxWidth: 26 },
+        ],
+      };
+    case "cashflow":
+      return {
+        ...base,
+        xAxis: { type: "category", data: spec.months, ...axis },
+        yAxis: yMoney,
+        series: [
+          { name: spec.labels.inflow, type: "bar", stack: "x", data: spec.inflow, itemStyle: { color: "#bfe6d5" }, barMaxWidth: 22 },
+          { name: spec.labels.opex, type: "bar", stack: "x", data: spec.opex.map((v) => -v), itemStyle: { color: "#f3d3cf" }, barMaxWidth: 22 },
+          { name: spec.labels.debt, type: "bar", stack: "x", data: spec.debt.map((v) => -v), itemStyle: { color: "#d9d0f7" }, barMaxWidth: 22 },
+          { name: spec.labels.capex, type: "bar", stack: "x", data: spec.capex.map((v) => -v), itemStyle: { color: "#f6e2b3" }, barMaxWidth: 22 },
+          { name: spec.labels.net, type: "line", data: spec.net, symbolSize: 5, lineStyle: { width: 2.2, color: C.ink }, itemStyle: { color: C.ink } },
+        ],
+      };
+    case "ladder":
+      return {
+        ...base,
+        legend: { show: false },
+        grid: { ...base.grid, top: 14 },
+        xAxis: { type: "category", data: spec.years, ...axis },
+        yAxis: yMoney,
+        series: [{ name: spec.label, type: "bar", data: spec.principal, itemStyle: { color: C.violet, borderRadius: [3, 3, 0, 0] }, barMaxWidth: 30, label: { show: true, position: "top", fontSize: 10.5, color: C.ink, formatter: (p: { value: number }) => money(p.value) } }],
+      };
+    case "donut":
+      return {
+        animation: false,
+        textStyle: { fontFamily: FONT },
+        color: PALETTE,
+        tooltip: { trigger: "item", confine: true, textStyle: { fontSize: 12 }, formatter: (p: { name: string; percent: number }) => `${p.name}: ${p.percent.toFixed(1)}%` },
+        legend: { orient: "vertical", right: 0, top: "middle", itemWidth: 10, itemHeight: 10, icon: "roundRect", textStyle: { color: C.ink, fontSize: 11.5, fontFamily: FONT } },
+        series: [{ type: "pie", radius: ["52%", "80%"], center: ["30%", "50%"], label: { show: false }, data: spec.items, itemStyle: { borderColor: "#fff", borderWidth: 2 } }],
+      };
+  }
+}
+
+export function Chart({ spec, locale, currency, height = 240 }: { spec: ChartSpec; locale: string; currency: string; height?: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!ref.current) return;
+    const chart = echarts.init(ref.current, undefined, { renderer: "svg" });
+    chart.setOption(build(spec, locale, currency));
+    const ro = new ResizeObserver(() => chart.resize());
+    ro.observe(ref.current);
+    const beforePrint = () => chart.resize();
+    window.addEventListener("beforeprint", beforePrint);
+    return () => {
+      window.removeEventListener("beforeprint", beforePrint);
+      ro.disconnect();
+      chart.dispose();
+    };
+  }, [spec, locale, currency]);
+  return <div ref={ref} style={{ width: "100%", height }} role="img" aria-label={spec.kind} />;
+}

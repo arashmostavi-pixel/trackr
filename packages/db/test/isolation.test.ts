@@ -104,6 +104,40 @@ describe("organization isolation", () => {
   });
 });
 
+describe("cross-organization lookups", () => {
+  it("resolves a share link by token hash only, and not once revoked or expired", async () => {
+    const hash = randomUUID().replaceAll("-", "");
+    const expired = randomUUID().replaceAll("-", "");
+    await withOrg(db, A, (tx) =>
+      tx.insert(schema.shareLink).values([
+        { orgId: A.orgId, tokenHash: hash, scopeType: "organization", scopeId: A.orgId, expiresAt: new Date(Date.now() + 60_000) },
+        { orgId: A.orgId, tokenHash: expired, scopeType: "organization", scopeId: A.orgId, expiresAt: new Date(Date.now() - 60_000) },
+      ]),
+    );
+    const resolve = async (h: string) => (await db.execute(sql`select org_id from app.resolve_share_link(${h})`)).rows;
+    expect(await resolve(hash)).toEqual([{ org_id: A.orgId }]);
+    expect(await resolve(expired)).toEqual([]);
+    expect(await resolve("unknown")).toEqual([]);
+    // Without the function, and without an organization context, the table stays closed.
+    expect(await db.select().from(schema.shareLink)).toHaveLength(0);
+    await withOrg(db, A, (tx) => tx.update(schema.shareLink).set({ revokedAt: new Date() }));
+    expect(await resolve(hash)).toEqual([]);
+  });
+
+  it("lets background jobs list organization ids, and nothing more", async () => {
+    const r = await db.execute<{ id: string }>(sql`select app.list_org_ids() as id`);
+    const ids = r.rows.map((x) => x.id);
+    expect(ids).toContain(A.orgId);
+    expect(ids).toContain(B.orgId);
+    expect(await db.select().from(organization)).toHaveLength(0);
+  });
+
+  it("keeps authentication tables out of reach of the application role", async () => {
+    await expect(db.execute(sql`select count(*) from auth.account`)).rejects.toThrow();
+    await expect(db.execute(sql`select count(*) from auth.session`)).rejects.toThrow();
+  });
+});
+
 describe("soft delete and audit", () => {
   it("refuses hard deletes", async () => {
     await expect(

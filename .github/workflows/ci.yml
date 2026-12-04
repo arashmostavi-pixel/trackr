@@ -30,6 +30,9 @@ jobs:
       AUTH_DATABASE_URL: postgres://trackr_auth:trackr_auth@localhost:5432/trackr
       BETTER_AUTH_SECRET: ci-secret-ci-secret-ci-secret-ci-secret
       BETTER_AUTH_URL: http://localhost:3000
+      DEMO_PASSWORD: ci-demo-password-2026
+      NEXT_TELEMETRY_DISABLED: 1
+      SKIP_FX: 1
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -41,3 +44,13 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm db:migrate
       - run: pnpm test
+      - name: Demo data and login
+        run: pnpm db:seed && pnpm demo:user
+      - run: pnpm build
+      - name: End-to-end test in a real browser
+        run: |
+          pnpm start > /tmp/web.log 2>&1 &
+          for i in $(seq 1 40); do curl -sf -o /dev/null http://localhost:3000/sign-in && break; sleep 1; done
+          pnpm e2e || (tail -50 /tmp/web.log; exit 1)
+      - name: Nightly job runs
+        run: pnpm jobs:nightly

@@ -2,12 +2,13 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, schema, withOrg } from "../src/index";
-import { DEMO_ORG_ID, DEMO_USER_ID, seedDemo } from "../src/seed/demo";
+import { DEMO_ORG_ID, DEMO_USER_ID, demoAsOf, seedDemo } from "../src/seed/demo";
 
 const url = process.env.APP_DATABASE_URL;
 if (!url) throw new Error("APP_DATABASE_URL is not set");
 const { db, pool } = createDb(url);
 const demo = { orgId: DEMO_ORG_ID, userId: DEMO_USER_ID };
+const AS_OF = demoAsOf();
 
 const one = async (q: ReturnType<typeof sql>) => {
   const r = await withOrg(db, demo, (tx) => tx.execute<{ n: number }>(q));
@@ -15,7 +16,7 @@ const one = async (q: ReturnType<typeof sql>) => {
 };
 
 beforeAll(async () => {
-  await seedDemo(db, { asOf: "2026-12-01" });
+  await seedDemo(db, { asOf: AS_OF });
 }, 120_000);
 
 afterAll(async () => {
@@ -24,13 +25,13 @@ afterAll(async () => {
 
 describe("demo seed", () => {
   it("is idempotent", async () => {
-    const again = await seedDemo(db, { asOf: "2026-12-01" });
+    const again = await seedDemo(db, { asOf: AS_OF });
     expect(again.created).toBe(false);
   });
 
   it("creates the portfolio the brief asks for", async () => {
-    expect(await one(sql`select count(*)::int n from property`)).toBe(8);
-    expect(await one(sql`select count(*)::int n from unit`)).toBe(151);
+    expect(await one(sql`select count(*)::int n from property where name not like 'E2E%'`)).toBe(8);
+    expect(await one(sql`select count(*)::int n from unit u join property p on p.id = u.property_id where p.name not like 'E2E%'`)).toBe(151);
     expect(await one(sql`select count(distinct date_trunc('month', period_from))::int n from charge`)).toBe(37);
     expect(await one(sql`select count(*)::int n from loan`)).toBe(2);
     expect(await one(sql`select count(*)::int n from development_sale`)).toBe(24);
@@ -39,7 +40,7 @@ describe("demo seed", () => {
   it("has realistic occupancy: most units let, some vacant", async () => {
     const let_ = await one(sql`
       select count(distinct lu.unit_id)::int n from lease_unit lu
-      where date '2026-12-01' between lu.from_date and lu.to_date`);
+      where ${AS_OF}::date between lu.from_date and lu.to_date`);
     expect(let_).toBeGreaterThan(115);
     expect(let_).toBeLessThan(148);
   });
@@ -63,7 +64,7 @@ describe("demo seed", () => {
     expect(
       await one(sql`
         select count(*)::int n from charge c
-        where c.due_date < date '2026-12-01' - 30
+        where c.due_date < ${AS_OF}::date - 30
           and not exists (select 1 from payment_allocation a where a.charge_id = c.id)`),
     ).toBeGreaterThan(5);
   });

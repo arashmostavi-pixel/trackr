@@ -1,0 +1,309 @@
+/**
+ * End-to-end check in a real browser against a running app and a seeded database.
+ *   pnpm db:migrate && pnpm db:seed && pnpm demo:user && pnpm --filter @trackr/web build && start, then `pnpm e2e`
+ * Covers: sign-in, two-factor, dashboard, drill-down, insights, import, manual data entry,
+ * share links, read-only role and isolation between organizations.
+ */
+import { strict as assert } from "node:assert";
+import { createHmac, randomUUID } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createDb, schema, withOrg } from "@trackr/db";
+import { DEMO_ORG_ID } from "@trackr/db/seed";
+import { hashPassword } from "better-auth/crypto";
+import ExcelJS from "exceljs";
+import { type Browser, type BrowserContext, chromium, type Page } from "playwright-core";
+
+const BASE = process.env.BASE_URL ?? "http://localhost:3000";
+const PASSWORD = process.env.DEMO_PASSWORD ?? "";
+const SHOTS = process.env.E2E_SHOTS ?? join(tmpdir(), "trackr-shots");
+const step = (name: string) => console.log(`  ✓ ${name}`);
+
+function totp(uri: string, at = Date.now()): string {
+  const secret = new URL(uri).searchParams.get("secret")!;
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const ch of secret.replace(/=+$/, "").toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, "0");
+  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => Number.parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(at / 1000 / 30)));
+  const h = createHmac("sha1", key).update(counter).digest();
+  const o = h[h.length - 1]! & 0xf;
+  return String(((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000)).padStart(6, "0");
+}
+
+async function signIn(page: Page, email: string, password: string) {
+  await page.goto(`${BASE}/sign-in`);
+  await page.fill('input[name="email"]', email);
+  await page.fill('input[name="password"]', password);
+  await page.click('button[type="submit"]');
+}
+
+async function newContext(browser: Browser): Promise<BrowserContext> {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "en-GB" });
+  await ctx.addCookies([{ name: "trackr_locale", value: "en", url: BASE }]);
+  return ctx;
+}
+
+/** A second user with their own empty organization, and a read-only viewer of the demo organization. */
+async function createUsers() {
+  const app = createDb(process.env.APP_DATABASE_URL!);
+  const auth = createDb(process.env.AUTH_DATABASE_URL!);
+  const tag = randomUUID().slice(0, 8);
+  const other = { id: randomUUID(), email: `other-${tag}@example.test`, orgId: randomUUID() };
+  const viewer = { id: randomUUID(), email: `viewer-${tag}@example.test` };
+  const hash = await hashPassword(PASSWORD);
+  try {
+    for (const u of [other, viewer]) {
+      await auth.db.insert(schema.appUser).values({ id: u.id, email: u.email, name: u.email.split("@")[0]!, emailVerified: true });
+      await auth.db.insert(schema.authAccount).values({ userId: u.id, providerId: "credential", accountId: u.id, password: hash });
+    }
+    await withOrg(app.db, { orgId: other.orgId, userId: other.id }, async (tx) => {
+      await tx.insert(schema.organization).values({ id: other.orgId, name: `Other Org ${tag}`, defaultLocale: "en" });
+      await tx.insert(schema.membership).values({ orgId: other.orgId, userId: other.id, role: "owner" });
+    });
+    await withOrg(app.db, { orgId: DEMO_ORG_ID }, (tx) => tx.insert(schema.membership).values({ orgId: DEMO_ORG_ID, userId: viewer.id, role: "viewer" }));
+  } finally {
+    await app.pool.end();
+    await auth.pool.end();
+  }
+  return { other, viewer };
+}
+
+async function rentRollFile(): Promise<string> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("Sheet1");
+  ws.addRows([
+    ["Valuta", "EUR"],
+    [],
+    ["Nr crt", "Obiectiv", "Nume chirias", "CUI", "Suprafata inchiriata (mp)", "Valoare lunara chirie (fara TVA)", "Valoare lunara mentenanta (fara TVA)", "Chirie/mp", "Total chirie+mentenanta", "Perioada contractuala", "Comentarii"],
+    [1, "E2E", "Alfa Farm SRL", "RO90000014", "108MP", "2300 EUR", null, 21.3, 2300, "28.06.2025-27.06.2031", null],
+    [2, "E2E", "Beta Retail SA", 90000022, "926.52 MP.", "10000 EUR", 400, 10.79, 10400, "01.11.2021-31.10.2035", null],
+    [3, "E2E", "Gama Soft SRL", "RO90000030", "540 MP.", "2882 EUR", null, 4.97, 2882, "30.01.2007-312.12.20231", null],
+    [4, "E2E", "Ion Exemplu", "1800101123456", 23, 76, 37, "3,3", 113, "31.12.2027", null],
+    [5, "E2E", "Beta Retail SA", 90000022, 142, 540, 156, 3.8, 696, "31.12.2027", null],
+    [null, null, null, null, "Total", "Total", "Total", "Total", "Total"],
+  ]);
+  const path = join(tmpdir(), `e2e-rent-roll-${Date.now()}.xlsx`);
+  writeFileSync(path, Buffer.from(await wb.xlsx.writeBuffer()));
+  return path;
+}
+
+async function main() {
+  if (PASSWORD.length < 12) throw new Error("DEMO_PASSWORD is not set");
+  mkdirSync(SHOTS, { recursive: true });
+  const users = await createUsers();
+  const browser = await chromium.launch({ channel: process.env.E2E_CHANNEL ?? "chrome", args: ["--no-sandbox"] });
+  const errors: string[] = [];
+  try {
+    const ctx = await newContext(browser);
+    const page = await ctx.newPage();
+    page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    page.on("console", (m) => m.type() === "error" && !/favicon|Failed to load resource/.test(m.text()) && errors.push(`console: ${m.text()}`));
+
+    console.log("sign-in");
+    await page.goto(`${BASE}/`);
+    await page.waitForURL(/\/sign-in/);
+    step("an unauthenticated visitor is sent to the sign-in page");
+    await signIn(page, "demo@trackr.test", "definitely-the-wrong-password");
+    await page.waitForSelector('[role="alert"]');
+    step("a wrong password is refused");
+    await signIn(page, "demo@trackr.test", PASSWORD);
+    await page.waitForURL(`${BASE}/`);
+    await page.waitForSelector("h1:has-text('Portfolio overview')");
+    step("the demo user signs in");
+
+    console.log("portfolio overview");
+    assert.ok((await page.locator(".kpi").count()) >= 18, "KPI tiles");
+    assert.equal(await page.locator(".kpi .val", { hasText: "NaN" }).count(), 0, "no NaN");
+    await page.waitForSelector(".card svg");
+    assert.ok((await page.locator(".card svg").count()) >= 5, "charts rendered");
+    const tip = await page.locator(".kpi .tip").first().getAttribute("data-tip");
+    assert.ok(tip && tip.length > 30, "metric definition tooltip");
+    assert.ok((await page.locator(".finding").count()) >= 3, "top insights");
+    await page.screenshot({ path: join(SHOTS, "overview.png"), fullPage: true });
+    step("KPIs, charts, definitions and top insights render");
+    await page.selectOption("#compare", "qoq");
+    await page.click('form.bar button[type="submit"]');
+    await page.waitForURL(/compare=qoq/);
+    assert.ok((await page.locator(".kpi .chip").count()) > 5, "comparison chips");
+    step("the period comparison switches to quarter on quarter");
+    const [download] = await Promise.all([page.waitForEvent("download"), page.click("a.btn:has-text('Excel')")]);
+    assert.match(download.suggestedFilename(), /^trackr-portfolio-.*\.xlsx$/);
+    step("the Excel export downloads");
+
+    console.log("property drill-down");
+    await page.click("table.tbl a.link:has-text('Aviatorilor')");
+    await page.waitForSelector(".stack .u");
+    assert.equal(await page.locator(".stack .u").count(), 24, "stacking plan units");
+    await page.locator(".stack .u.let").first().click();
+    await page.waitForSelector("#unit");
+    assert.ok(await page.locator("#unit").innerText().then((s) => /Tenant/.test(s) && /Lease/.test(s)), "unit and lease detail");
+    await page.screenshot({ path: join(SHOTS, "property.png"), fullPage: true });
+    step("portfolio → property → floor → unit → lease drill-down works");
+
+    console.log("insights");
+    await page.goto(`${BASE}/insights`);
+    const before = await page.locator(".finding").count();
+    assert.ok(before > 10, "findings listed");
+    const impacts = await page.locator(".card >> nth=0").locator(".finding .impact").allInnerTexts();
+    assert.ok(impacts.length > 3, "opportunities have impact figures");
+    await page.locator(".finding").first().locator("button:has-text('Dismiss')").click();
+    await page.waitForURL(/\/insights/);
+    await page.waitForFunction((n) => document.querySelectorAll(".finding").length === n - 1, before);
+    await page.click("a:has-text('Show dismissed')");
+    await page.waitForFunction((n) => document.querySelectorAll(".finding").length >= n && document.querySelectorAll(".finding.dim").length >= 1, before);
+    await page.screenshot({ path: join(SHOTS, "insights.png"), fullPage: false });
+    step("a finding can be dismissed and stays dismissed");
+    await page.goto(`${BASE}/insights/rules`);
+    const underRented = page.locator("form.card", { hasText: "below market rent" });
+    await underRented.locator('input[name="p_thresholdPct"]').fill("5");
+    await underRented.locator('button[type="submit"]').click();
+    await page.waitForURL(/saved=1/);
+    await page.goto(`${BASE}/insights?dismissed=1`);
+    assert.ok((await page.locator(".finding").count()) > before, "a stricter threshold finds more");
+    step("rule thresholds are configurable per organization");
+
+    console.log("import");
+    const file = await rentRollFile();
+    const building = `E2E Import ${randomUUID().slice(0, 6)}`;
+    for (const round of [1, 2]) {
+      await page.goto(`${BASE}/import`);
+      await page.setInputFiles('input[name="file"]', file);
+      if (round === 1) await page.fill('input[name="newProperty"]', building);
+      else await page.selectOption('select[name="propertyId"]', { label: building });
+      await page.click('button:has-text("Upload and map columns")');
+      await page.waitForURL(/\/import\/[0-9a-f-]{36}/);
+      assert.equal(await page.locator('select[name="map_rent"]').inputValue(), "5", "rent column guessed");
+      assert.equal(await page.locator(".kpi .val").first().innerText(), "4", "4 valid rows");
+      assert.ok((await page.locator("text=cannot be read").count()) >= 1, "the unreadable date is reported");
+      await page.click('button:has-text("Apply import")');
+      await page.waitForURL(/done=1/);
+      const notice = await page.locator(".notice.ok").innerText();
+      if (round === 1) assert.match(notice, /4 new, 0 updated, 0 unchanged; \d tenants and 4 units created/);
+      else assert.match(notice, /0 new, 0 updated, 4 unchanged; 0 tenants and 0 units created/);
+    }
+    step("a rent roll imports, and importing it again changes nothing");
+    await page.click(".notice.ok a.link");
+    await page.waitForSelector(".stack .u");
+    assert.equal(await page.locator(".stack .u").count(), 4);
+    const body = await page.locator("body").innerText();
+    assert.ok(!body.includes("1800101123456"), "the personal ID number is nowhere on the page");
+    step("the imported property shows its 4 units; the personal ID was not stored");
+    const [errorsCsv] = await Promise.all([page.waitForEvent("download"), page.goBack().then(() => page.click("a:has-text('Download error report')"))]);
+    assert.match(errorsCsv.suggestedFilename(), /^import-errors-.*\.csv$/);
+    step("the error report downloads");
+
+    console.log("manual data entry");
+    await page.goto(`${BASE}/data/tenant/new`);
+    await page.fill('input[name="name"]', "E2E Manual Tenant SRL");
+    await page.click('button:has-text("Save")');
+    await page.waitForURL(/\/data\/tenant\?saved=1/);
+    await page.click("tr:has-text('E2E Manual Tenant SRL') a:has-text('Edit')");
+    await page.fill('input[name="sectorCode"]', "J");
+    await page.click('button:has-text("Save")');
+    await page.waitForURL(/saved=1/);
+    await page.click("tr:has-text('E2E Manual Tenant SRL') a:has-text('Edit')");
+    page.once("dialog", (d) => d.accept());
+    await page.click('button:has-text("Delete")');
+    await page.waitForURL(/deleted=1/);
+    assert.equal(await page.locator("tr:has-text('E2E Manual Tenant SRL')").count(), 0);
+    step("a record can be created, edited and deleted by hand");
+
+    console.log("share links");
+    await page.goto(`${BASE}/settings`);
+    await page.fill('input[name="label"]', "E2E bank link");
+    await page.click('form:has(input[name="label"]) button[type="submit"]');
+    await page.waitForSelector(".notice.ok pre");
+    const shareUrl = (await page.locator(".notice.ok pre").innerText()).trim();
+    const tenantName = await (async () => {
+      const p2 = await ctx.newPage();
+      await p2.goto(`${BASE}/`);
+      const name = await p2.locator(".barlist .name").first().innerText();
+      await p2.close();
+      return name;
+    })();
+    const anon = await newContext(browser);
+    const shared = await anon.newPage();
+    await shared.goto(shareUrl);
+    await shared.waitForSelector(".kpi");
+    const sharedText = await shared.locator("body").innerText();
+    assert.match(sharedText, /Read-only view shared by/);
+    assert.ok(!sharedText.includes(tenantName), "tenant names are masked");
+    assert.equal(await shared.locator("nav a").count(), 0, "no navigation");
+    await shared.goto(`${BASE}/`);
+    await shared.waitForURL(/\/sign-in/);
+    step("a share link opens read-only without sign-in, with tenant names hidden");
+    page.once("dialog", (d) => d.accept());
+    await page.click("tr:has-text('E2E bank link') button:has-text('Revoke')");
+    await page.waitForSelector("tr:has-text('E2E bank link') .badge:has-text('revoked')");
+    await shared.goto(shareUrl);
+    await shared.waitForSelector("text=not valid or has expired");
+    step("a revoked link stops working at once");
+    await anon.close();
+
+    console.log("two-factor");
+    await page.goto(`${BASE}/settings`);
+    await page.fill("#pw", PASSWORD);
+    await page.click("button:has-text('Turn on two-factor')");
+    await page.waitForSelector("img[alt*='QR']");
+    const uri = await page.locator("p.muted.small", { hasText: "otpauth://" }).innerText();
+    await page.fill("#code", totp(uri));
+    await page.click("button:has-text('Confirm')");
+    await page.waitForSelector(".badge:has-text('ON')");
+    await page.click("button:has-text('Sign out')");
+    await page.waitForURL(/\/sign-in/);
+    await signIn(page, "demo@trackr.test", PASSWORD);
+    await page.waitForURL(/\/two-factor/);
+    await page.fill('input[name="code"]', "000000");
+    await page.click('button[type="submit"]');
+    await page.waitForSelector('[role="alert"]');
+    await page.fill('input[name="code"]', totp(uri));
+    await page.click('button[type="submit"]');
+    await page.waitForURL(`${BASE}/`);
+    step("two-factor can be turned on, and sign-in then requires a valid code");
+    await page.goto(`${BASE}/settings`);
+    await page.fill("#pw", PASSWORD);
+    await page.click("button:has-text('Turn off two-factor')");
+    await page.waitForSelector(".badge:has-text('OFF')");
+    step("two-factor can be turned off again");
+    await ctx.close();
+
+    console.log("roles and isolation");
+    const vctx = await newContext(browser);
+    const v = await vctx.newPage();
+    await signIn(v, users.viewer.email, PASSWORD);
+    await v.waitForSelector("h1:has-text('Portfolio overview')");
+    assert.equal(await v.locator("nav a:has-text('Import')").count(), 0);
+    await v.goto(`${BASE}/import`);
+    await v.waitForURL(`${BASE}/`);
+    await v.goto(`${BASE}/insights`);
+    assert.equal(await v.locator("button:has-text('Dismiss')").count(), 0);
+    assert.equal((await v.request.get(`${BASE}/api/export/organization`)).status(), 403);
+    step("a viewer can read the dashboard and cannot import, change or bulk-export");
+    await vctx.close();
+
+    const octx = await newContext(browser);
+    const o = await octx.newPage();
+    await signIn(o, users.other.email, PASSWORD);
+    await o.waitForSelector("text=No properties yet");
+    const demoProperty = /properties\/([0-9a-f-]{36})/.exec(shareUrl)?.[1];
+    assert.equal(demoProperty, undefined);
+    await o.goto(`${BASE}/properties`);
+    assert.equal(await o.locator("a.card").count(), 0);
+    step("a new organization starts empty and sees nothing of the demo organization");
+    await octx.close();
+
+    assert.deepEqual(errors, [], "no browser errors");
+    step("no JavaScript errors in the browser");
+    console.log(`\nall end-to-end checks passed; screenshots in ${SHOTS}`);
+  } finally {
+    await browser.close();
+  }
+}
+
+main().catch((err) => {
+  console.error(`\nE2E FAILED: ${err instanceof Error ? err.stack : err}`);
+  process.exit(1);
+});

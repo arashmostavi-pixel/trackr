@@ -1,0 +1,60 @@
+import { METRIC, type MetricFormat } from "@trackr/domain";
+import { delta, metric } from "@/lib/format";
+import type { Locale } from "@/lib/i18n";
+
+export function Tip({ text }: { text: string }) {
+  return (
+    <span className="tip" tabIndex={0} role="note" aria-label={text} data-tip={text}>
+      i
+    </span>
+  );
+}
+
+export interface KpiProps {
+  /** Key into the metric definitions: gives the label, the tooltip and the format. */
+  metricKey: string;
+  value: number | null;
+  locale: Locale;
+  currency: string;
+  /** Same metric at the comparison date. */
+  previous?: number | null;
+  compareLabel?: string;
+  unit?: string;
+  /** Extra lines under the value, e.g. "Budget €5.2M". */
+  notes?: { label: string; value: string; tone?: "good" | "bad" | "flat" }[];
+  format?: MetricFormat;
+  label?: string;
+}
+
+/** One KPI tile. The definition shown in the tooltip is the single documented one. */
+export function Kpi(p: KpiProps) {
+  const def = METRIC[p.metricKey];
+  const format = p.format ?? def?.format ?? "count";
+  const d = p.previous === undefined ? null : delta(p.value, p.previous ?? null, format, p.locale);
+  const better = def?.higherIsBetter;
+  const tone = !d || d.sign === 0 || better == null ? "flat" : (d.sign > 0) === better ? "good" : "bad";
+  return (
+    <div className="kpi">
+      <div className="lab">
+        {p.label ?? def?.name[p.locale] ?? p.metricKey}
+        {def && <Tip text={def.definition[p.locale]} />}
+      </div>
+      <div className="val">
+        {metric(p.value, format, p.currency, p.locale)}
+        {p.unit && p.value != null && <small>{p.unit}</small>}
+      </div>
+      <div className="sub">
+        {d && (
+          <span>
+            <span className={`chip ${tone}`}>{d.text}</span> {p.compareLabel}
+          </span>
+        )}
+        {p.notes?.map((n) => (
+          <span key={n.label}>
+            {n.label} <span className={`chip ${n.tone ?? "flat"}`}>{n.value}</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}

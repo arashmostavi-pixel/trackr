@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { type Db, withOrg } from "@trackr/db";
+import { ensureCharges } from "@trackr/importer";
 import { computeDashboard } from "../compute";
 import { today } from "../dates";
 import { runInsights } from "../insights/index";
@@ -9,12 +10,14 @@ import { loadRuleConfigs, syncFindings, writeSnapshots } from "../persist";
 /** Recomputes metrics and insights for one organization and stores them. */
 export async function refreshOrganization(db: Db, orgId: string, asOf = today()) {
   return withOrg(db, { orgId }, async (tx) => {
+    // Expected rent and service charges for the current month, for leases that have none yet.
+    const charges = await ensureCharges(tx, orgId, asOf);
     const ds = await loadDataset(tx, asOf);
     const dash = computeDashboard(ds);
     const snapshots = await writeSnapshots(tx, orgId, dash);
     const findings = runInsights(ds, await loadRuleConfigs(tx), dash);
     const sync = await syncFindings(tx, orgId, findings, asOf);
-    return { orgId, asOf, snapshots, ...sync };
+    return { orgId, asOf, charges, snapshots, ...sync };
   });
 }
 
