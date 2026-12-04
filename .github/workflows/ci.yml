@@ -54,3 +54,23 @@ jobs:
           pnpm e2e || (tail -50 /tmp/web.log; exit 1)
       - name: Nightly job runs
         run: pnpm jobs:nightly
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the whole app with Docker, as the README describes
+        run: |
+          cp .env.example .env
+          docker compose --profile app up -d --build
+          for i in $(seq 1 90); do curl -sf -o /dev/null http://localhost:3000/sign-in && break; sleep 2; done
+          curl -sf -o /dev/null http://localhost:3000/sign-in || (docker compose --profile app logs --tail 80 app; exit 1)
+      - name: The first owner and the demo user can sign in
+        run: |
+          for login in "owner@example.com:change-this-password-2026" "demo@trackr.test:demo-portfolio-2026"; do
+            code=$(curl -s -o /tmp/out.json -w "%{http_code}" -X POST http://localhost:3000/api/auth/sign-in/email \
+              -H "content-type: application/json" -H "origin: http://localhost:3000" \
+              -d "{\"email\":\"${login%%:*}\",\"password\":\"${login#*:}\"}")
+            echo "${login%%:*}: $code"
+            test "$code" = "200" || (cat /tmp/out.json; docker compose --profile app logs --tail 80 app; exit 1)
+          done

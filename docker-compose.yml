@@ -1,3 +1,5 @@
+# Development:   docker compose up -d                       (PostgreSQL only; run the app with pnpm dev)
+# Whole app:     docker compose --profile app up -d --build (PostgreSQL + the app on http://localhost:3000)
 services:
   postgres:
     image: postgres:16
@@ -14,6 +16,35 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  app:
+    profiles: ["app"]
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      MIGRATION_DATABASE_URL: postgres://trackr:trackr@postgres:5432/trackr
+      APP_DATABASE_URL: ""
+      AUTH_DATABASE_URL: ""
+      NODE_ENV: production
+    ports:
+      - "3000:3000"
+
+  # Run once a day (cron, Task Scheduler):  docker compose --profile jobs run --rm nightly
+  nightly:
+    profiles: ["jobs"]
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      MIGRATION_DATABASE_URL: postgres://trackr:trackr@postgres:5432/trackr
+      APP_DATABASE_URL: ""
+      AUTH_DATABASE_URL: ""
+    command: ["pnpm", "jobs:nightly"]
 
 volumes:
   pgdata:
