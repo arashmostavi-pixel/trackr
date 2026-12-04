@@ -24,8 +24,8 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
       {typeof error === "string" && <div className="notice err" role="alert">{error}</div>}
       <form className="card" action={uploadAction} style={{ maxWidth: 720 }}>
         <label className="field">
-          <span>{t("import.file")} (.xlsx, .csv)</span>
-          <input type="file" name="file" accept=".xlsx,.csv,.txt" required />
+          <span>{t("import.file")} (.xlsx, .xls, .csv)</span>
+          <input type="file" name="file" accept=".xlsx,.xls,.csv,.txt" required />
         </label>
         <div className="form-grid">
           <label className="field">

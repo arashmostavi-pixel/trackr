@@ -3,6 +3,8 @@ name: lockfile
 on:
   push:
     branches: [xls-import]
+permissions:
+  contents: write
 jobs:
   lock:
     runs-on: ubuntu-latest
@@ -13,8 +15,11 @@ jobs:
         with:
           node-version: 22
       - run: pnpm install --no-frozen-lockfile --lockfile-only
-      - run: grep -n -A4 "xlsx@" pnpm-lock.yaml | head -30
-      - uses: actions/upload-artifact@v4
-        with:
-          name: lockfile
-          path: pnpm-lock.yaml
+      - run: git diff --stat && git diff pnpm-lock.yaml | head -80
+      - name: Commit the lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pnpm-lock.yaml
+          git diff --cached --quiet || git commit -m "Regenerate the lockfile with SheetJS"
+          git push

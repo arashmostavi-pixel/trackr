@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   transpilePackages: ["@trackr/db", "@trackr/domain", "@trackr/importer"],
-  serverExternalPackages: ["pg", "exceljs"],
+  serverExternalPackages: ["pg", "exceljs", "xlsx"],
   poweredByHeader: false,
   agentRules: false,
   experimental: { serverActions: { bodySizeLimit: "8mb" } },
