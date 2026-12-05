@@ -104,7 +104,7 @@ describe("rent-roll template", () => {
     expect(csv).not.toContain("1800101123456".slice(0, 13) + '"'); // the report shows the row, never as a stored value
   });
 
-  it("reads the same grid from CSV and from .xlsx, and refuses .xls with a clear message", async () => {
+  it("reads the same grid from CSV and from .xlsx, and refuses unknown or broken files", async () => {
     const csv = GRID.map((r) => r.map((c) => (c == null ? "" : `"${c}"`)).join(";")).join("\n");
     expect(toSheet(parseCsv(csv)).headers).toEqual(HEADERS);
     const wb = new ExcelJS.Workbook();
@@ -113,7 +113,24 @@ describe("rent-roll template", () => {
     const buf = new Uint8Array(await wb.xlsx.writeBuffer());
     const fromXlsx = toSheet(await readGrid("rentroll.xlsx", buf));
     expect(validateRows(fromXlsx, guessMapping(fromXlsx.headers)).rows).toHaveLength(5);
-    await expect(readGrid("old.xls", buf)).rejects.toBeInstanceOf(UnsupportedFileError);
+    await expect(readGrid("notes.docx", buf)).rejects.toBeInstanceOf(UnsupportedFileError);
+    await expect(readGrid("broken.xls", new Uint8Array([1, 2, 3, 4]))).rejects.toBeInstanceOf(UnsupportedFileError);
+  });
+
+  it("reads the old .xls format, including date cells stored as numbers", async () => {
+    const XLSX = await import("xlsx");
+    const sheetRows = GRID.map((r) => [...r]);
+    sheetRows[6]![9] = 46752; // 31.12.2027 as an Excel serial, the way a date-formatted cell is stored
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(sheetRows), "Sheet1");
+    const xls = new Uint8Array(XLSX.write(book, { bookType: "biff8", type: "array" }));
+    const sheet = toSheet(await readGrid("SITUATIE CHIRII.xls", xls));
+    expect(sheet.headers).toEqual(HEADERS);
+    expect(sheet.defaultCurrency).toBe("EUR");
+    const v = validateRows(sheet, guessMapping(sheet.headers));
+    expect(v.rows.map((r) => r.rowNo)).toEqual([4, 5, 7, 8, 10]);
+    expect(v.rows[0]).toMatchObject({ tenantName: "Alfa Farm SRL", area: 108, rent: 2300, start: "2025-06-28", end: "2031-06-27" });
+    expect(v.rows[2]).toMatchObject({ tenantName: "Ion Exemplu", naturalPerson: true, end: "2027-12-31" });
   });
 });
 

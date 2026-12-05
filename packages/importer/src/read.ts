@@ -52,13 +52,37 @@ export function parseCsv(text: string): Cell[][] {
   return grid.map((r) => r.map((c) => (c === "" ? null : c)));
 }
 
+/**
+ * Old binary Excel files (.xls), read with SheetJS. Formulas, macros and HTML are not
+ * evaluated or kept: only the stored cell values are taken. Date cells arrive as Excel
+ * serial numbers, which the date parser understands.
+ */
+async function readXls(data: Uint8Array): Promise<Cell[][]> {
+  // A real .xls is an OLE2 container. Anything else with that extension is refused rather than guessed at.
+  const OLE2 = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
+  if (data.length < 512 || OLE2.some((b, i) => data[i] !== b)) {
+    throw new UnsupportedFileError("This is not a valid .xls file. Open it in Excel, save it as .xlsx and upload again.");
+  }
+  const XLSX = await import("xlsx");
+  let wb: import("xlsx").WorkBook;
+  try {
+    wb = XLSX.read(data, { type: "array", cellFormula: false, cellHTML: false, cellStyles: false, bookVBA: false, sheetRows: 20_000 });
+  } catch {
+    throw new UnsupportedFileError("The .xls file could not be read. Open it in Excel, save it as .xlsx and upload again.");
+  }
+  const name = wb.SheetNames.find((n) => wb.Sheets[n]?.["!ref"]);
+  if (!name) return [];
+  const rows = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[name]!, { header: 1, raw: true, defval: null, blankrows: true });
+  return rows.map((row) =>
+    (Array.isArray(row) ? row : []).map((v): Cell => (v == null || v === "" ? null : typeof v === "number" || typeof v === "string" ? v : v instanceof Date ? v : String(v))),
+  );
+}
+
 export async function readGrid(fileName: string, data: Uint8Array): Promise<Cell[][]> {
   const lower = fileName.toLowerCase();
   if (lower.endsWith(".csv") || lower.endsWith(".txt")) return parseCsv(new TextDecoder("utf-8").decode(data));
-  if (lower.endsWith(".xls")) {
-    throw new UnsupportedFileError("Old Excel format (.xls) is not supported. Open the file in Excel and save it as .xlsx, then upload again.");
-  }
-  if (!lower.endsWith(".xlsx")) throw new UnsupportedFileError("Upload an .xlsx or .csv file.");
+  if (lower.endsWith(".xls")) return readXls(data);
+  if (!lower.endsWith(".xlsx")) throw new UnsupportedFileError("Upload an .xlsx, .xls or .csv file.");
   const wb = new ExcelJS.Workbook();
   // biome-ignore lint: exceljs types expect a Node Buffer
   await wb.xlsx.load(data as any);

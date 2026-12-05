@@ -30,7 +30,7 @@ export async function uploadAction(formData: FormData) {
   try {
     sheet = toSheet(await readGrid(file.name, bytes));
   } catch (err) {
-    fail(err instanceof UnsupportedFileError ? err.message : "The file could not be read. Check that it is a valid .xlsx or .csv file.");
+    fail(err instanceof UnsupportedFileError ? err.message : "The file could not be read. Check that it is a valid .xlsx, .xls or .csv file.");
   }
   if (sheet.headers.length === 0 || sheet.rows.length === 0) fail("No table was found in the file: it needs a header row and at least one data row.");
 
