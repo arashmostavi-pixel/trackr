@@ -152,10 +152,13 @@ describe("applying a rent roll", () => {
     });
     const count = (q: ReturnType<typeof sql>) => withOrg(db, ctx, async (tx) => Number((await tx.execute<{ n: number }>(q)).rows[0]!.n));
 
-    const first = await withOrg(db, ctx, (tx) => applyRentRoll(tx, { orgId: ctx.orgId, propertyId, rows, asOf: "2026-06-01" }));
+    const first = await withOrg(db, ctx, (tx) => applyRentRoll(tx, { orgId: ctx.orgId, propertyId, rows, asOf: "2026-06-18" }));
     expect(first).toMatchObject({ created: 4, updated: 0, unchanged: 0, tenantsCreated: 3, unitsCreated: 5, vacantUnits: 1, failed: [] });
     expect(await count(sql`select count(*)::int n from unit u where not exists (select 1 from lease_unit lu where lu.unit_id = u.id)`)).toBe(1);
     expect(await count(sql`select count(*)::int n from tenant where kind = 'natural_person' and tax_id is null`)).toBe(1);
+    // A lease with no start date in the file counts from the first day of the import month.
+    expect(await count(sql`select count(*)::int n from lease_unit where from_date = '2026-06-01'`)).toBe(2);
+    expect(await withOrg(db, ctx, (tx) => ensureCharges(tx, ctx.orgId, "2026-06"))).toBe(7);
 
     const again = await withOrg(db, ctx, (tx) => applyRentRoll(tx, { orgId: ctx.orgId, propertyId, rows, asOf: "2026-06-15" }));
     expect(again).toMatchObject({ created: 0, updated: 0, unchanged: 4, tenantsCreated: 0, unitsCreated: 0 });
@@ -178,6 +181,6 @@ describe("applying a rent roll", () => {
     const made = await withOrg(db, ctx, (tx) => ensureCharges(tx, ctx.orgId, "2026-07"));
     expect(made).toBe(7); // 4 rent charges + 3 service charges
     expect(await withOrg(db, ctx, (tx) => ensureCharges(tx, ctx.orgId, "2026-07"))).toBe(0);
-    expect(await count(sql`select sum(net_amount)::float8 n from charge where type = 'rent'`)).toBe(2500 + 10000 + 76 + 540);
+    expect(await count(sql`select sum(net_amount)::float8 n from charge where type = 'rent' and period_from = '2026-07-01'`)).toBe(2500 + 10000 + 76 + 540);
   });
 });

@@ -129,7 +129,9 @@ export async function applyRentRoll(
 
         // lease
         const [lease] = await sp.select().from(s.lease).where(and(eq(s.lease.reference, reference), isNull(s.lease.deletedAt)));
-        const from = row.start ?? asOf;
+        // No start date in the file: the lease is treated as running since the first day of the
+        // import month, so that month's rent is expected in full.
+        const from = row.start ?? `${asOf.slice(0, 7)}-01`;
         if (!lease) {
           const [l] = await sp.insert(s.lease).values({
             orgId, tenantId, legalEntityId: property.legalEntityId, reference,
