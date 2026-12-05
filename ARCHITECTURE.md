@@ -130,14 +130,15 @@ Deliberate cuts and unfinished edges, in rough order of importance.
 
 | Gap | Detail |
 | --- | --- |
-| Hosting | Nothing is deployed. EU region, backups, TLS, secrets and monitoring are still to set up |
-| User management | No screens to invite users, reset passwords or create an organization; done by script or SQL today. No SSO configured |
-| Old Excel files | `.xls` is refused with a message to save as `.xlsx`. The maintained parser for the old format is not on the public package registry |
+| Hosting | Nothing is deployed. `render.yaml` and DEPLOY.md describe a Frankfurt deployment that has not been run yet |
+| User management | Members are added with an initial password, not by email invitation. A forgotten password is reset by the operator's command, not by email. One organization per bootstrap; no self-service sign-up. No SSO configured |
 | Import templates | Only the rent roll. Expenses, payments, budgets, valuations and loans are entered by hand |
 | VAT | Generated charges carry 0 VAT until VAT treatment per lease is modelled |
+| Payments | Recorded by hand on the Collections page, as paid in full. No partial payments from that page and no bank import yet |
 | Background jobs | One command to schedule daily (`pnpm jobs:nightly`), not a queue. Imports run in the request |
 | PDF | Board-pack layout through the browser's print dialog, not server-rendered files |
 | Property-level access | Members see the whole organization |
-| Vacancy from a rent roll | A rent roll lists let space only; vacant units must be added by hand for occupancy to be right |
+| Vacancy from a rent roll | Occupancy is right only if the file also lists the empty space (rows named Vacant or Liber), or the vacant units are added by hand |
+| Market rent and valuations | Entered by hand under Data. Until they are, reversion, vacancy cost, yields and LTV show a dash or zero |
 | Snapshots | Written nightly but not yet read by the dashboard |
 | Rate limiting | The auth library's defaults only; no limits on share links or exports |

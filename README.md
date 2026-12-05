@@ -14,13 +14,31 @@ with a documented definition.
 | Portfolio overview | Value, NOI against budget and prior year, yields, occupancy, WAULT, collection, arrears, costs, debt and covenants, 12-month forward cash flow; year-on-year or quarter-on-quarter comparison for any past date |
 | Property drill-down | The same metrics per property against the portfolio, an interactive stacking plan, unit table, lease detail, 36-month P&L |
 | Insights | 8 rules, ranked by annual impact, with per-organization thresholds; findings can be acknowledged or dismissed |
-| Import | Rent-roll wizard for .xlsx and .csv: column mapping, validation, error report, re-import as an update |
+| Import | Rent-roll wizard for .xlsx, .xls and .csv: column mapping, validation, error report, re-import as an update; rows named Vacant or Liber create empty units |
+| Collections | List of unpaid charges; record them as paid in bulk |
+| Members | Add people with a role, change roles, remove; change your own password |
 | Manual data | Add, edit and delete for 37 record types, generated from the database schema |
 | Exports | Excel workbook per dashboard; print layout for PDF; expiring, revocable read-only share links |
 | Security | Row-level isolation per organization, separate database role for authentication, two-factor sign-in, roles, audit log, soft deletes |
 | Languages | Romanian and English; EUR and RON with BNR rates |
 
-## Run it locally
+## Use it on your own computer (Docker only)
+
+```bash
+git clone https://github.com/arashmostavi-pixel/trackr && cd trackr
+cp .env.example .env                 # then edit ADMIN_EMAIL, ADMIN_PASSWORD and BETTER_AUTH_SECRET
+docker compose --profile app up -d --build
+```
+
+Open http://localhost:3000 and sign in with the `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `.env`: that is
+your own, empty organization. With `DEMO_DATA=1` (the default) you can also sign in as `demo@trackr.test`
+with `DEMO_PASSWORD` to see the fictional demo portfolio. Data is kept in a Docker volume between restarts.
+
+- Stop: `docker compose --profile app down`. Update: `git pull`, then the `up` command again.
+- Daily job (rates, charges, snapshots): `docker compose --profile jobs run --rm nightly`.
+- To put it on the internet instead, see [DEPLOY.md](DEPLOY.md).
+
+## Develop it
 
 Requirements: Node 22, pnpm 10, Docker.
 
@@ -46,6 +64,8 @@ always starts empty; the demo portfolio lives in its own organization and is ent
 | `pnpm db:generate` | Write a migration after changing `packages/db/src/schema` |
 | `pnpm db:migrate` | Apply migrations and security policies |
 | `pnpm db:seed` | Create the demo organization (`SEED_AS_OF=2026-12-01` to fix the date) |
+| `pnpm bootstrap` | Create the first owner and organization from `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_ORG_NAME` |
+| `pnpm user:password` | Reset a forgotten password: `USER_EMAIL=... NEW_PASSWORD=... pnpm user:password` |
 | `pnpm jobs:nightly` | Sync BNR rates, create the month's expected charges, store metric snapshots and findings. Schedule it once a day |
 | `pnpm test` | Unit and integration tests (needs a migrated database) |
 | `pnpm e2e` | Browser test against a running app with the demo data (needs Google Chrome) |
