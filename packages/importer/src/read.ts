@@ -58,6 +58,11 @@ export function parseCsv(text: string): Cell[][] {
  * serial numbers, which the date parser understands.
  */
 async function readXls(data: Uint8Array): Promise<Cell[][]> {
+  // A real .xls is an OLE2 container. Anything else with that extension is refused rather than guessed at.
+  const OLE2 = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
+  if (data.length < 512 || OLE2.some((b, i) => data[i] !== b)) {
+    throw new UnsupportedFileError("This is not a valid .xls file. Open it in Excel, save it as .xlsx and upload again.");
+  }
   const XLSX = await import("xlsx");
   let wb: import("xlsx").WorkBook;
   try {

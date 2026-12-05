@@ -104,7 +104,7 @@ describe("rent-roll template", () => {
     expect(csv).not.toContain("1800101123456".slice(0, 13) + '"'); // the report shows the row, never as a stored value
   });
 
-  it("reads the same grid from CSV and from .xlsx, and refuses .xls with a clear message", async () => {
+  it("reads the same grid from CSV and from .xlsx, and refuses unknown or broken files", async () => {
     const csv = GRID.map((r) => r.map((c) => (c == null ? "" : `"${c}"`)).join(";")).join("\n");
     expect(toSheet(parseCsv(csv)).headers).toEqual(HEADERS);
     const wb = new ExcelJS.Workbook();
