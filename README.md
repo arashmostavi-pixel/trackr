@@ -14,7 +14,8 @@ with a documented definition.
 | Portfolio overview | Value, NOI against budget and prior year, yields, occupancy, WAULT, collection, arrears, costs, debt and covenants, 12-month forward cash flow; year-on-year or quarter-on-quarter comparison for any past date |
 | Property drill-down | The same metrics per property against the portfolio, an interactive stacking plan, unit table, lease detail, 36-month P&L |
 | Insights | 8 rules, ranked by annual impact, with per-organization thresholds; findings can be acknowledged or dismissed |
-| Import | Rent-roll wizard for .xlsx, .xls and .csv: column mapping, validation, error report, re-import as an update; rows named Vacant or Liber create empty units |
+| Import | Wizard for .xlsx, .xls and .csv with column mapping, validation, error report and re-import as an update, for six kinds of file: rent rolls (rows named Vacant or Liber create empty units), expenses, valuations, budgets, loans and loan repayment schedules. A blank Excel template with instructions can be downloaded for each |
+| VAT | Generated charges carry VAT: the lease's own rate, else 0% for residential and the organization's default for commercial (21% unless changed in Settings) |
 | Collections | List of unpaid charges; record them as paid in bulk |
 | Members | Add people with a role, change roles, remove; change your own password |
 | Manual data | Add, edit and delete for 37 record types, generated from the database schema |

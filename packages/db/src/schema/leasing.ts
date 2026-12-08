@@ -1,5 +1,6 @@
 import {
   date,
+  numeric,
   foreignKey,
   integer,
   pgEnum,
@@ -60,6 +61,8 @@ export const lease = pgTable(
     contractCurrency: text("contract_currency").notNull().default("EUR"),
     invoiceCurrency: text("invoice_currency").notNull().default("RON"),
     paymentTermsDays: integer("payment_terms_days").notNull().default(30),
+    /** VAT % on this lease's charges. Empty: 0 for residential, the organization default for commercial. */
+    vatPct: numeric("vat_pct", { precision: 5, scale: 2 }),
   },
   (t) => [
     unique().on(t.orgId, t.id),

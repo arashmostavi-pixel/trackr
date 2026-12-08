@@ -106,6 +106,10 @@ modelled in the design but not enforced yet: every member sees the whole organiz
 
 ## Import and the connector layer
 
+- Six templates live in `packages/importer/src/templates.ts`: rent roll, expenses, valuations, budgets,
+  loans, loan schedule. Each declares its columns once; header guessing, the downloadable Excel
+  template and validation all come from that declaration. Adding one is a new `Template` in that file.
+
 - Files are parsed into a grid, the header row is found by matching known column names, and a
   mapping is proposed; the user can change it and it can be remembered.
 - Validation never guesses: a cell that cannot be read becomes a row in the error report.
@@ -132,8 +136,7 @@ Deliberate cuts and unfinished edges, in rough order of importance.
 | --- | --- |
 | Hosting | Nothing is deployed. `render.yaml` and DEPLOY.md describe a Frankfurt deployment that has not been run yet |
 | User management | Members are added with an initial password, not by email invitation. A forgotten password is reset by the operator's command, not by email. One organization per bootstrap; no self-service sign-up. No SSO configured |
-| Import templates | Only the rent roll. Expenses, payments, budgets, valuations and loans are entered by hand |
-| VAT | Generated charges carry 0 VAT until VAT treatment per lease is modelled |
+| Import templates | No import for payments yet: they are recorded on the Collections page. Expenses import as accounting exports, not from e-Factura |
 | Payments | Recorded by hand on the Collections page, as paid in full. No partial payments from that page and no bank import yet |
 | Background jobs | One command to schedule daily (`pnpm jobs:nightly`), not a queue. Imports run in the request |
 | PDF | Board-pack layout through the browser's print dialog, not server-rendered files |

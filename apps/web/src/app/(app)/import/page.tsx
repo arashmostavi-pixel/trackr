@@ -1,4 +1,5 @@
 import { schema } from "@trackr/db";
+import { TEMPLATES } from "@trackr/importer";
 import { desc, isNull } from "drizzle-orm";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -10,48 +11,85 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
   const ctx = await requireCtx();
   if (!ctx.canWrite) redirect("/");
   const t = tr(ctx.locale);
-  const error = (await searchParams).error;
+  const L = ctx.locale;
+  const sp = await searchParams;
+  const error = sp.error;
+  const chosen = TEMPLATES.find((x) => x.key === sp.template)?.key ?? "rent_roll";
   const { properties, batches } = await inOrg(ctx, async (tx) => ({
     properties: await tx.select({ id: schema.property.id, name: schema.property.name }).from(schema.property).where(isNull(schema.property.deletedAt)).orderBy(schema.property.name),
     batches: await tx.select().from(schema.importBatch).orderBy(desc(schema.importBatch.createdAt)).limit(15),
   }));
+  const typeName = (key: string) => TEMPLATES.find((x) => x.key === key)?.label[L] ?? key;
+
   return (
     <>
       <div className="top">
         <h1>{t("import.title")}</h1>
       </div>
-      <p className="muted" style={{ maxWidth: 720 }}>{t("import.intro")}</p>
+      <p className="muted" style={{ maxWidth: 760 }}>{t("import.intro")}</p>
       {typeof error === "string" && <div className="notice err" role="alert">{error}</div>}
-      <form className="card" action={uploadAction} style={{ maxWidth: 720 }}>
-        <label className="field">
-          <span>{t("import.file")} (.xlsx, .xls, .csv)</span>
-          <input type="file" name="file" accept=".xlsx,.xls,.csv,.txt" required />
-        </label>
-        <div className="form-grid">
+
+      <div className="grid g23" style={{ alignItems: "start" }}>
+        <form className="card" action={uploadAction}>
           <label className="field">
-            <span>{t("import.property")}</span>
-            <select name="propertyId" defaultValue="">
-              <option value="">–</option>
-              {properties.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
+            <span>{L === "ro" ? "Ce importezi" : "What are you importing"}</span>
+            <select name="template" defaultValue={chosen}>
+              {TEMPLATES.map((x) => (
+                <option key={x.key} value={x.key}>{x.label[L]}: {x.description[L]}</option>
               ))}
             </select>
           </label>
           <label className="field">
-            <span>{t("import.newProperty")} ({t("import.orNew")})</span>
-            <input type="text" name="newProperty" maxLength={120} />
+            <span>{t("import.file")} (.xlsx, .xls, .csv)</span>
+            <input type="file" name="file" accept=".xlsx,.xls,.csv,.txt" required />
           </label>
-          <label className="field">
-            <span>{t("col.type")}</span>
-            <select name="newType" defaultValue="office">
-              {schema.propertyType.enumValues.filter((x) => x !== "land" && x !== "development").map((x) => (
-                <option key={x} value={x}>{typeLabel(ctx.locale, x)}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <button className="btn primary" type="submit">{t("import.upload")}</button>
-      </form>
+          <div className="form-grid">
+            <label className="field">
+              <span>{t("import.property")}</span>
+              <select name="propertyId" defaultValue="">
+                <option value="">–</option>
+                {properties.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>{t("import.newProperty")} ({t("import.orNew")})</span>
+              <input type="text" name="newProperty" maxLength={120} />
+            </label>
+            <label className="field">
+              <span>{t("col.type")}</span>
+              <select name="newType" defaultValue="office">
+                {schema.propertyType.enumValues.map((x) => (
+                  <option key={x} value={x}>{typeLabel(L, x)}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <p className="muted small" style={{ marginTop: 0 }}>
+            {L === "ro"
+              ? "Situația chiriilor are nevoie de o proprietate. Pentru celelalte importuri proprietatea vine din coloana „Proprietate”; cea aleasă aici se folosește doar dacă fișierul nu are această coloană."
+              : "A rent roll needs a property. Other imports take the property from a Property column; the one chosen here is used only when the file has none."}
+          </p>
+          <button className="btn primary" type="submit">{t("import.upload")}</button>
+        </form>
+
+        <section className="card">
+          <header>
+            <h3>{L === "ro" ? "Șabloane Excel" : "Excel templates"}</h3>
+          </header>
+          <p className="muted small" style={{ marginTop: 0 }}>
+            {L === "ro"
+              ? "Fișiere goale cu coloanele recunoscute automat, un rând de exemplu și instrucțiuni. Poți folosi și fișierele tale: coloanele se asociază la import."
+              : "Blank files with the columns recognised automatically, an example row and instructions. Your own files work too: you map the columns on import."}
+          </p>
+          {TEMPLATES.map((x) => (
+            <div key={x.key} style={{ padding: "3px 0" }}>
+              <a className="link" href={`/api/import/template/${x.key}`}>{x.label[L]}</a>
+            </div>
+          ))}
+        </section>
+      </div>
 
       <h2>{t("import.recent")}</h2>
       <section className="card">
@@ -60,7 +98,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
         ) : (
           <table className="tbl">
             <thead>
-              <tr><th>{t("import.file")}</th><th>{t("col.status")}</th><th>Result</th><th /></tr>
+              <tr><th>{t("import.file")}</th><th>{t("col.type")}</th><th>{t("col.status")}</th><th>Result</th><th /></tr>
             </thead>
             <tbody>
               {batches.map((b) => {
@@ -68,6 +106,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
                 return (
                   <tr key={b.id}>
                     <td>{b.fileName}</td>
+                    <td className="muted">{typeName(b.entityType)}</td>
                     <td><span className="badge">{b.status}</span></td>
                     <td className="muted">
                       {b.status === "applied" ? `${c.created ?? 0} new · ${c.updated ?? 0} updated · ${c.unchanged ?? 0} unchanged · ${c.issues ?? 0} issues` : `${c.rows ?? 0} rows`}

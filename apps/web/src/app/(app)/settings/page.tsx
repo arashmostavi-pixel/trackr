@@ -59,6 +59,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <h2>Organization</h2>
           <section className="card">
             {sp.orgSaved === "1" && <div className="notice ok" role="status">✓</div>}
+            {sp.orgError === "vat" && <div className="notice err" role="alert">VAT must be a percentage between 0 and 100.</div>}
             <form className="bar" action={saveOrganizationAction}>
               <input type="text" name="name" defaultValue={ctx.orgName} maxLength={120} required aria-label="Organization name" style={{ minWidth: 260 }} />
               <label htmlFor="orgLocale">{t("settings.language")}</label>
@@ -66,8 +67,15 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <option value="ro">Română</option>
                 <option value="en">English</option>
               </select>
+              <label htmlFor="orgVat">{ctx.locale === "ro" ? "TVA implicit chirii comerciale (%)" : "Default VAT on commercial rent (%)"}</label>
+              <input id="orgVat" type="number" name="vat" min={0} max={100} step="0.01" defaultValue={ctx.commercialVatPct} style={{ width: 80 }} />
               <button className="btn" type="submit">{t("action.save")}</button>
             </form>
+            <p className="muted small" style={{ marginBottom: 0 }}>
+              {ctx.locale === "ro"
+                ? "Se aplică facturilor lunare generate pentru contractele comerciale fără cotă proprie. Rezidențialul are 0%. Cota unui contract se schimbă la Date → Contracte sau prin coloana „Cota TVA” din situația chiriilor."
+                : "Applies to the monthly charges generated for commercial leases without their own rate. Residential is 0%. A lease's own rate is set under Data → Leases, or with a VAT % column in the rent roll."}
+            </p>
           </section>
 
           <h2 id="members">Members</h2>

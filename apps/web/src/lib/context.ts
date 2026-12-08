@@ -17,6 +17,8 @@ export interface Ctx {
   orgId: string;
   orgName: string;
   currency: string;
+  /** VAT % on commercial leases that do not set their own rate. */
+  commercialVatPct: number;
   role: Role;
   /** Viewers (investors, banks) can read everything in the organization and change nothing. */
   canWrite: boolean;
@@ -50,6 +52,7 @@ export const requireCtx = cache(async (): Promise<Ctx> => {
     orgId: membership.orgId,
     orgName: org?.name ?? "",
     currency: org?.reportingCurrency ?? "EUR",
+    commercialVatPct: Number(org?.commercialVatPct ?? 21),
     role: membership.role,
     canWrite: membership.role !== "viewer",
     canAdmin: membership.role === "owner" || membership.role === "asset_manager",

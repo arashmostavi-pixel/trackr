@@ -1,0 +1,208 @@
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createDb, databaseUrl, schema, withOrg } from "@trackr/db";
+import {
+  applyRentRoll, costLineOf, ensureCharges, guessMapping, type ImportContext, parseMonth, parsePct, templateOf, toSheet, validateRows,
+} from "../src/index";
+
+const { db, pool } = createDb(databaseUrl("app"));
+const ctx0 = { orgId: randomUUID(), userId: randomUUID() };
+let propA = "";
+let propB = "";
+let ictx: ImportContext;
+
+const run = <T,>(fn: Parameters<typeof withOrg<T>>[2]) => withOrg(db, ctx0, fn);
+const count = async (q: ReturnType<typeof sql>) => Number((await run((tx) => tx.execute<{ n: number }>(q))).rows[0]!.n);
+const sheetOf = (rows: (string | number | null)[][]) => toSheet(rows);
+
+beforeAll(async () => {
+  await run(async (tx) => {
+    await tx.insert(schema.appUser).values({ id: ctx0.userId, email: `${ctx0.userId}@example.test`, name: "Templates" });
+    await tx.insert(schema.organization).values({ id: ctx0.orgId, name: "Template test" });
+    const [a] = await tx.insert(schema.property).values({ orgId: ctx0.orgId, name: "Clădirea A", type: "office" }).returning();
+    const [b] = await tx.insert(schema.property).values({ orgId: ctx0.orgId, name: "Clădirea B", type: "residential" }).returning();
+    propA = a!.id;
+    propB = b!.id;
+  });
+  ictx = { defaultCurrency: "EUR", defaultPropertyId: null, properties: [{ id: propA, name: "Clădirea A" }, { id: propB, name: "Clădirea B" }], loans: [] };
+});
+
+afterAll(() => pool.end());
+
+describe("field parsers", () => {
+  it("reads months and percentages the way people type them", () => {
+    expect([parseMonth(3), parseMonth("03"), parseMonth("martie"), parseMonth("Mar"), parseMonth("2027-03"), parseMonth("03.2027")]).toEqual([3, 3, 3, 3, 3, 3]);
+    expect([parseMonth(13), parseMonth("xyz")]).toEqual([null, null]);
+    expect([parsePct("21%"), parsePct(21), parsePct(0.21), parsePct("9,5%"), parsePct(150)]).toEqual([21, 21, 21, 9.5, null]);
+  });
+  it("places a free-text category on a P&L line by its name", () => {
+    expect(costLineOf("Utilități - energie")).toBe("utilities");
+    expect(costLineOf("Pază și curățenie")).toBe("cleaning_security");
+    expect(costLineOf("Asigurare clădire")).toBe("insurance");
+    expect(costLineOf("Impozit pe clădiri")).toBe("property_tax");
+    expect(costLineOf("Consultanță juridică")).toBe("other_opex");
+  });
+});
+
+describe("valuations", () => {
+  const t = templateOf("valuations")!;
+  const grid = [
+    ["Proprietate", "Data evaluării", "Valoare", "Tip", "Evaluator", "Cap rate"],
+    ["Clădirea A", "31.12.2025", "4.800.000", "externa", "Evaluator SRL", "7,5%"],
+    ["clădirea a", "31.12.2026", 5_100_000, null, null, null],
+    ["Clădirea C", "31.12.2026", 1_000_000, null, null, null],
+    ["Total", null, 10_900_000, null, null, null],
+  ];
+
+  it("maps by name, resolves properties case-insensitively and reports unknown ones", () => {
+    const sheet = sheetOf(grid);
+    const mapping = t.guess(sheet.headers);
+    expect(mapping).toMatchObject({ property: 0, valuationDate: 1, value: 2, kind: 3, valuer: 4, capRate: 5 });
+    const v = t.validate(sheet, mapping, ictx);
+    expect(v.rows).toHaveLength(2);
+    expect(v.rows[0]).toMatchObject({ propertyId: propA, value: 4_800_000, kind: "external", capRate: 0.075 });
+    expect(v.rows[1]).toMatchObject({ propertyId: propA, kind: "external" });
+    expect(v.issues.map((i) => i.rowNo)).toEqual([4]);
+    expect(v.issues[0]!.message).toMatch(/Clădirea C.*does not exist/);
+    expect(v.skipped).toBe(1);
+  });
+
+  it("creates, then changes nothing, then updates a corrected value", async () => {
+    const sheet = sheetOf(grid);
+    const rows = t.validate(sheet, t.guess(sheet.headers), ictx).rows;
+    expect(await run((tx) => t.apply(tx, { orgId: ctx0.orgId, rows, asOf: "2027-01-10", ctx: ictx }))).toMatchObject({ created: 2, updated: 0, unchanged: 0, failed: [] });
+    expect(await run((tx) => t.apply(tx, { orgId: ctx0.orgId, rows, asOf: "2027-01-10", ctx: ictx }))).toMatchObject({ created: 0, updated: 0, unchanged: 2 });
+    const fixed = rows.map((r, i) => (i === 1 ? { ...r, value: 5_200_000 } : r));
+    expect(await run((tx) => t.apply(tx, { orgId: ctx0.orgId, rows: fixed, asOf: "2027-01-10", ctx: ictx }))).toMatchObject({ created: 0, updated: 1, unchanged: 1 });
+    expect(await count(sql`select max(value)::float8 n from valuation`)).toBe(5_200_000);
+  });
+
+  it("uses the property chosen on the upload form when the file has no property column", () => {
+    const sheet = sheetOf([["Data", "Valoare"], ["31.12.2026", 900_000]]);
+    expect(t.validate(sheet, t.guess(sheet.headers), ictx).issues[0]!.message).toMatch(/No property/);
+    const v = t.validate(sheet, t.guess(sheet.headers), { ...ictx, defaultPropertyId: propB });
+    expect(v.rows[0]).toMatchObject({ propertyId: propB, value: 900_000 });
+  });
+});
+
+describe("expenses", () => {
+  const t = templateOf("expenses")!;
+  const grid = [
+    ["Valuta", "RON"],
+    [],
+    ["Proprietate", "Furnizor", "CUI furnizor", "Număr factură", "Data facturii", "Categorie", "Valoare fără TVA", "TVA", "Recuperabil", "Natura"],
+    ["Clădirea A", "Energie Demo SA", "RO90000014", "E-100", "15.11.2026", "Utilități energie", "1.250,50", "262,61", null, null],
+    ["Clădirea A", "Energie Demo SA", "RO90000014", "E-100", "15.11.2026", "Pază", 800, 168, "nu", null],
+    ["Clădirea B", "Asig Demo", null, "A-7", "03.01.2026", "Asigurare clădire", 1200, 0, null, null],
+    ["Clădirea B", "Constructor Demo", null, "C-1", "20.11.2026", "Renovare fațadă", 40_000, 8400, null, "investitie"],
+    ["Clădirea A", "X", null, "X-1", "data greșită", "Diverse", 10, 0, null, null],
+  ];
+
+  it("validates, defaults the service period to the invoice month and the currency to the file's", () => {
+    const sheet = sheetOf(grid);
+    const v = t.validate(sheet, t.guess(sheet.headers), ictx);
+    expect(v.rows).toHaveLength(4);
+    expect(v.rows[0]).toMatchObject({ netAmount: 1250.5, vatAmount: 262.61, currency: "RON", serviceFrom: "2026-11-01", serviceTo: "2026-11-30", nature: "opex", supplierTaxId: "90000014" });
+    expect(v.rows[3]).toMatchObject({ nature: "capex" });
+    expect(v.issues).toHaveLength(1);
+    expect(v.issues[0]).toMatchObject({ rowNo: 8, column: "Data facturii" });
+  });
+
+  it("creates categories and suppliers once, keeps the recoverable default, and is idempotent", async () => {
+    const sheet = sheetOf(grid);
+    const rows = t.validate(sheet, t.guess(sheet.headers), ictx).rows;
+    const first = await run((tx) => t.apply(tx, { orgId: ctx0.orgId, rows, asOf: "2026-12-01", ctx: ictx }));
+    expect(first).toMatchObject({ created: 4, updated: 0, unchanged: 0, categoriesCreated: 4, suppliersCreated: 3, failed: [] });
+    expect(await run((tx) => t.apply(tx, { orgId: ctx0.orgId, rows, asOf: "2026-12-01", ctx: ictx }))).toMatchObject({ created: 0, unchanged: 4, categoriesCreated: 0, suppliersCreated: 0 });
+    expect(await count(sql`select count(*)::int n from expense_category where pnl_line = 'utilities' and default_recoverable`)).toBe(1);
+    // utilities default to recoverable; security was marked "nu" in the file
+    expect(await count(sql`select count(*)::int n from expense where recoverable`)).toBe(1);
+    expect(await count(sql`select count(*)::int n from expense where nature = 'capex'`)).toBe(1);
+  });
+});
+
+describe("budgets", () => {
+  const t = templateOf("budgets")!;
+  it("fills an approved budget per property and year, and updates a line in place", async () => {
+    const grid = [
+      ["Proprietate", "An", "Luna", "Linie", "Sumă"],
+      ["Clădirea A", 2027, "ianuarie", "Chirii", 85_000],
+      ["Clădirea A", 2027, 2, "Chirii", 85_000],
+      ["Clădirea A", 2027, "2027-01", "Utilități", -12_000],
+      ["Clădirea A", 2027, 1, "Ceva necunoscut", 1],
+    ];
+    const sheet = sheetOf(grid);
+    const v = t.validate(sheet, t.guess(sheet.headers), ictx);
+    expect(v.rows.map((r) => [r.month, r.line, r.amount])).toEqual([[1, "rental_income", 85_000], [2, "rental_income", 85_000], [1, "utilities", 12_000]]);
+    expect(v.issues).toHaveLength(1);
+    expect(await run((tx) => t.apply(tx, { orgId: ctx0.orgId, rows: v.rows, asOf: "2026-12-01", ctx: ictx }))).toMatchObject({ created: 3, budgetsCreated: 1 });
+    const changed = v.rows.map((r, i) => (i === 0 ? { ...r, amount: 90_000 } : r));
+    expect(await run((tx) => t.apply(tx, { orgId: ctx0.orgId, rows: changed, asOf: "2026-12-01", ctx: ictx }))).toMatchObject({ created: 0, updated: 1, unchanged: 2, budgetsCreated: 0 });
+    expect(await count(sql`select count(*)::int n from budget where status = 'approved'`)).toBe(1);
+  });
+});
+
+describe("loans and their schedule", () => {
+  it("creates a loan with security and covenants, then imports its schedule", async () => {
+    const loans = templateOf("loans")!;
+    const sheet = sheetOf([
+      ["Denumire credit", "Bancă", "Valoare facilitate", "Scadență finală", "Marjă", "Proprietăți ipotecate", "LTV maxim", "DSCR minim"],
+      ["Credit A", "Banca Demo", 3_000_000, "15.03.2031", "2,75%", "Clădirea A; Clădirea B", "60%", 1.25],
+      ["Credit B", "Banca Demo", 100, "15.03.2031", null, "Clădirea Z", null, null],
+    ]);
+    const v = loans.validate(sheet, loans.guess(sheet.headers), ictx);
+    expect(v.rows).toHaveLength(1);
+    expect(v.rows[0]).toMatchObject({ rateType: "floating", marginPct: 2.75, ltvMax: 60, dscrMin: 1.25 });
+    expect(v.issues[0]!.message).toMatch(/Clădirea Z/);
+    expect(await run((tx) => loans.apply(tx, { orgId: ctx0.orgId, rows: v.rows, asOf: "2026-12-01", ctx: ictx }))).toMatchObject({ created: 1 });
+    expect(await run((tx) => loans.apply(tx, { orgId: ctx0.orgId, rows: v.rows, asOf: "2026-12-01", ctx: ictx }))).toMatchObject({ created: 0, unchanged: 1 });
+    expect(await count(sql`select count(*)::int n from loan_property`)).toBe(2);
+    expect(await count(sql`select threshold::float8 n from loan_covenant where kind = 'ltv'`)).toBe(0.6);
+
+    const loanId = (await run((tx) => tx.select().from(schema.loan)))[0]!.id;
+    const schedule = templateOf("loan_schedule")!;
+    const s2 = sheetOf([
+      ["Denumire credit", "Data plății", "Principal", "Dobândă", "Sold după plată"],
+      ["credit a", "15.04.2027", 25_000, 9_800, 2_975_000],
+      ["credit a", "15.07.2027", 25_000, 9_700, 2_950_000],
+      ["Credit X", "15.07.2027", 1, 1, 1],
+    ]);
+    const lv = schedule.validate(s2, schedule.guess(s2.headers), { ...ictx, loans: [{ id: loanId, name: "Credit A" }] });
+    expect(lv.rows).toHaveLength(2);
+    expect(lv.issues).toHaveLength(1);
+    expect(await run((tx) => schedule.apply(tx, { orgId: ctx0.orgId, rows: lv.rows, asOf: "2026-12-01", ctx: ictx }))).toMatchObject({ created: 2 });
+    expect(await run((tx) => schedule.apply(tx, { orgId: ctx0.orgId, rows: lv.rows, asOf: "2026-12-01", ctx: ictx }))).toMatchObject({ unchanged: 2 });
+  });
+});
+
+describe("VAT on generated charges", () => {
+  it("uses the lease rate, else 0% for residential and the organization default for commercial", async () => {
+    const grid = [
+      ["Nume chirias", "Suprafata", "Chirie lunara", "Mentenanta", "Data expirare", "Cota TVA"],
+      ["Comercial Implicit SRL", 100, 1000, 100, "31.12.2028", null],
+      ["Comercial Scutit SRL", 50, 500, null, "31.12.2028", "0%"],
+    ];
+    const sheet = sheetOf(grid);
+    const office = validateRows(sheet, guessMapping(sheet.headers), { defaultCurrency: "EUR" });
+    expect(office.rows.map((r) => r.vatPct)).toEqual([null, 0]);
+    const resi = validateRows(sheetOf([grid[0]!, ["Ion Exemplu", 60, 400, null, "31.12.2027", null]]), guessMapping(grid[0] as string[]), { defaultCurrency: "EUR" });
+    await run(async (tx) => {
+      await applyRentRoll(tx, { orgId: ctx0.orgId, propertyId: propA, rows: office.rows, asOf: "2026-12-05" });
+      await applyRentRoll(tx, { orgId: ctx0.orgId, propertyId: propB, rows: resi.rows, asOf: "2026-12-05" });
+      await tx.update(schema.lease).set({ type: "residential" }).where(sql`tenant_id in (select id from tenant where name = 'Ion Exemplu')`);
+    });
+    expect(await run((tx) => ensureCharges(tx, ctx0.orgId, "2026-12"))).toBe(4);
+    const vat = async (tenant: string, type: string) =>
+      count(sql`select c.vat_amount::float8 n from charge c join lease l on l.id = c.lease_id join tenant t on t.id = l.tenant_id where t.name = ${tenant} and c.type = ${type}`);
+    expect(await vat("Comercial Implicit SRL", "rent")).toBe(210);
+    expect(await vat("Comercial Implicit SRL", "service_charge")).toBe(21);
+    expect(await vat("Comercial Scutit SRL", "rent")).toBe(0);
+    expect(await vat("Ion Exemplu", "rent")).toBe(0);
+
+    // A changed default reaches this month's unpaid generated charges on the next run.
+    await run((tx) => tx.update(schema.organization).set({ commercialVatPct: "19" }));
+    await run((tx) => ensureCharges(tx, ctx0.orgId, "2026-12"));
+    expect(await vat("Comercial Implicit SRL", "rent")).toBe(190);
+  });
+});

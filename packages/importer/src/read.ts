@@ -1,7 +1,8 @@
 /** Turns an uploaded file into a plain grid of cells, then finds the header row. */
 import ExcelJS from "exceljs";
 import { type Cell, cleanText, fold } from "./parse";
-import { FIELDS } from "./rentroll";
+import { allSynonyms } from "./fields";
+import { ALL_TEMPLATE_FIELDS } from "./templates";
 
 export interface Sheet {
   headers: string[];
@@ -98,7 +99,7 @@ export async function readGrid(fileName: string, data: Uint8Array): Promise<Cell
   return grid;
 }
 
-const ALL_SYNONYMS = FIELDS.flatMap((f) => f.synonyms);
+const ALL_SYNONYMS = allSynonyms(ALL_TEMPLATE_FIELDS);
 
 /** The header is the row, among the first 25, whose cells match the most known column names. */
 export function toSheet(grid: Cell[][]): Sheet {

@@ -84,8 +84,10 @@ export async function saveOrganizationAction(formData: FormData) {
   assertAdmin(ctx);
   const name = String(formData.get("name") ?? "").trim().slice(0, 120);
   const locale = formData.get("locale") === "en" ? "en" : "ro";
+  const vat = Number(String(formData.get("vat") ?? "").replace(",", "."));
   if (!name) throw new Error("The organization needs a name");
-  await inOrg(ctx, (tx) => tx.update(schema.organization).set({ name, defaultLocale: locale }).where(eq(schema.organization.id, ctx.orgId)));
+  if (!Number.isFinite(vat) || vat < 0 || vat > 100) redirect("/settings?orgError=vat");
+  await inOrg(ctx, (tx) => tx.update(schema.organization).set({ name, defaultLocale: locale, commercialVatPct: vat.toFixed(2) }).where(eq(schema.organization.id, ctx.orgId)));
   revalidatePath("/", "layout");
   redirect("/settings?orgSaved=1");
 }

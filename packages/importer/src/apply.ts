@@ -137,7 +137,7 @@ export async function applyRentRoll(
             orgId, tenantId, legalEntityId: property.legalEntityId, reference,
             type: property.type === "residential" || row.naturalPerson ? "residential" : "commercial",
             status: row.end < asOf ? "ended" : "active", startDate: row.start, endDate: row.end,
-            contractCurrency: row.currency, invoiceCurrency: "RON",
+            contractCurrency: row.currency, invoiceCurrency: "RON", vatPct: row.vatPct == null ? null : row.vatPct.toFixed(2),
           }).returning({ id: s.lease.id });
           const [v] = await sp.insert(s.leaseVersion).values({
             orgId, leaseId: l!.id, versionNo: 1, effectiveFrom: from, endDate: row.end, reason: "original",
@@ -157,8 +157,16 @@ export async function applyRentRoll(
         const [sc] = await sp.select().from(s.serviceChargeTerm).where(and(eq(s.serviceChargeTerm.leaseVersionId, cur!.id), isNull(s.serviceChargeTerm.deletedAt)));
         const endSame = lease.endDate === row.end;
         const termsSame = same(Number(step?.amountPerMonth ?? 0), row.rent) && same(Number(lu?.areaSqm ?? 0), row.area) && same(Number(sc?.amountPerMonth ?? 0), row.serviceCharge);
+        const vatWanted = row.vatPct == null ? null : row.vatPct.toFixed(2);
+        const vatSame = row.vatPct == null || Number(lease.vatPct ?? Number.NaN) === row.vatPct;
         if (endSame && termsSame) {
-          result.unchanged += 1;
+          if (vatSame) {
+            result.unchanged += 1;
+          } else {
+            // A VAT change is a billing setting, not a new lease version.
+            await sp.update(s.lease).set({ vatPct: vatWanted }).where(eq(s.lease.id, lease.id));
+            result.updated += 1;
+          }
           return;
         }
 
@@ -186,7 +194,7 @@ export async function applyRentRoll(
         if (row.serviceCharge > 0) {
           await sp.insert(s.serviceChargeTerm).values({ orgId, leaseVersionId: versionId, method: "fixed", amountPerMonth: money(row.serviceCharge), currency: row.currency });
         }
-        await sp.update(s.lease).set({ endDate: row.end, status: row.end < asOf ? "ended" : "active" }).where(eq(s.lease.id, lease.id));
+        await sp.update(s.lease).set({ endDate: row.end, status: row.end < asOf ? "ended" : "active", ...(vatSame ? {} : { vatPct: vatWanted }) }).where(eq(s.lease.id, lease.id));
         result.updated += 1;
       });
     } catch (err) {
@@ -204,13 +212,14 @@ export async function applyRentRoll(
 /**
  * Creates the expected rent and service-charge charges for one month, for every lease
  * in force on its first day. Idempotent: a charge that exists is left alone.
- * VAT is left at 0 until VAT treatment per lease is modelled.
+ * VAT: the lease's own rate, else 0 for residential and the organization default for commercial.
  */
 export async function ensureCharges(tx: Tx, orgId: string, month: string): Promise<number> {
   const first = `${month.slice(0, 7)}-01`;
   const r = await tx.execute(sql`
     with active as (
       select l.id as lease_id, lu.unit_id, l.contract_currency as ccy, l.payment_terms_days as terms,
+             coalesce(l.vat_pct, case when l.type = 'residential' then 0 else (select o.commercial_vat_pct from organization o limit 1) end) as vat,
              lu.area_sqm / nullif(sum(lu.area_sqm) over (partition by lu.lease_version_id), 0) as share,
              (select rs.amount_per_month from rent_step rs
                where rs.lease_version_id = lu.lease_version_id and rs.from_date <= ${first}::date
@@ -224,19 +233,27 @@ export async function ensureCharges(tx: Tx, orgId: string, month: string): Promi
       where lu.from_date <= ${first}::date and lu.to_date >= ${first}::date
         and lu.deleted_at is null and l.deleted_at is null and l.status = 'active'
     ), wanted as (
-      select lease_id, unit_id, ccy, terms, 'rent'::charge_type as type, round(rent * share, 2) as amount from active where rent > 0
+      select lease_id, unit_id, ccy, terms, vat, 'rent'::charge_type as type, round(rent * share, 2) as amount from active where rent > 0
       union all
-      select lease_id, unit_id, ccy, terms, 'service_charge'::charge_type, round(sc * share, 2) from active where sc > 0
+      select lease_id, unit_id, ccy, terms, vat, 'service_charge'::charge_type, round(sc * share, 2) from active where sc > 0
     )
     insert into charge (org_id, source, external_id, lease_id, unit_id, type, period_from, period_to, due_date, net_amount, vat_amount, currency)
     select ${orgId}::uuid, 'api', 'auto:' || lease_id || ':' || unit_id || ':' || ${month.slice(0, 7)} || ':' || type,
            lease_id, unit_id, type, ${first}::date, (${first}::date + interval '1 month' - interval '1 day')::date,
-           ${first}::date + least(terms, 27), amount, 0, ccy
+           ${first}::date + least(terms, 27), amount, round(amount * vat / 100, 2), ccy
     from wanted w
     where not exists (
       select 1 from charge c
       where c.lease_id = w.lease_id and c.type = w.type and c.period_from = ${first}::date
         and (c.unit_id = w.unit_id or c.unit_id is null) and c.deleted_at is null)
     on conflict on constraint charge_source_external_uq do nothing`);
+  // Charges generated earlier for this month that nobody has paid yet follow a VAT change.
+  await tx.execute(sql`
+    update charge c
+    set vat_amount = round(c.net_amount * coalesce(l.vat_pct, case when l.type = 'residential' then 0 else (select o.commercial_vat_pct from organization o limit 1) end) / 100, 2)
+    from lease l
+    where l.id = c.lease_id and c.source = 'api' and c.external_id like 'auto:%' and c.period_from = ${first}::date
+      and c.deleted_at is null
+      and not exists (select 1 from payment_allocation a where a.charge_id = c.id and a.deleted_at is null)`);
   return r.rowCount ?? 0;
 }

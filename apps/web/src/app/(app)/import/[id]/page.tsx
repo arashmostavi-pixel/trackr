@@ -1,4 +1,3 @@
-import { FIELDS, missingRequired, validateRows } from "@trackr/importer";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireCtx } from "@/lib/context";
@@ -7,38 +6,88 @@ import { tr } from "@/lib/i18n";
 import { loadBatch } from "@/lib/import-batch";
 import { saveMappingAction } from "../actions";
 
+/** The figure summed in the fourth tile, per template. */
+const TOTAL: Record<string, { key: string; en: string; ro: string }> = {
+  rent_roll: { key: "rent", en: "Rent / month", ro: "Chirie / lună" },
+  expenses: { key: "netAmount", en: "Total without VAT", ro: "Total fără TVA" },
+  valuations: { key: "value", en: "Total value", ro: "Valoare totală" },
+  budgets: { key: "amount", en: "Total budgeted", ro: "Total bugetat" },
+  loans: { key: "facility", en: "Total facilities", ro: "Total facilități" },
+  loan_schedule: { key: "principal", en: "Total principal", ro: "Total principal" },
+};
+
+const EXTRAS: Record<string, { en: string; ro: string }> = {
+  tenantsCreated: { en: "tenants created", ro: "chiriași creați" },
+  unitsCreated: { en: "units created", ro: "unități create" },
+  vacantUnits: { en: "vacant units", ro: "unități libere" },
+  categoriesCreated: { en: "categories created", ro: "categorii create" },
+  suppliersCreated: { en: "suppliers created", ro: "furnizori creați" },
+  budgetsCreated: { en: "budgets created", ro: "bugete create" },
+};
+
+const LINES: Record<string, string> = {
+  rental_income: "Chirii / Rent", service_charge_income: "Taxe servicii / Service charges", other_income: "Alte venituri / Other income",
+  utilities: "Utilități / Utilities", maintenance: "Mentenanță / Maintenance", cleaning_security: "Curățenie, pază / Cleaning, security",
+  property_management: "Administrare / Management", insurance: "Asigurare / Insurance", property_tax: "Impozit / Property tax",
+  marketing_leasing: "Marketing, comisioane / Marketing, leasing", other_opex: "Alte cheltuieli / Other costs",
+};
+
 export default async function ImportBatchPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const ctx = await requireCtx();
   if (!ctx.canWrite) redirect("/");
   const t = tr(ctx.locale);
+  const L = ctx.locale;
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const loaded = await loadBatch(ctx, id);
   if (!loaded) notFound();
-  const { batch, sheet, state, property } = loaded;
+  const { batch, sheet, state, property, template, importCtx } = loaded;
   const done = (await searchParams).done === "1";
   const applied = batch.status === "applied";
-  const missing = missingRequired(state.mapping);
-  const v = validateRows(sheet, state.mapping, { defaultCurrency: ctx.currency });
+  const missing = template.missing(state.mapping);
+  const v = template.validate(sheet, state.mapping, importCtx);
   const errors = v.issues.filter((i) => i.severity === "error");
   const warnings = v.issues.filter((i) => i.severity === "warning");
   const counts = (batch.rowCounts ?? {}) as Record<string, number>;
+  const total = TOTAL[template.key]!;
+  const isRentRoll = template.key === "rent_roll";
+  const label = (k: string) => template.fields.find((f) => f.key === k)?.label[L] ?? k;
+  const cell = (key: string, value: unknown) => {
+    if (value == null || value === "") return key === "vatPct" ? <span className="muted">{L === "ro" ? "implicit" : "default"}</span> : "–";
+    if (key === "line") return LINES[String(value)] ?? String(value);
+    if (typeof value === "number") return num(value, L, Number.isInteger(value) ? 0 : 2);
+    if (typeof value === "boolean") return value ? "✓" : "–";
+    if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return date(value, L);
+    return String(value);
+  };
+  const resultLink =
+    isRentRoll && property
+      ? { href: `/properties/${property.id}`, text: property.name }
+      : template.key === "loans" || template.key === "loan_schedule"
+        ? { href: "/#covenants", text: t("overview.debt") }
+        : { href: "/", text: t("nav.overview") };
 
   return (
     <>
       <div className="top">
         <div>
           <div className="crumbs"><Link href="/import">{t("import.title")}</Link> /</div>
-          <h1>{batch.fileName} <span className="muted" style={{ fontWeight: 500, fontSize: 13 }}>→ {property?.name}</span></h1>
+          <h1>
+            {batch.fileName}{" "}
+            <span className="muted" style={{ fontWeight: 500, fontSize: 13 }}>
+              {template.label[L]}
+              {property ? ` → ${property.name}` : ""}
+            </span>
+          </h1>
         </div>
       </div>
 
       {done && (
         <div className="notice ok" role="status">
-          {t("import.done")}: {counts.created ?? 0} new, {counts.updated ?? 0} updated, {counts.unchanged ?? 0} unchanged; {counts.tenantsCreated ?? 0} tenants and {counts.unitsCreated ?? 0} units created.
-          {(counts.vacantUnits ?? 0) > 0 && ` ${counts.vacantUnits} vacant units.`}
+          {t("import.done")}: {counts.created ?? 0} new, {counts.updated ?? 0} updated, {counts.unchanged ?? 0} unchanged
+          {Object.entries(EXTRAS).filter(([k]) => (counts[k] ?? 0) > 0).map(([k, l]) => `; ${counts[k]} ${l[L]}`).join("")}.
           {(counts.failed ?? 0) > 0 && ` ${counts.failed} rows could not be applied (see the error report).`}{" "}
-          {property && <Link className="link" href={`/properties/${property.id}`}>{property.name} →</Link>}
+          <Link className="link" href={resultLink.href}>{resultLink.text} →</Link>
         </div>
       )}
 
@@ -47,10 +96,10 @@ export default async function ImportBatchPage({ params, searchParams }: { params
         <h2>{t("import.mapping")}</h2>
         <section className="card">
           <div className="form-grid">
-            {FIELDS.map((f) => (
+            {template.fields.map((f) => (
               <label className="field" key={f.key}>
-                <span>
-                  {f.label[ctx.locale]} {f.required && <b className="neg">*</b>}
+                <span title={f.hint?.[L]}>
+                  {f.label[L]} {f.required && <b className="neg">*</b>}
                 </span>
                 <select name={`map_${f.key}`} defaultValue={state.mapping[f.key] ?? ""} disabled={applied}>
                   <option value="">{t("import.notMapped")}</option>
@@ -63,7 +112,7 @@ export default async function ImportBatchPage({ params, searchParams }: { params
           </div>
           {missing.length > 0 && (
             <div className="notice err">
-              Map these fields before applying: {missing.map((k) => FIELDS.find((f) => f.key === k)!.label[ctx.locale]).join(", ")}.
+              Map these fields before applying: {missing.map(label).join(", ")}.
             </div>
           )}
           {!applied && (
@@ -85,7 +134,11 @@ export default async function ImportBatchPage({ params, searchParams }: { params
         <div className="kpi"><div className="lab">{t("import.valid")}</div><div className="val pos">{v.rows.length}</div></div>
         <div className="kpi"><div className="lab">{t("import.issues")}</div><div className={`val ${errors.length ? "neg" : ""}`}>{new Set(errors.map((e) => e.rowNo)).size}</div><div className="sub">{warnings.length} warnings</div></div>
         <div className="kpi"><div className="lab">{t("import.skipped")}</div><div className="val">{v.skipped}</div></div>
-        <div className="kpi"><div className="lab">{t("col.rentMonth")}</div><div className="val">{num(v.rows.reduce((a, r) => a + r.rent, 0), ctx.locale)}</div><div className="sub">{num(v.rows.reduce((a, r) => a + r.area, 0), ctx.locale)} mp</div></div>
+        <div className="kpi">
+          <div className="lab">{total[L]}</div>
+          <div className="val">{num(v.rows.reduce((a, r) => a + Number(r[total.key] ?? 0), 0), L)}</div>
+          {isRentRoll && <div className="sub">{num(v.rows.reduce((a, r) => a + Number(r.area ?? 0), 0), L)} mp</div>}
+        </div>
       </div>
 
       {v.issues.length > 0 && (
@@ -118,22 +171,27 @@ export default async function ImportBatchPage({ params, searchParams }: { params
           <table className="tbl">
             <thead>
               <tr>
-                <th className="num">Row</th><th>{t("col.tenant")}</th><th>CUI</th><th>{t("col.unit")}</th><th className="num">{t("col.area")}</th>
-                <th className="num">{t("col.rentMonth")}</th><th className="num">{t("label.serviceCharge")}</th><th>Start</th><th>{t("col.leaseEnd")}</th>
+                <th className="num">Row</th>
+                {template.preview.map((c) => <th key={c.key}>{c.label[L]}</th>)}
               </tr>
             </thead>
             <tbody>
               {v.rows.slice(0, 25).map((r) => (
                 <tr key={r.rowNo}>
                   <td className="num muted">{r.rowNo}</td>
-                  <td>{r.vacant ? <span className="badge vacant">vacant</span> : r.tenantName}</td>
-                  <td className="muted">{r.taxId ?? (r.naturalPerson ? "(person)" : "–")}</td>
-                  <td className="muted">{r.unitCode ?? "auto"}</td>
-                  <td className="num">{num(r.area, ctx.locale, 1)}</td>
-                  <td className="num">{num(r.rent, ctx.locale, 2)} {r.currency}</td>
-                  <td className="num">{num(r.serviceCharge, ctx.locale, 2)}</td>
-                  <td>{date(r.start, ctx.locale)}</td>
-                  <td>{r.vacant ? "–" : date(r.end, ctx.locale)}</td>
+                  {template.preview.map((c) => (
+                    <td key={c.key} className={typeof r[c.key] === "number" ? "num" : undefined}>
+                      {isRentRoll && r.vacant && c.key === "tenantName" ? (
+                        <span className="badge vacant">vacant</span>
+                      ) : isRentRoll && c.key === "taxId" && r.naturalPerson ? (
+                        <span className="muted">(person)</span>
+                      ) : isRentRoll && c.key === "unitCode" && !r.unitCode ? (
+                        <span className="muted">auto</span>
+                      ) : (
+                        cell(c.key, r[c.key])
+                      )}
+                    </td>
+                  ))}
                 </tr>
               ))}
             </tbody>

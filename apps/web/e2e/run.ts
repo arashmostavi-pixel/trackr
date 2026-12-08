@@ -198,8 +198,8 @@ async function main() {
       await page.click('button:has-text("Apply import")');
       await page.waitForURL(/done=1/);
       const notice = await page.locator(".notice.ok").innerText();
-      if (round === 1) assert.match(notice, /4 new, 0 updated, 0 unchanged; \d tenants and 5 units created\. 1 vacant units/);
-      else assert.match(notice, /0 new, 0 updated, 4 unchanged; 0 tenants and 0 units created/);
+      if (round === 1) assert.match(notice, /4 new, 0 updated, 0 unchanged(; \d tenants created)?; 5 units created; 1 vacant units/);
+      else assert.match(notice, /0 new, 0 updated, 4 unchanged; 1 vacant units\./);
     }
     step("a rent roll imports, and importing it again changes nothing");
     await page.click(".notice.ok a.link");
@@ -212,6 +212,41 @@ async function main() {
     const [errorsCsv] = await Promise.all([page.waitForEvent("download"), page.goBack().then(() => page.click("a:has-text('Download error report')"))]);
     assert.match(errorsCsv.suggestedFilename(), /^import-errors-.*\.csv$/);
     step("the error report downloads");
+
+    console.log("other imports");
+    const tpl = await page.request.get(`${BASE}/api/import/template/valuations`);
+    assert.equal(tpl.status(), 200);
+    assert.match(tpl.headers()["content-type"] ?? "", /spreadsheetml/);
+    const book = new ExcelJS.Workbook();
+    const sheetV = book.addWorksheet("Evaluări");
+    sheetV.addRows([["Proprietate", "Data evaluării", "Valoare"], [building, "30.11.2026", 3_000_000]]);
+    const bookE = new ExcelJS.Workbook();
+    bookE.addWorksheet("Cheltuieli").addRows([
+      ["Proprietate", "Furnizor", "Număr factură", "Data facturii", "Categorie", "Valoare fără TVA", "TVA"],
+      [building, "Energie E2E SA", "E-1", "10.11.2026", "Utilități", 1500, 315],
+      [building, "Paza E2E SRL", "P-1", "12.11.2026", "Pază", 900, 189],
+    ]);
+    for (const [key, wb, expected] of [["valuations", book, /1 new/], ["expenses", bookE, /2 new, 0 updated, 0 unchanged/]] as const) {
+      const path = join(tmpdir(), `e2e-${key}-${Date.now()}.xlsx`);
+      writeFileSync(path, Buffer.from(await wb.xlsx.writeBuffer()));
+      await page.goto(`${BASE}/import?template=${key}`);
+      await page.setInputFiles('input[name="file"]', path);
+      await page.click('button:has-text("Upload and map columns")');
+      await page.waitForURL(/\/import\/[0-9a-f-]{36}/);
+      await page.click('button:has-text("Apply import")');
+      await page.waitForURL(/done=1/);
+      assert.match(await page.locator(".notice.ok").innerText(), expected);
+    }
+    await page.goto(`${BASE}/properties`);
+    await page.click(`a.card:has-text('${building}')`);
+    await page.waitForURL(/\/properties\/[0-9a-f-]{36}/);
+    await page.waitForSelector(".kpi");
+    assert.match(await page.locator(".kpi").first().innerText(), /€3(\.0)?m/i);
+    step("valuations and expenses import from their templates and show on the property");
+
+    await page.goto(`${BASE}/settings`);
+    assert.equal(await page.locator("#orgVat").inputValue(), "21");
+    step("the default VAT rate is shown in Settings");
 
     console.log("manual data entry");
     await page.goto(`${BASE}/data/tenant/new`);

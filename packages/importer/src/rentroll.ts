@@ -1,17 +1,11 @@
 /** The rent-roll template: target fields, header guessing and row validation. Pure. */
+import { type FieldDef, guessFields, type Mapping, parsePct } from "./fields";
 import { type Cell, cleanText, fold, normalizeTaxId, parseDate, parseNumber, parsePeriod } from "./parse";
 
+export type { FieldDef, Mapping };
 export type FieldKey =
   | "tenantName" | "taxId" | "unitCode" | "area" | "rent" | "serviceCharge"
-  | "period" | "start" | "end" | "currency" | "comment";
-
-export interface FieldDef {
-  key: FieldKey;
-  required: boolean;
-  label: { en: string; ro: string };
-  /** Folded header names this field is usually called. */
-  synonyms: string[];
-}
+  | "period" | "start" | "end" | "currency" | "vatPct" | "comment";
 
 export const FIELDS: FieldDef[] = [
   { key: "tenantName", required: true, label: { en: "Tenant name", ro: "Nume chiriaș" }, synonyms: ["nume chirias", "chirias", "tenant name", "tenant", "locatar"] },
@@ -24,35 +18,15 @@ export const FIELDS: FieldDef[] = [
   { key: "start", required: false, label: { en: "Lease start", ro: "Data început" }, synonyms: ["data inceput", "inceput", "lease start", "start date", "start"] },
   { key: "end", required: false, label: { en: "Lease end", ro: "Data sfârșit" }, synonyms: ["data sfarsit", "data expirare", "expirare", "lease end", "end date", "end", "sfarsit"] },
   { key: "currency", required: false, label: { en: "Currency", ro: "Valută" }, synonyms: ["valuta", "moneda", "currency"] },
+  { key: "vatPct", required: false, label: { en: "VAT %", ro: "Cota TVA" }, synonyms: ["cota tva", "vat rate"], hint: { en: "Empty: 0% for residential, the organization default for commercial.", ro: "Gol: 0% la rezidențial, cota implicită a organizației la comercial." } },
   { key: "comment", required: false, label: { en: "Comment", ro: "Comentarii" }, synonyms: ["comentarii", "observatii", "comments", "comment", "notes"] },
 ];
 
 /** Tenant-name cells that mean the space is empty. */
 const VACANT = /^(vacant|vacanta|liber|libera|spatiu liber|neinchiriat|neinchiriata|gol|empty|available|disponibil)$/i;
 
-export type Mapping = Partial<Record<FieldKey, number>>;
-
-/** Proposes a column for each field from the header names; computed columns are never proposed. */
-export function guessMapping(headers: string[]): Mapping {
-  const folded = headers.map(fold);
-  const usable = folded.map((h) => h !== "" && !h.includes("/mp") && !h.includes("/sqm") && !h.startsWith("total") && !h.startsWith("nr crt"));
-  const mapping: Mapping = {};
-  const taken = new Set<number>();
-  for (const pass of ["exact", "prefix"] as const) {
-    for (const f of FIELDS) {
-      if (mapping[f.key] != null) continue;
-      for (const syn of f.synonyms) {
-        const i = folded.findIndex((h, idx) => usable[idx] && !taken.has(idx) && (pass === "exact" ? h === syn : h.startsWith(syn)));
-        if (i >= 0) {
-          mapping[f.key] = i;
-          taken.add(i);
-          break;
-        }
-      }
-    }
-  }
-  return mapping;
-}
+/** Proposes a column for each rent-roll field from the header names. */
+export const guessMapping = (headers: string[]): Mapping => guessFields(headers, FIELDS);
 
 export interface RentRollRow {
   rowNo: number;
@@ -66,6 +40,8 @@ export interface RentRollRow {
   currency: string;
   start: string | null;
   end: string;
+  /** VAT % for this lease; null = the default for its type. */
+  vatPct: number | null;
   comment: string | null;
   /** A row that describes empty space: creates the unit, no tenant and no lease. */
   vacant?: boolean;
@@ -86,7 +62,7 @@ export interface Validation {
   skipped: number;
 }
 
-export function missingRequired(mapping: Mapping): FieldKey[] {
+export function missingRequired(mapping: Mapping): string[] {
   const out = FIELDS.filter((f) => f.required && mapping[f.key] == null).map((f) => f.key);
   if (mapping.period == null && mapping.end == null) out.push("end");
   return out;
@@ -120,7 +96,7 @@ export function validateRows(
       } else {
         rows.push({
           rowNo: r.rowNo, tenantName: name, taxId: null, naturalPerson: false, unitCode: cleanText(get("unitCode")) || null, area: vacantArea,
-          rent: 0, serviceCharge: 0, currency: fallbackCurrency, start: null, end: "", comment: cleanText(get("comment")) || null, vacant: true,
+          rent: 0, serviceCharge: 0, currency: fallbackCurrency, start: null, end: "", vatPct: null, comment: cleanText(get("comment")) || null, vacant: true,
         });
       }
       continue;
@@ -166,6 +142,9 @@ export function validateRows(
     const cur = cleanText(get("currency")).toUpperCase();
     const fromRent = /\b(EUR|RON|USD|LEI)\b/i.exec(cleanText(get("rent")))?.[1]?.toUpperCase();
     const currency = (/^[A-Z]{3}$/.test(cur) ? cur : fromRent === "LEI" ? "RON" : fromRent) ?? fallbackCurrency;
+    const vatCell = get("vatPct");
+    const vatPct = cleanText(vatCell) === "" ? null : parsePct(vatCell);
+    if (cleanText(vatCell) !== "" && vatPct == null) issue("error", "vatPct", "bad_vat", `VAT rate "${cleanText(vatCell)}" is not a percentage`);
 
     if (errors.length) {
       issues.push(...errors);
@@ -174,7 +153,7 @@ export function validateRows(
     rows.push({
       rowNo: r.rowNo, tenantName: name, taxId: tax.taxId, naturalPerson: tax.personal,
       unitCode: cleanText(get("unitCode")) || null, area: area!, rent: rent!, serviceCharge: sc!, currency,
-      start, end: end!, comment: cleanText(get("comment")) || null,
+      start, end: end!, vatPct, comment: cleanText(get("comment")) || null,
     });
   }
   return { rows, issues, skipped };

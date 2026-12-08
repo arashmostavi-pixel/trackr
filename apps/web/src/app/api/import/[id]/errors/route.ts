@@ -1,4 +1,4 @@
-import { issuesToCsv, validateRows } from "@trackr/importer";
+import { issuesToCsv } from "@trackr/importer";
 import { loadBatch } from "@/lib/import-batch";
 import { requireCtx } from "@/lib/context";
 
@@ -10,7 +10,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!/^[0-9a-f-]{36}$/i.test(id)) return new Response("Not found", { status: 404 });
   const loaded = await loadBatch(ctx, id);
   if (!loaded) return new Response("Not found", { status: 404 });
-  const v = validateRows(loaded.sheet, loaded.state.mapping, { defaultCurrency: ctx.currency });
+  const v = loaded.template.validate(loaded.sheet, loaded.state.mapping, loaded.importCtx);
   return new Response(issuesToCsv(v.issues), {
     headers: {
       "content-type": "text/csv; charset=utf-8",
