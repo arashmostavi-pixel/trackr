@@ -13,7 +13,7 @@ import { FIELDS as RENT_ROLL_FIELDS, type RowIssue, validateRows } from "./rentr
 
 const s = schema;
 
-export type TemplateKey = "rent_roll" | "expenses" | "valuations" | "budgets" | "loans" | "loan_schedule";
+export type TemplateKey = "rent_roll" | "expenses" | "valuations" | "budgets" | "loans" | "loan_schedule" | "bank_statement";
 
 export interface ImportContext {
   defaultCurrency: string;
@@ -21,6 +21,9 @@ export interface ImportContext {
   defaultPropertyId: string | null;
   properties: { id: string; name: string }[];
   loans: { id: string; name: string }[];
+  /** The account chosen on the upload form, for bank statements. */
+  defaultBankAccountId?: string | null;
+  bankAccounts?: { id: string; iban: string; currency: string }[];
 }
 
 export interface ImportRow {
@@ -49,6 +52,8 @@ export interface Template {
   fields: FieldDef[];
   /** Rent rolls always belong to one property chosen on the upload form. */
   needsProperty: boolean;
+  /** Bank statements belong to one bank account chosen on the upload form. */
+  needsBankAccount?: boolean;
   /** Columns of the preview table: row key and label. */
   preview: { key: string; label: { en: string; ro: string } }[];
   guess(headers: string[]): Mapping;
@@ -627,7 +632,76 @@ const rentRoll: Template = {
   },
 };
 
-export const TEMPLATES: Template[] = [rentRoll, expenses, valuations, budgets, loans, loanSchedule];
+// ---------- bank statement ----------
+
+const STATEMENT_FIELDS: FieldDef[] = [
+  { key: "bookedOn", required: true, kind: "date", label: L("Date", "Data"), synonyms: ["data tranzactie", "data tranzactiei", "data inregistrare", "data operatiunii", "data contabila", "booking date", "transaction date", "data", "date"], example: "12.12.2026" },
+  { key: "amount", required: false, kind: "money", label: L("Amount (+ in, - out)", "Sumă (+ încasare, - plată)"), synonyms: ["suma tranzactie", "suma", "valoare", "amount"], example: "", hint: L("One signed column, or use Money in and Money out.", "O singură coloană cu semn, sau Încasări și Plăți.") },
+  { key: "credit", required: false, kind: "money", label: L("Money in", "Încasări (credit)"), synonyms: ["suma credit", "credit", "incasari", "intrari", "money in", "paid in"], example: 11900 },
+  { key: "debit", required: false, kind: "money", label: L("Money out", "Plăți (debit)"), synonyms: ["suma debit", "debit", "plati", "iesiri", "money out", "paid out"], example: "" },
+  CURRENCY_FIELD,
+  { key: "counterpartyName", required: false, label: L("From / to", "Ordonator / beneficiar"), synonyms: ["nume ordonator", "ordonator", "beneficiar", "nume partener", "partener", "contrapartida", "counterparty", "payer", "name"], example: "ALFA FARM SRL" },
+  { key: "counterpartyIban", required: false, label: L("Their IBAN", "Cont ordonator / beneficiar"), synonyms: ["cont ordonator", "cont beneficiar", "cont partener", "iban partener", "counterparty iban", "counterparty account"], example: "RO49AAAA1B31007593840000" },
+  { key: "reference", required: false, label: L("Details", "Detalii"), synonyms: ["detalii tranzactie", "detalii", "descriere", "explicatie", "explicatii", "referinta", "description", "details", "reference", "narrative"], example: "Chirie decembrie 2026" },
+];
+
+const statementKey = (accountId: string, v: Record<string, unknown>) =>
+  [accountId, v.bookedOn, Number(v.amount).toFixed(2), fold(String(v.reference ?? "")), fold(String(v.counterpartyName ?? "")), String(v.counterpartyIban ?? "")].join("|");
+
+const bankStatement: Template = {
+  ...base("bank_statement", L("Bank statement", "Extras de cont"), L("The statement exported from internet banking: one row per transaction.", "Extrasul exportat din internet banking: un rând pentru fiecare tranzacție."), STATEMENT_FIELDS, [
+    { key: "bookedOn", label: L("Date", "Data") },
+    { key: "amount", label: L("Amount", "Sumă") },
+    { key: "currency", label: L("Currency", "Valută") },
+    { key: "counterpartyName", label: L("From / to", "Ordonator / beneficiar") },
+    { key: "reference", label: L("Details", "Detalii") },
+  ]),
+  needsBankAccount: true,
+  missing: (mapping) => {
+    const out = missingFields(mapping, STATEMENT_FIELDS);
+    if (mapping.amount == null && mapping.credit == null && mapping.debit == null) out.push("amount");
+    return out;
+  },
+  validate(sheet, mapping, ctx) {
+    const account = ctx.bankAccounts?.find((a) => a.id === ctx.defaultBankAccountId);
+    const seen = new Map<string, number>();
+    return validateWith(sheet, mapping, STATEMENT_FIELDS, (v, fail) => {
+      if (!account) return fail(null, "Choose the bank account this statement belongs to."), null;
+      const amount = v.amount != null ? (v.amount as number) : ((v.credit as number | null) ?? 0) - Math.abs((v.debit as number | null) ?? 0);
+      if (!amount) return fail(mapping.amount != null ? "amount" : "credit", "The row has no amount"), null;
+      const row = {
+        accountId: account.id, bookedOn: v.bookedOn, amount: Math.round(amount * 100) / 100, currency: v.currency ?? account.currency,
+        counterpartyName: v.counterpartyName, counterpartyIban: typeof v.counterpartyIban === "string" ? v.counterpartyIban.replace(/\s+/g, "").toUpperCase() : null,
+        reference: v.reference,
+      };
+      // Two identical lines in one statement are two transactions; number them so both are kept.
+      const key = statementKey(account.id, row);
+      const n = (seen.get(key) ?? 0) + 1;
+      seen.set(key, n);
+      return { ...row, externalId: `st:${createHash("sha1").update(`${key}|${n}`).digest("hex").slice(0, 32)}` };
+    });
+  },
+  async apply(tx, { orgId, rows }) {
+    const out = outcome();
+    for (let i = 0; i < rows.length; i += 500) {
+      const chunk = rows.slice(i, i + 500);
+      const inserted = await tx
+        .insert(s.bankTransaction)
+        .values(chunk.map((r) => ({
+          orgId, bankAccountId: r.accountId as string, externalId: r.externalId as string, bookedOn: r.bookedOn as string, amount: money(r.amount as number),
+          currency: r.currency as string, counterpartyName: (r.counterpartyName as string | null) ?? null, counterpartyIban: (r.counterpartyIban as string | null) ?? null,
+          reference: (r.reference as string | null) ?? null,
+        })))
+        .onConflictDoNothing()
+        .returning({ id: s.bankTransaction.id });
+      out.created += inserted.length;
+      out.unchanged += chunk.length - inserted.length;
+    }
+    return out;
+  },
+};
+
+export const TEMPLATES: Template[] = [rentRoll, expenses, valuations, budgets, loans, loanSchedule, bankStatement];
 export const templateOf = (key: unknown): Template | undefined => TEMPLATES.find((t) => t.key === key);
 /** Every column name any template knows: used to find the header row. */
 export const ALL_TEMPLATE_FIELDS: FieldDef[] = TEMPLATES.flatMap((t) => t.fields);

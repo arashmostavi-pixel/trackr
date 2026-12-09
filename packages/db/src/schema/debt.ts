@@ -1,4 +1,4 @@
-import { date, numeric, pgTable, text, uuid } from "drizzle-orm/pg-core";
+import { date, integer, numeric, pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { money, orgCols, orgFk, orgUnique } from "./_shared";
 import { legalEntity, property } from "./assets";
 
@@ -21,6 +21,12 @@ export const loan = pgTable(
       .$type<"bullet" | "linear" | "annuity" | "custom">()
       .notNull()
       .default("linear"),
+    /** Months between repayments: 1 monthly, 3 quarterly, 6 semi-annual, 12 annual. */
+    paymentFrequencyMonths: integer("payment_frequency_months").notNull().default(3),
+    firstPaymentDate: date("first_payment_date"),
+    /** Current value of the reference rate (for example EURIBOR), for floating loans. */
+    baseRatePct: numeric("base_rate_pct", { precision: 7, scale: 4 }),
+    notes: text("notes"),
   },
   (t) => [orgUnique(t), orgFk("loan_legal_entity_fk", t, t.legalEntityId, legalEntity)],
 );

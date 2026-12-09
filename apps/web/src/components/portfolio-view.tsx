@@ -37,10 +37,10 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
   const propertyNames = new Map(dash.properties.map((x) => [x.id, x.name]));
   const tenantName = (label: string, i: number) => (maskTenants ? `${t("col.tenant")} ${i + 1}` : label);
   const aging = [
-    { key: "0–30", v: k.arrears.d0_30, c: "#f0c36a" },
-    { key: "31–60", v: k.arrears.d31_60, c: "#e99a4b" },
-    { key: "61–90", v: k.arrears.d61_90, c: "#dd6b4a" },
-    { key: "90+", v: k.arrears.d90plus, c: "#b83227" },
+    { key: "0–30", v: k.arrears.d0_30, c: "var(--a-1)" },
+    { key: "31–60", v: k.arrears.d31_60, c: "var(--a-2)" },
+    { key: "61–90", v: k.arrears.d61_90, c: "var(--a-3)" },
+    { key: "90+", v: k.arrears.d90plus, c: "var(--a-4)" },
   ];
   const cfTotal = dash.cashFlow.reduce(
     (a, c) => ({ rent: a.rent + c.rent, sc: a.sc + c.serviceCharge, opex: a.opex + c.opex, debt: a.debt + c.debtService, capex: a.capex + c.capex, net: a.net + c.net }),

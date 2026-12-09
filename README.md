@@ -14,9 +14,12 @@ with a documented definition.
 | Portfolio overview | Value, NOI against budget and prior year, yields, occupancy, WAULT, collection, arrears, costs, debt and covenants, 12-month forward cash flow; year-on-year or quarter-on-quarter comparison for any past date |
 | Property drill-down | The same metrics per property against the portfolio, an interactive stacking plan, unit table, lease detail, 36-month P&L |
 | Insights | 8 rules, ranked by annual impact, with per-organization thresholds; findings can be acknowledged or dismissed |
-| Import | Wizard for .xlsx, .xls and .csv with column mapping, validation, error report and re-import as an update, for six kinds of file: rent rolls (rows named Vacant or Liber create empty units), expenses, valuations, budgets, loans and loan repayment schedules. A blank Excel template with instructions can be downloaded for each |
+| Import | Wizard for .xlsx, .xls and .csv with column mapping, validation, error report and re-import as an update, for seven kinds of file: rent rolls (rows named Vacant or Liber create empty units), expenses, valuations, budgets, loans, loan repayment schedules and bank statements. A blank Excel template with instructions can be downloaded for each |
 | VAT | Generated charges carry VAT: the lease's own rate, else 0% for residential and the organization's default for commercial (21% unless changed in Settings) |
 | Collections | List of unpaid charges; record them as paid in bulk |
+| Loans | One page per loan in plain words: left to pay, next payment, rate, final date, bank conditions (OK / close to the limit / broken). Signed contract and addenda uploaded and kept with the loan. Repayment schedule built from the terms (equal payments, equal principal or all at the end) or imported from the bank |
+| Bank accounts | Add an account by IBAN (checked, bank recognised). Upload the statement from internet banking; receipts are matched to unpaid rent by known IBAN, tax ID or name and by amount (EUR rent paid in RON at the BNR rate), confirmed one by one or all sure ones at once. Not-rent lines can be set aside; any match can be undone. Automatic PSD2 connection is shown as coming next |
+| Look and feel | Light, dark or follow-the-computer theme (remembered per browser); sidebar with icons and groups; a getting-started checklist for new organizations |
 | Members | Add people with a role, change roles, remove; change your own password |
 | Manual data | Add, edit and delete for 37 record types, generated from the database schema |
 | Exports | Excel workbook per dashboard; print layout for PDF; expiring, revocable read-only share links |

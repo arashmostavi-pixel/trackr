@@ -356,3 +356,6 @@ const SECTORS: Record<string, { en: string; ro: string }> = {
   "n/a": { en: "Not classified", ro: "Neclasificat" },
 };
 export const sectorLabel = (locale: Locale, code: string) => SECTORS[code]?.[locale] ?? code;
+
+/** Inline bilingual text for newer screens: say("Loans", "Credite"). */
+export const sayer = (locale: Locale) => (en: string, ro: string) => (locale === "ro" ? ro : en);

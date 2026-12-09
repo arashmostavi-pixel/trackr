@@ -521,7 +521,7 @@ export async function seedDemo(db: Db, opts: { asOf?: string } = {}): Promise<Se
       await tx.insert(s.loan).values({
         id: loanId, orgId: org, legalEntityId: entities[secured[0]!.spec.entity]!.id, name: ls.name, lender: "Banca Demo SA",
         facilityAmount: m2(original), currency: "EUR", signedOn: signed, maturityDate: maturity, rateType: "floating",
-        referenceRate: "EURIBOR3M", marginPct: "2.6000", amortisationType: "linear",
+        referenceRate: "EURIBOR 3M", marginPct: "2.6000", baseRatePct: "2.1000", amortisationType: "custom", paymentFrequencyMonths: 3,
       });
       await tx.insert(s.loanProperty).values(secured.map((p) => ({ orgId: org, loanId, propertyId: p.id })));
       const lines: (typeof s.loanScheduleLine.$inferInsert)[] = [];

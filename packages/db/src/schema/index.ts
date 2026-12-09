@@ -19,3 +19,4 @@ export * from "./debt";
 export * from "./development";
 export * from "./analytics";
 export * from "./integration";
+export * from "./files";

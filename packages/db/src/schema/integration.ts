@@ -109,6 +109,7 @@ export const bankAccount = pgTable(
   {
     ...orgCols(),
     legalEntityId: uuid("legal_entity_id"),
+    name: text("name"),
     iban: text("iban").notNull(),
     bank: text("bank"),
     currency: text("currency").notNull().default("RON"),
@@ -134,8 +135,12 @@ export const bankTransaction = pgTable(
     counterpartyIban: text("counterparty_iban"),
     reference: text("reference"),
     rawPayloadId: uuid("raw_payload_id"),
+    importBatchId: uuid("import_batch_id"),
+    /** Marked by a person as not rent (for example a transfer between own accounts). */
+    ignored: boolean("ignored").notNull().default(false),
   },
   (t) => [
+    orgUnique(t),
     unique().on(t.orgId, t.bankAccountId, t.externalId),
     orgFk("bank_transaction_account_fk", t, t.bankAccountId, bankAccount),
     orgFk("bank_transaction_raw_fk", t, t.rawPayloadId, rawPayload),

@@ -15,7 +15,8 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const error = sp.error;
   const chosen = TEMPLATES.find((x) => x.key === sp.template)?.key ?? "rent_roll";
-  const { properties, batches } = await inOrg(ctx, async (tx) => ({
+  const { properties, batches, accounts } = await inOrg(ctx, async (tx) => ({
+    accounts: await tx.select({ id: schema.bankAccount.id, name: schema.bankAccount.name, iban: schema.bankAccount.iban }).from(schema.bankAccount).where(isNull(schema.bankAccount.deletedAt)).orderBy(schema.bankAccount.name),
     properties: await tx.select({ id: schema.property.id, name: schema.property.name }).from(schema.property).where(isNull(schema.property.deletedAt)).orderBy(schema.property.name),
     batches: await tx.select().from(schema.importBatch).orderBy(desc(schema.importBatch.createdAt)).limit(15),
   }));
@@ -66,6 +67,15 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
               </select>
             </label>
           </div>
+          {accounts.length > 0 && (
+            <label className="field">
+              <span>{L === "ro" ? "Cont bancar (pentru extrase de cont)" : "Bank account (for bank statements)"}</span>
+              <select name="bankAccountId" defaultValue={typeof sp.account === "string" ? sp.account : ""}>
+                <option value="">–</option>
+                {accounts.map((a) => <option key={a.id} value={a.id}>{a.name ?? a.iban} · {a.iban}</option>)}
+              </select>
+            </label>
+          )}
           <p className="muted small" style={{ marginTop: 0 }}>
             {L === "ro"
               ? "Situația chiriilor are nevoie de o proprietate. Pentru celelalte importuri proprietatea vine din coloana „Proprietate”; cea aleasă aici se folosește doar dacă fișierul nu are această coloană."

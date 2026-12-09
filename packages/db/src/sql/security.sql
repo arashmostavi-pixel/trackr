@@ -86,7 +86,7 @@ BEGIN
         'CREATE TRIGGER trg_touch BEFORE INSERT OR UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION app.touch()', t);
       EXECUTE format('DROP TRIGGER IF EXISTS trg_audit ON public.%I', t);
       -- Derived data and logs are not audited: they are reproducible or are themselves a log.
-      IF t NOT IN ('metric_snapshot', 'raw_payload', 'sync_run', 'import_row_error',
+      IF t NOT IN ('metric_snapshot', 'raw_payload', 'sync_run', 'import_row_error', 'file_blob',
                    'share_link_access', 'insight_finding_event') THEN
         EXECUTE format(
           'CREATE TRIGGER trg_audit AFTER INSERT OR UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION app.audit()', t);

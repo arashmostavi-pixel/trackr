@@ -7,14 +7,18 @@ export interface BatchState {
   /** Missing on batches created before templates existed: those are rent rolls. */
   template?: TemplateKey;
   propertyId: string | null;
+  /** For bank statements: the account the file belongs to. */
+  bankAccountId?: string | null;
   mapping: Mapping;
 }
 
 /** Properties and loans by name, for templates that refer to them. */
-export async function loadImportContext(ctx: Pick<Ctx, "orgId" | "userId" | "currency">, defaultPropertyId: string | null): Promise<ImportContext> {
+export async function loadImportContext(ctx: Pick<Ctx, "orgId" | "userId" | "currency">, defaultPropertyId: string | null, defaultBankAccountId: string | null = null): Promise<ImportContext> {
   return inOrg(ctx, async (tx) => ({
     defaultCurrency: ctx.currency,
     defaultPropertyId,
+    defaultBankAccountId,
+    bankAccounts: await tx.select({ id: schema.bankAccount.id, iban: schema.bankAccount.iban, currency: schema.bankAccount.currency }).from(schema.bankAccount).where(isNull(schema.bankAccount.deletedAt)),
     properties: await tx.select({ id: schema.property.id, name: schema.property.name }).from(schema.property).where(isNull(schema.property.deletedAt)),
     loans: await tx.select({ id: schema.loan.id, name: schema.loan.name }).from(schema.loan).where(isNull(schema.loan.deletedAt)),
   }));
@@ -36,6 +40,6 @@ export async function loadBatch(ctx: Pick<Ctx, "orgId" | "userId" | "currency">,
   });
   if (!found) return null;
   const template: Template = templateOf(found.state.template ?? "rent_roll") ?? templateOf("rent_roll")!;
-  const importCtx = await loadImportContext(ctx, found.state.propertyId);
+  const importCtx = await loadImportContext(ctx, found.state.propertyId, found.state.bankAccountId ?? null);
   return { ...found, template, importCtx };
 }

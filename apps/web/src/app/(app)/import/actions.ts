@@ -39,13 +39,20 @@ export async function uploadAction(formData: FormData) {
   const chosen = String(formData.get("propertyId") ?? "");
   const type = TYPES.find((x) => x === formData.get("newType")) ?? "office";
   if (template.needsProperty && !newName && !chosen) fail("Choose a property or enter a name for a new one.", template.key);
+  const bankAccountId = String(formData.get("bankAccountId") ?? "") || null;
+  if (template.needsBankAccount && !bankAccountId) fail("Choose the bank account this statement belongs to.", template.key);
 
   const batchId = await inOrg(ctx, async (tx) => {
     let propertyId: string | null = chosen || null;
     if (newName) {
       const [p] = await tx.insert(schema.property).values({ orgId: ctx.orgId, name: newName, type }).returning({ id: schema.property.id });
       propertyId = p!.id;
-    } else if (chosen) {
+    }
+    if (bankAccountId) {
+      const [a] = await tx.select({ id: schema.bankAccount.id }).from(schema.bankAccount).where(eq(schema.bankAccount.id, bankAccountId));
+      if (!a) throw new Error("Bank account not found");
+    }
+    if (!newName && chosen) {
       const [p] = await tx.select({ id: schema.property.id }).from(schema.property).where(eq(schema.property.id, chosen));
       if (!p) throw new Error("Property not found");
     }
@@ -59,7 +66,7 @@ export async function uploadAction(formData: FormData) {
       }
     }
     const mapping = Object.keys(fromSaved).length >= 2 ? fromSaved : template.guess(sheet.headers);
-    const state: BatchState = { template: template.key, propertyId, mapping };
+    const state: BatchState = { template: template.key, propertyId, bankAccountId, mapping };
     const [b] = await tx
       .insert(schema.importBatch)
       .values({ orgId: ctx.orgId, fileName: file.name.slice(0, 200), entityType: template.key, mapping: state, status: "uploaded", rowCounts: { rows: sheet.rows.length } })

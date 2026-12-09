@@ -14,6 +14,7 @@ const TOTAL: Record<string, { key: string; en: string; ro: string }> = {
   budgets: { key: "amount", en: "Total budgeted", ro: "Total bugetat" },
   loans: { key: "facility", en: "Total facilities", ro: "Total facilități" },
   loan_schedule: { key: "principal", en: "Total principal", ro: "Total principal" },
+  bank_statement: { key: "amount", en: "Net movement", ro: "Mișcare netă" },
 };
 
 const EXTRAS: Record<string, { en: string; ro: string }> = {
@@ -64,8 +65,10 @@ export default async function ImportBatchPage({ params, searchParams }: { params
     isRentRoll && property
       ? { href: `/properties/${property.id}`, text: property.name }
       : template.key === "loans" || template.key === "loan_schedule"
-        ? { href: "/#covenants", text: t("overview.debt") }
-        : { href: "/", text: t("nav.overview") };
+        ? { href: "/debt", text: L === "ro" ? "Credite" : "Loans" }
+        : template.key === "bank_statement" && state.bankAccountId
+          ? { href: `/bank/${state.bankAccountId}`, text: L === "ro" ? "Potrivește încasările cu chiriile" : "Match receipts to rent" }
+          : { href: "/", text: t("nav.overview") };
 
   return (
     <>

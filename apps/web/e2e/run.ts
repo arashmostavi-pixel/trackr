@@ -10,6 +10,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb, databaseUrl, schema, withOrg } from "@trackr/db";
+import { sql } from "drizzle-orm";
 import { DEMO_ORG_ID } from "@trackr/db/seed";
 import { hashPassword } from "better-auth/crypto";
 import ExcelJS from "exceljs";
@@ -114,6 +115,7 @@ async function main() {
   const users = await createUsers();
   const browser = await chromium.launch({ channel: process.env.E2E_CHANNEL ?? "chrome", args: ["--no-sandbox"] });
   const errors: string[] = [];
+  let fileUrl = "";
   try {
     const ctx = await newContext(browser);
     const page = await ctx.newPage();
@@ -275,6 +277,105 @@ async function main() {
     assert.equal(Number((await page.locator(".kpi .val").first().innerText()).replace(/\D/g, "")), unpaid - 2);
     step("charges can be recorded as paid");
 
+    console.log("theme");
+    await page.goto(`${BASE}/`);
+    await page.click('[data-theme-choice="dark"]');
+    await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+    const darkBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    await page.reload();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark", "the theme is remembered");
+    await page.waitForSelector(".card svg");
+    await page.screenshot({ path: join(SHOTS, "overview-dark.png"), fullPage: true });
+    await page.click('[data-theme-choice="light"]');
+    await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
+    assert.notEqual(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), darkBg, "colours change with the theme");
+    step("dark mode switches on, is remembered, and switches back");
+
+    console.log("loans");
+    await page.goto(`${BASE}/debt`);
+    assert.ok((await page.locator("table.tbl tbody tr").count()) >= 2, "demo loans listed");
+    assert.ok((await page.locator(".status").count()) >= 2, "plain-word condition status");
+    await page.screenshot({ path: join(SHOTS, "debt.png"), fullPage: true });
+    await page.click("a:has-text('Add a loan')");
+    const loanName = `E2E loan ${randomUUID().slice(0, 6)}`;
+    await page.fill('input[name="name"]', loanName);
+    await page.fill('input[name="lender"]', "Banca E2E");
+    await page.fill('input[name="facilityAmount"]', "1.200.000");
+    await page.fill('input[name="signedOn"]', "2026-01-15");
+    await page.fill('input[name="maturityDate"]', "2031-01-15");
+    await page.fill('input[name="marginPct"]', "2,75");
+    await page.fill('input[name="baseRatePct"]', "2,10");
+    await page.selectOption('select[name="paymentFrequencyMonths"]', "3");
+    const contract = join(tmpdir(), `e2e-contract-${Date.now()}.pdf`);
+    writeFileSync(contract, "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
+    await page.setInputFiles('input[name="file"]', contract);
+    await page.click('button:has-text("Save loan")');
+    await page.waitForURL(/\/debt\/[0-9a-f-]{36}\?saved=1/);
+    assert.equal(await page.locator("table.tbl tbody tr").count(), 20, "quarterly schedule over five years");
+    assert.match(await page.locator(".facts").innerText(), /4\.85%/);
+    const fileLink = page.locator(".file a.link").first();
+    assert.match(await fileLink.innerText(), /e2e-contract-.*\.pdf/);
+    fileUrl = `${BASE}${await fileLink.getAttribute("href")}`;
+    const got = await page.request.get(fileUrl);
+    assert.equal(got.status(), 200);
+    assert.match((await got.body()).toString(), /^%PDF-1\.4/);
+    await page.selectOption('#conditions select[name="kind"]', "ltv");
+    await page.fill('#conditions input[name="threshold"]', "65");
+    await page.click('#conditions button:has-text("Add")');
+    await page.waitForSelector("#conditions .finding");
+    await page.screenshot({ path: join(SHOTS, "loan.png"), fullPage: true });
+    step("a loan is added in plain words with its contract; the schedule is built and the file downloads");
+
+    console.log("bank");
+    const iban = "RO49AAAA1B31007593840000";
+    const fxDb = createDb(databaseUrl("app"));
+    const due = await withOrg(fxDb.db, { orgId: DEMO_ORG_ID, userId: null }, async (tx) =>
+      (await tx.execute<{ tenant: string; tax_id: string; ron: number }>(sql`
+        select distinct on (t.id) t.name as tenant, t.tax_id,
+               round(app.convert(c.net_amount + c.vat_amount - coalesce((select sum(a.amount) from payment_allocation a where a.charge_id = c.id and a.deleted_at is null), 0), c.currency, 'RON', c.period_from), 2)::float8 as ron
+        from charge c join lease l on l.id = c.lease_id join tenant t on t.id = l.tenant_id
+        where c.deleted_at is null and c.status = 'open' and c.period_from <= current_date and t.tax_id is not null and t.kind = 'company'
+          and c.net_amount + c.vat_amount - coalesce((select sum(a.amount) from payment_allocation a where a.charge_id = c.id and a.deleted_at is null), 0) > 1
+        order by t.id, c.due_date limit 2`)).rows,
+    ).finally(() => fxDb.pool.end());
+    assert.equal(due.length, 2, "two tenants with unpaid rent");
+    await page.goto(`${BASE}/bank`);
+    if ((await page.locator(`a.card:has-text('RO49 AAAA')`).count()) === 0) {
+      await page.fill('input[name="iban"]', "RO49 AAAA 1B31 0075 9384 0001");
+      await page.click('button:has-text("Add account")');
+      await page.waitForSelector("text=This IBAN is not valid");
+      await page.fill('input[name="iban"]', iban);
+      await page.fill('input[name="name"]', "E2E rent account");
+      await page.click('button:has-text("Add account")');
+      await page.waitForURL(/\/bank\/[0-9a-f-]{36}\?added=1/);
+    } else await page.click(`a.card:has-text('RO49 AAAA')`);
+    const accountUrl = page.url().split("?")[0]!;
+    const stamp = randomUUID().slice(0, 6);
+    const csv = [
+      "Data tranzactie;Descriere;Debit;Credit;Nume ordonator",
+      ...due.map((d) => `${new Date().toLocaleDateString("ro-RO")};Plata chirie ${stamp} CUI ${d.tax_id.replace(/\D/g, "")};;${d.ron.toFixed(2).replace(".", ",")};${d.tenant}`),
+      `${new Date().toLocaleDateString("ro-RO")};Comision ${stamp};12,50;;BANCA`,
+    ].join("\n");
+    const stmt = join(tmpdir(), `e2e-statement-${Date.now()}.csv`);
+    writeFileSync(stmt, csv);
+    await page.setInputFiles('input[name="file"]', stmt);
+    await page.click('button:has-text("Upload statement")');
+    await page.waitForURL(/\/import\/[0-9a-f-]{36}/);
+    await page.click('button:has-text("Apply import")');
+    await page.waitForURL(/done=1/);
+    assert.match(await page.locator(".notice.ok").innerText(), /3 new/);
+    await page.click(".notice.ok a.link");
+    await page.waitForURL(new RegExp(accountUrl));
+    await page.screenshot({ path: join(SHOTS, "bank.png"), fullPage: true });
+    assert.ok((await page.locator(`tr:has-text('${stamp}') .badge:has-text('Sure')`).count()) >= 2, "both receipts matched with confidence");
+    await page.click('button:has-text("Confirm all sure matches")');
+    await page.waitForURL(/matched=/);
+    assert.ok(Number(new URL(page.url()).searchParams.get("matched")) >= 2);
+    assert.equal(await page.locator(`tr:has-text('${stamp}')`).count(), 0, "matched receipts leave the to-check list");
+    await page.goto(`${accountUrl}?tab=all`);
+    assert.equal(await page.locator(`tr:has-text('Plata chirie ${stamp}') .badge:has-text('Rent')`).count(), 2);
+    step("a bank statement imports; receipts are matched to unpaid rent by tax ID and amount and confirmed in one click");
+
     console.log("members");
     const memberEmail = `member-${randomUUID().slice(0, 8)}@example.test`;
     await page.goto(`${BASE}/settings`);
@@ -385,6 +486,11 @@ async function main() {
     const demoProperty = /properties\/([0-9a-f-]{36})/.exec(shareUrl)?.[1];
     assert.equal(demoProperty, undefined);
     await o.goto(`${BASE}/properties`);
+    assert.equal(await o.locator("a.card").count(), 0);
+    await o.goto(`${BASE}/debt`);
+    await o.waitForSelector("text=No loans yet");
+    assert.equal((await o.request.get(fileUrl)).status(), 404, "another organization cannot open the contract");
+    await o.goto(`${BASE}/bank`);
     assert.equal(await o.locator("a.card").count(), 0);
     step("a new organization starts empty and sees nothing of the demo organization");
     await octx.close();

@@ -4,13 +4,25 @@ import { BarChart, LineChart, PieChart } from "echarts/charts";
 import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
 import * as echarts from "echarts/core";
 import { SVGRenderer } from "echarts/renderers";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { onThemeChange } from "./theme-toggle";
 
 echarts.use([BarChart, LineChart, PieChart, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);
 
-const C = { accent: "#2f5bea", teal: "#0f8a5f", amber: "#d69a2d", red: "#c2362b", violet: "#6b4fd8", grey: "#aab3c2", ink: "#475569", line: "#e4e7ec" };
 const FONT = 'Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
-const PALETTE = [C.accent, C.teal, C.amber, C.violet, "#2aa3c4", "#d4627a", C.grey, "#7a8ba3"];
+
+/** Chart colours come from the stylesheet, so charts follow the light or dark theme. */
+function colours() {
+  const s = getComputedStyle(document.documentElement);
+  const v = (n: string) => s.getPropertyValue(n).trim();
+  return {
+    accent: v("--c-1"), teal: v("--c-2"), amber: v("--c-3"), violet: v("--c-4"), ink: v("--ink-2"), line: v("--line"), grid: v("--line-2"), panel: v("--panel"),
+    rent: v("--c-rent"), opex: v("--c-opex"), inflow: v("--c-in"), debt: v("--c-debt"), capex: v("--c-capex"), brk: v("--c-brk"),
+    palette: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => v(`--c-${i}`)),
+    tipBg: v("--panel"), tipInk: v("--ink"), tipLine: v("--line"),
+  };
+}
+type Colours = ReturnType<typeof colours>;
 
 export type ChartSpec =
   | { kind: "pnl"; months: string[]; noi: number[]; budget: (number | null)[]; rent: number[]; opex: number[]; labels: { noi: string; budget: string; rent: string; opex: string } }
@@ -24,17 +36,17 @@ function compact(locale: string, currency: string) {
   return (v: number) => f.format(v);
 }
 
-function build(spec: ChartSpec, locale: string, currency: string): echarts.EChartsCoreOption {
+function build(spec: ChartSpec, locale: string, currency: string, C: Colours): echarts.EChartsCoreOption {
   const money = compact(locale, currency);
   const pct = (v: number) => `${(v * 100).toFixed(0)}%`;
   const axis = { axisLine: { lineStyle: { color: C.line } }, axisTick: { show: false }, axisLabel: { color: C.ink, fontSize: 11 } };
-  const yMoney = { type: "value", splitLine: { lineStyle: { color: "#eef0f4" } }, axisLabel: { color: C.ink, fontSize: 11, formatter: money } };
+  const yMoney = { type: "value", splitLine: { lineStyle: { color: C.grid } }, axisLabel: { color: C.ink, fontSize: 11, formatter: money } };
   const base = {
     animation: false,
     textStyle: { fontFamily: FONT },
     grid: { left: 8, right: 12, top: 30, bottom: 4, containLabel: true },
     legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 10, itemGap: 18, icon: "roundRect", textStyle: { color: C.ink, fontSize: 11.5, fontFamily: FONT } },
-    tooltip: { trigger: "axis", confine: true, textStyle: { fontSize: 12 }, valueFormatter: (v: unknown) => (typeof v === "number" ? money(v) : "–") },
+    tooltip: { trigger: "axis", confine: true, backgroundColor: C.tipBg, borderColor: C.tipLine, textStyle: { fontSize: 12, color: C.tipInk }, valueFormatter: (v: unknown) => (typeof v === "number" ? money(v) : "–") },
   };
   switch (spec.kind) {
     case "pnl":
@@ -43,8 +55,8 @@ function build(spec: ChartSpec, locale: string, currency: string): echarts.EChar
         xAxis: { type: "category", data: spec.months, ...axis },
         yAxis: yMoney,
         series: [
-          { name: spec.labels.rent, type: "bar", stack: "a", data: spec.rent, itemStyle: { color: "#cfdcff" }, barMaxWidth: 14 },
-          { name: spec.labels.opex, type: "bar", stack: "b", data: spec.opex.map((v) => -v), itemStyle: { color: "#f3d3cf" }, barMaxWidth: 14 },
+          { name: spec.labels.rent, type: "bar", stack: "a", data: spec.rent, itemStyle: { color: C.rent }, barMaxWidth: 14 },
+          { name: spec.labels.opex, type: "bar", stack: "b", data: spec.opex.map((v) => -v), itemStyle: { color: C.opex }, barMaxWidth: 14 },
           { name: spec.labels.noi, type: "line", data: spec.noi, symbol: "none", lineStyle: { width: 2.2, color: C.accent }, itemStyle: { color: C.accent } },
           { name: spec.labels.budget, type: "line", data: spec.budget, symbol: "none", lineStyle: { width: 1.5, type: "dashed", color: C.ink }, itemStyle: { color: C.ink } },
         ],
@@ -57,7 +69,7 @@ function build(spec: ChartSpec, locale: string, currency: string): echarts.EChar
         yAxis: { ...yMoney, axisLabel: { color: C.ink, fontSize: 11, formatter: pct } },
         series: [
           { name: spec.names.expiry, type: "bar", data: spec.expiry, itemStyle: { color: C.accent, borderRadius: [3, 3, 0, 0] }, barMaxWidth: 26, label: { show: true, position: "top", fontSize: 10.5, color: C.ink, formatter: (p: { value: number }) => pct(p.value) } },
-          { name: spec.names.brk, type: "bar", data: spec.brk, itemStyle: { color: "#b9c8f5", borderRadius: [3, 3, 0, 0] }, barMaxWidth: 26 },
+          { name: spec.names.brk, type: "bar", data: spec.brk, itemStyle: { color: C.brk, borderRadius: [3, 3, 0, 0] }, barMaxWidth: 26 },
         ],
       };
     case "cashflow":
@@ -66,10 +78,10 @@ function build(spec: ChartSpec, locale: string, currency: string): echarts.EChar
         xAxis: { type: "category", data: spec.months, ...axis },
         yAxis: yMoney,
         series: [
-          { name: spec.labels.inflow, type: "bar", stack: "x", data: spec.inflow, itemStyle: { color: "#bfe6d5" }, barMaxWidth: 22 },
-          { name: spec.labels.opex, type: "bar", stack: "x", data: spec.opex.map((v) => -v), itemStyle: { color: "#f3d3cf" }, barMaxWidth: 22 },
-          { name: spec.labels.debt, type: "bar", stack: "x", data: spec.debt.map((v) => -v), itemStyle: { color: "#d9d0f7" }, barMaxWidth: 22 },
-          { name: spec.labels.capex, type: "bar", stack: "x", data: spec.capex.map((v) => -v), itemStyle: { color: "#f6e2b3" }, barMaxWidth: 22 },
+          { name: spec.labels.inflow, type: "bar", stack: "x", data: spec.inflow, itemStyle: { color: C.inflow }, barMaxWidth: 22 },
+          { name: spec.labels.opex, type: "bar", stack: "x", data: spec.opex.map((v) => -v), itemStyle: { color: C.opex }, barMaxWidth: 22 },
+          { name: spec.labels.debt, type: "bar", stack: "x", data: spec.debt.map((v) => -v), itemStyle: { color: C.debt }, barMaxWidth: 22 },
+          { name: spec.labels.capex, type: "bar", stack: "x", data: spec.capex.map((v) => -v), itemStyle: { color: C.capex }, barMaxWidth: 22 },
           { name: spec.labels.net, type: "line", data: spec.net, symbolSize: 5, lineStyle: { width: 2.2, color: C.ink }, itemStyle: { color: C.ink } },
         ],
       };
@@ -86,20 +98,22 @@ function build(spec: ChartSpec, locale: string, currency: string): echarts.EChar
       return {
         animation: false,
         textStyle: { fontFamily: FONT },
-        color: PALETTE,
-        tooltip: { trigger: "item", confine: true, textStyle: { fontSize: 12 }, formatter: (p: { name: string; percent: number }) => `${p.name}: ${p.percent.toFixed(1)}%` },
+        color: C.palette,
+        tooltip: { trigger: "item", confine: true, backgroundColor: C.tipBg, borderColor: C.tipLine, textStyle: { fontSize: 12, color: C.tipInk }, formatter: (p: { name: string; percent: number }) => `${p.name}: ${p.percent.toFixed(1)}%` },
         legend: { orient: "vertical", right: 0, top: "middle", itemWidth: 10, itemHeight: 10, icon: "roundRect", textStyle: { color: C.ink, fontSize: 11.5, fontFamily: FONT } },
-        series: [{ type: "pie", radius: ["52%", "80%"], center: ["30%", "50%"], label: { show: false }, data: spec.items, itemStyle: { borderColor: "#fff", borderWidth: 2 } }],
+        series: [{ type: "pie", radius: ["52%", "80%"], center: ["30%", "50%"], label: { show: false }, data: spec.items, itemStyle: { borderColor: C.panel, borderWidth: 2 } }],
       };
   }
 }
 
 export function Chart({ spec, locale, currency, height = 240 }: { spec: ChartSpec; locale: string; currency: string; height?: number }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [themeTick, setThemeTick] = useState(0);
+  useEffect(() => onThemeChange(() => setThemeTick((n) => n + 1)), []);
   useEffect(() => {
     if (!ref.current) return;
     const chart = echarts.init(ref.current, undefined, { renderer: "svg" });
-    chart.setOption(build(spec, locale, currency));
+    chart.setOption(build(spec, locale, currency, colours()));
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(ref.current);
     const beforePrint = () => chart.resize();
@@ -109,6 +123,6 @@ export function Chart({ spec, locale, currency, height = 240 }: { spec: ChartSpe
       ro.disconnect();
       chart.dispose();
     };
-  }, [spec, locale, currency]);
+  }, [spec, locale, currency, themeTick]);
   return <div ref={ref} style={{ width: "100%", height }} role="img" aria-label={spec.kind} />;
 }

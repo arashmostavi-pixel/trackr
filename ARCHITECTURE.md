@@ -117,8 +117,38 @@ modelled in the design but not enforced yet: every member sees the whole organiz
   area or end date becomes a new lease version, so history is kept.
 - The uploaded file and the parsed sheet are stored unchanged in `raw_payload` before anything is
   written, and every financial record carries `source`, `external_id` and `recon_status`.
-- `connection`, `sync_run`, `bank_account`, `bank_transaction`, `document` and `reconciliation_match`
-  exist and are empty: PSD2 bank feeds and e-Factura are later implementations on the same tables.
+- Bank statements import into `bank_transaction` (one row per line; the key is a hash of account,
+  date, amount, details and counterparty, numbered when a statement has identical lines, so a
+  re-upload adds nothing). `connection`, `sync_run` and `document` are still empty: PSD2 bank feeds
+  and e-Factura are later implementations writing to the same tables.
+
+## Matching receipts to rent
+
+`packages/domain/src/banking.ts`, pure and unit-tested. For each incoming line not yet matched or
+set aside:
+
+1. Who paid: an IBAN the tenant paid from before (confidence base 0.60), the tenant's tax ID in the
+   details (0.55), or every distinctive word of the tenant's name (0.45; capped at 0.50 when two
+   tenants match by name).
+2. What it covers, oldest unpaid charge first, converted to the account's currency at the BNR rate of
+   the charge's period (tolerance 0.5%, at least 1 unit): one charge exactly (+0.38), one month's
+   charges (+0.33), the oldest charges exactly (+0.28), part of the rent (+0.10), more than owed (+0.05).
+3. A proposal at 0.85 or above is "Sure" and can be confirmed in bulk; the rest are confirmed one by
+   one. Confirming creates a `payment` (in the charge's currency, linked by `bank_transaction_id`,
+   allocated to the charges) and `reconciliation_match` rows marked confirmed. "Not this" stores a
+   rejected pair that is never proposed again. Proposals are recomputed on the server at confirmation.
+
+## Loans and documents
+
+- A loan's all-in rate is the fixed rate, or margin + the current reference rate value entered by
+  the user. A schedule built from the terms uses interest = balance × rate × months ÷ 12 (30/360);
+  it replaces only `scheduled` lines, and is not offered for loans on the bank's own schedule.
+- Bank conditions show "All good" with 10% or more headroom, "Close to the limit" under 10%, and
+  "Limit broken" past it (headroom as defined in METRICS.md).
+- Files (contracts, addenda, statements) are stored in `file_blob` (bytea, up to 15 MB, PDF / Office /
+  CSV / images) with metadata and SHA-256 in `attachment`, both under row-level security. Downloads
+  go through `/api/files/[id]`, which reads inside the organization's transaction, so another
+  organization gets 404. `file_blob` is excluded from the audit trigger; `attachment` is audited.
 
 ## Decisions that shape the model
 
@@ -137,7 +167,8 @@ Deliberate cuts and unfinished edges, in rough order of importance.
 | Hosting | Nothing is deployed. `render.yaml` and DEPLOY.md describe a Frankfurt deployment that has not been run yet |
 | User management | Members are added with an initial password, not by email invitation. A forgotten password is reset by the operator's command, not by email. One organization per bootstrap; no self-service sign-up. No SSO configured |
 | Import templates | No import for payments yet: they are recorded on the Collections page. Expenses import as accounting exports, not from e-Factura |
-| Payments | Recorded by hand on the Collections page, as paid in full. No partial payments from that page and no bank import yet |
+| Payments | Recorded by hand on the Collections page (paid in full) or by matching bank statement lines. Statements are uploaded as files; no PSD2 connection yet. Outgoing payments are listed but not matched to expenses |
+| Files | Stored in the database; fine for contracts, but a large archive should move to EU object storage |
 | Background jobs | One command to schedule daily (`pnpm jobs:nightly`), not a queue. Imports run in the request |
 | PDF | Board-pack layout through the browser's print dialog, not server-rendered files |
 | Property-level access | Members see the whole organization |

@@ -33,7 +33,7 @@ describe("demo seed", () => {
     expect(await one(sql`select count(*)::int n from property where name not like 'E2E%'`)).toBe(8);
     expect(await one(sql`select count(*)::int n from unit u join property p on p.id = u.property_id where p.name not like 'E2E%'`)).toBe(151);
     expect(await one(sql`select count(distinct date_trunc('month', period_from))::int n from charge`)).toBe(37);
-    expect(await one(sql`select count(*)::int n from loan`)).toBe(2);
+    expect(await one(sql`select count(*)::int n from loan where name not like 'E2E%'`)).toBe(2);
     expect(await one(sql`select count(*)::int n from development_sale`)).toBe(24);
   });
 

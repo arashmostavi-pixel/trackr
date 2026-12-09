@@ -1,4 +1,5 @@
 import { runInsights } from "@trackr/domain";
+import { GettingStarted } from "@/components/getting-started";
 import { PeriodBar } from "@/components/period-bar";
 import { PortfolioView } from "@/components/portfolio-view";
 import { readPeriod, requireCtx } from "@/lib/context";
@@ -32,6 +33,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       <div className="print-only muted">
         {ctx.orgName} · {t("period.asOf")} {date(period.asOf, ctx.locale)}
       </div>
+      <GettingStarted ctx={ctx} />
       <PortfolioView
         dash={dash}
         tracksPayments={ds.tracksPayments}

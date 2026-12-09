@@ -5,7 +5,7 @@ const config: NextConfig = {
   serverExternalPackages: ["pg", "exceljs", "xlsx"],
   poweredByHeader: false,
   agentRules: false,
-  experimental: { serverActions: { bodySizeLimit: "8mb" } },
+  experimental: { serverActions: { bodySizeLimit: "16mb" } },
   async headers() {
     return [
       {

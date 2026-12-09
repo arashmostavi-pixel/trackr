@@ -206,3 +206,29 @@ describe("VAT on generated charges", () => {
     expect(await vat("Comercial Implicit SRL", "rent")).toBe(190);
   });
 });
+
+describe("bank statements", () => {
+  it("reads money in and out columns, keeps repeated lines, and re-imports without duplicates", async () => {
+    const t = templateOf("bank_statement")!;
+    const [acc] = await run((tx) => tx.insert(schema.bankAccount).values({ orgId: ctx0.orgId, iban: "RO49AAAA1B31007593840000", currency: "RON" }).returning());
+    const grid = [
+      ["Data tranzactie", "Data valuta", "Descriere", "Debit", "Credit", "Sold"],
+      ["12.12.2026", "12.12.2026", "Incasare ALFA FARM SRL chirie dec", null, "11.900,00", "50.000,00"],
+      ["12.12.2026", "12.12.2026", "Comision", "5,00", null, "49.995,00"],
+      ["12.12.2026", "12.12.2026", "Comision", "5,00", null, "49.990,00"],
+      ["13.12.2026", "13.12.2026", "Fara suma", null, null, "49.990,00"],
+    ];
+    const sheet = sheetOf(grid);
+    const mapping = t.guess(sheet.headers);
+    expect(mapping).toMatchObject({ bookedOn: 0, reference: 2, debit: 3, credit: 4 });
+    expect(t.missing(mapping)).toEqual([]);
+    const c = { ...ictx, bankAccounts: [{ id: acc!.id, iban: acc!.iban, currency: "RON" }], defaultBankAccountId: acc!.id };
+    const v = t.validate(sheet, mapping, c);
+    expect(v.rows.map((r) => r.amount)).toEqual([11_900, -5, -5]);
+    expect(new Set(v.rows.map((r) => r.externalId)).size).toBe(3);
+    expect(v.issues).toHaveLength(1);
+    expect(t.validate(sheet, mapping, { ...c, defaultBankAccountId: null }).issues[0]!.message).toMatch(/bank account/);
+    expect(await run((tx) => t.apply(tx, { orgId: ctx0.orgId, rows: v.rows, asOf: "2026-12-14", ctx: c }))).toMatchObject({ created: 3, unchanged: 0 });
+    expect(await run((tx) => t.apply(tx, { orgId: ctx0.orgId, rows: v.rows, asOf: "2026-12-14", ctx: c }))).toMatchObject({ created: 0, unchanged: 3 });
+  });
+});
