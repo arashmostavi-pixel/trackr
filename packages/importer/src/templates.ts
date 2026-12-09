@@ -4,16 +4,17 @@
  * To add one: write a Template and add it to TEMPLATES.
  */
 import { createHash } from "node:crypto";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { schema, type Tx } from "@trackr/db";
 import { type FieldDef, guessFields, type Mapping, missingFields, type Parsed, parseField } from "./fields";
 import { type Cell, cleanText, fold } from "./parse";
 import { applyRentRoll } from "./apply";
+import { RESERVATION_DAYS, type SaleStage, type SaleUnitType, stageDates } from "./sale-stage";
 import { FIELDS as RENT_ROLL_FIELDS, type RowIssue, validateRows } from "./rentroll";
 
 const s = schema;
 
-export type TemplateKey = "rent_roll" | "expenses" | "valuations" | "budgets" | "loans" | "loan_schedule" | "bank_statement";
+export type TemplateKey = "rent_roll" | "expenses" | "valuations" | "budgets" | "loans" | "loan_schedule" | "bank_statement" | "sales_inventory";
 
 export interface ImportContext {
   defaultCurrency: string;
@@ -701,7 +702,139 @@ const bankStatement: Template = {
   },
 };
 
-export const TEMPLATES: Template[] = [rentRoll, expenses, valuations, budgets, loans, loanSchedule, bankStatement];
+// ---------- units for sale (development) ----------
+
+const SALE_STAGE_WORDS: Record<string, string[]> = {
+  available: ["disponibil", "disponibila", "liber", "libera", "de vanzare", "in stoc", "available", "for sale", "free"],
+  reserved: ["rezervat", "rezervata", "rezervare", "reserved", "hold", "on hold"],
+  pre_contract: ["antecontract", "precontract", "promisiune", "promisiune vanzare", "pre contract", "pre-contract", "promissory", "under contract"],
+  sold: ["vandut", "vanduta", "vandute", "sold", "contract final", "semnat", "finalizat"],
+  withdrawn: ["mutat la inchiriere", "moved to rentals", "inchiriat", "retras", "withdrawn"],
+};
+const SALE_TYPE_WORDS: Record<string, string[]> = {
+  apartment: ["apartament", "ap", "garsoniera", "studio", "penthouse", "apartment", "flat"],
+  house: ["casa", "vila", "duplex", "house", "townhouse"],
+  commercial: ["spatiu comercial", "comercial", "retail", "birou", "commercial", "shop", "office"],
+  parking: ["parcare", "loc parcare", "loc de parcare", "garaj", "parking", "garage"],
+  storage: ["boxa", "depozitare", "storage"],
+  land_plot: ["teren", "lot", "parcela", "plot", "land"],
+  other: ["altul", "alta", "other"],
+};
+
+const INVENTORY_FIELDS: FieldDef[] = [
+  { key: "unit", required: true, label: L("Unit", "Unitate"), synonyms: ["unitate", "nr apartament", "numar apartament", "apartament nr", "nr ap", "ap nr", "cod unitate", "cod", "unit", "unit no", "lot"], example: "A1.03" },
+  { key: "unitType", required: false, kind: "enum", options: SALE_TYPE_WORDS, label: L("Type", "Tip"), synonyms: ["tip unitate", "tip", "destinatie", "type"], example: "apartament", hint: L("apartment, house, commercial, parking, storage or plot. Empty: apartment.", "apartament, casă, comercial, parcare, boxă sau teren. Gol: apartament.") },
+  { key: "building", required: false, label: L("Building", "Bloc / corp"), synonyms: ["bloc", "corp", "scara", "tronson", "building", "block"], example: "A" },
+  { key: "floor", required: false, label: L("Floor", "Etaj"), synonyms: ["etaj", "nivel", "floor", "level"], example: "3" },
+  { key: "rooms", required: false, kind: "number", label: L("Rooms", "Camere"), synonyms: ["nr camere", "numar camere", "camere", "rooms", "bedrooms"], example: 2 },
+  { key: "areaSqm", required: false, kind: "number", label: L("Usable area (sqm)", "Suprafață utilă (mp)"), synonyms: ["suprafata utila", "sup utila", "su", "mp utili", "suprafata", "suprafata mp", "usable area", "area", "sqm", "net area"], example: 58.4 },
+  { key: "outdoorSqm", required: false, kind: "number", label: L("Balcony / terrace (sqm)", "Balcon / terasă (mp)"), synonyms: ["balcon", "balcoane", "terasa", "gradina", "suprafata balcon", "suprafata terasa", "outdoor", "balcony", "terrace"], example: 6.2 },
+  { key: "agreedPrice", required: false, kind: "money", label: L("Sale price", "Preț vânzare"), synonyms: ["pret vanzare", "pret agreat", "pret negociat", "pret contract", "pret final", "sale price", "agreed price", "sold price"], example: "", hint: L("Excluding VAT. For reserved or sold units; empty means the list price.", "Fără TVA. Pentru unitățile rezervate sau vândute; gol înseamnă prețul de listă.") },
+  { key: "listPrice", required: true, kind: "money", label: L("List price (excl. VAT)", "Preț listă (fără TVA)"), synonyms: ["pret lista", "pret de lista", "pret fara tva", "pret", "list price", "asking price", "price"], example: 145000 },
+  CURRENCY_FIELD,
+  { key: "vatPct", required: false, kind: "pct", label: L("VAT %", "Cotă TVA %"), synonyms: ["cota tva", "tva", "vat", "vat rate"], example: 21, hint: L("Empty: the organization's default (21%).", "Gol: cota implicită a organizației (21%).") },
+  { key: "status", required: false, kind: "enum", options: SALE_STAGE_WORDS, label: L("Status", "Status"), synonyms: ["status", "stare", "disponibilitate", "situatie", "availability"], example: "disponibil", hint: L("available, reserved, pre-contract or sold. Empty: kept as it is in Trackr (new units: available).", "disponibil, rezervat, antecontract sau vândut. Gol: rămâne cum e în Trackr (unități noi: disponibil).") },
+  { key: "buyer", required: false, label: L("Buyer", "Cumpărător"), synonyms: ["cumparator", "client", "nume client", "buyer", "purchaser"], example: "", hint: L("Name only. Personal ID numbers (CNP) are removed.", "Doar numele. CNP-urile sunt eliminate.") },
+  { key: "signedOn", required: false, kind: "date", label: L("Contract date", "Data contractului"), synonyms: ["data vanzarii", "data contract", "data contractului", "data semnarii", "data antecontract", "sold on", "contract date"], example: "" },
+  { key: "collected", required: false, kind: "money", label: L("Collected so far", "Încasat până acum"), synonyms: ["incasat", "sume incasate", "avans incasat", "platit", "collected", "paid"], example: "" },
+];
+
+const saleKey = (s: string) => fold(s).replace(/\s+/g, "");
+
+const salesInventory: Template = {
+  ...base("sales_inventory", L("Units for sale", "Unități de vânzare"), L("The development's price list: one row per apartment, house, parking space or storage room.", "Lista de prețuri a proiectului: un rând pentru fiecare apartament, casă, loc de parcare sau boxă."), INVENTORY_FIELDS, [
+    { key: "unit", label: L("Unit", "Unitate") },
+    { key: "unitType", label: L("Type", "Tip") },
+    { key: "areaSqm", label: L("Sqm", "Mp") },
+    { key: "listPrice", label: L("List price", "Preț listă") },
+    { key: "status", label: L("Status", "Status") },
+  ]),
+  needsProperty: true,
+  validate(sheet, mapping, ctx) {
+    const seen = new Set<string>();
+    return validateWith(sheet, mapping, INVENTORY_FIELDS, (v, fail) => {
+      if (!ctx.defaultPropertyId) return fail(null, "Choose the development on the upload form."), null;
+      const unit = String(v.unit).trim();
+      if (seen.has(saleKey(unit))) return fail("unit", `Unit ${unit} appears twice in the file`), null;
+      seen.add(saleKey(unit));
+      if ((v.listPrice as number) <= 0) return fail("listPrice", "The list price must be above zero"), null;
+      const buyer = typeof v.buyer === "string" ? v.buyer.replace(/\b[1-9]\d{12}\b/g, "").replace(/\s+/g, " ").trim() || null : null;
+      return {
+        propertyId: ctx.defaultPropertyId, unit, unitType: v.unitType, building: v.building, floor: v.floor == null ? null : String(v.floor),
+        rooms: v.rooms == null ? null : Math.round(v.rooms as number), areaSqm: v.areaSqm, outdoorSqm: v.outdoorSqm, listPrice: v.listPrice, agreedPrice: v.agreedPrice,
+        currency: v.currency ?? ctx.defaultCurrency, vatPct: v.vatPct == null ? null : (v.vatPct as number), status: v.status, buyer, signedOn: v.signedOn, collected: v.collected,
+      };
+    });
+  },
+  async apply(tx, { orgId, rows, asOf }) {
+    const out = outcome();
+    if (!rows.length) return out;
+    const propertyId = rows[0]!.propertyId as string;
+    const [prop] = await tx.select().from(s.property).where(eq(s.property.id, propertyId));
+    if (!prop) throw new Error("Property not found");
+    if (prop.type !== "development" && prop.type !== "land") {
+      const [let_] = await tx.execute<{ n: number }>(sql`select count(*)::int as n from unit where property_id = ${propertyId} and deleted_at is null`).then((r) => r.rows);
+      if ((let_?.n ?? 0) > 0) {
+        for (const r of rows) out.failed.push({ rowNo: r.rowNo, message: `${prop.name} is a rental property with units. Choose a development, or type a new name on the upload form.` });
+        return out;
+      }
+      await tx.update(s.property).set({ type: "development", status: "development" }).where(eq(s.property.id, propertyId));
+    }
+    let [project] = await tx.select().from(s.developmentProject).where(and(eq(s.developmentProject.propertyId, propertyId), isNull(s.developmentProject.deletedAt)));
+    if (!project) {
+      [project] = await tx.insert(s.developmentProject).values({ orgId, propertyId, name: prop.name, status: "construction", totalBudget: "0", currency: (rows[0]!.currency as string) ?? "EUR", exitStrategy: "sell" }).returning();
+    }
+    const existing = await tx.select().from(s.developmentSale).where(and(eq(s.developmentSale.projectId, project!.id), isNull(s.developmentSale.deletedAt)));
+    const byKey = new Map(existing.map((e) => [saleKey(e.unitLabel), e]));
+    for (const r of rows) {
+      try {
+        await tx.transaction(async (sp) => {
+          const cur = byKey.get(saleKey(r.unit as string));
+          const stage = (r.status === "withdrawn" ? null : (r.status as SaleStage | null)) ?? cur?.stage ?? "available";
+          const dates = stageDates(stage, { reservedOn: cur?.reservedOn ?? null, reservedUntil: cur?.reservedUntil ?? null, preContractOn: cur?.preContractOn ?? null, signedOn: cur?.signedOn ?? null }, asOf);
+          if (r.signedOn) {
+            if (stage === "sold") dates.signedOn = r.signedOn as string;
+            else if (stage === "pre_contract") dates.preContractOn = r.signedOn as string;
+            else if (stage === "reserved") { dates.reservedOn = r.signedOn as string; dates.reservedUntil = addDaysIso(r.signedOn as string, RESERVATION_DAYS); }
+          }
+          const values = {
+            unitLabel: r.unit as string, unitType: ((r.unitType as SaleUnitType | null) ?? cur?.unitType ?? "apartment") as SaleUnitType, building: (r.building as string | null) ?? cur?.building ?? null, floor: (r.floor as string | null) ?? cur?.floor ?? null,
+            rooms: (r.rooms as number | null) ?? cur?.rooms ?? null, areaSqm: r.areaSqm == null ? (cur?.areaSqm ?? null) : money(r.areaSqm as number),
+            outdoorSqm: r.outdoorSqm == null ? (cur?.outdoorSqm ?? null) : money(r.outdoorSqm as number), listPrice: money(r.listPrice as number),
+            agreedPrice: r.agreedPrice != null ? money(r.agreedPrice as number) : stage === "available" ? null : (cur?.agreedPrice ?? null),
+            currency: r.currency as string, vatPct: r.vatPct == null ? (cur?.vatPct ?? null) : (r.vatPct as number).toFixed(2), stage,
+            buyerName: stage === "available" ? null : ((r.buyer as string | null) ?? cur?.buyerName ?? null),
+            collectedToDate: r.collected != null ? money(r.collected as number) : (cur?.collectedToDate ?? "0"), ...dates,
+          };
+          if (!cur) {
+            const [n] = await sp.insert(s.developmentSale).values({ orgId, projectId: project!.id, ...values }).returning();
+            byKey.set(saleKey(n!.unitLabel), n!);
+            out.created += 1;
+            return;
+          }
+          if (cur.stage === "withdrawn") {
+            out.unchanged += 1;
+            return;
+          }
+          const changed = (Object.keys(values) as (keyof typeof values)[]).some((k) => (typeof values[k] === "string" && /^-?\d+(\.\d+)?$/.test(String(values[k])) ? !numEq(values[k], cur[k]) : (values[k] ?? null) !== (cur[k] ?? null)));
+          if (!changed) {
+            out.unchanged += 1;
+            return;
+          }
+          await sp.update(s.developmentSale).set(values).where(eq(s.developmentSale.id, cur.id));
+          out.updated += 1;
+        });
+      } catch (err) {
+        out.failed.push({ rowNo: r.rowNo, message: errorText(err) });
+      }
+    }
+    return out;
+  },
+};
+
+const addDaysIso = (v: string, n: number) => new Date(Date.parse(`${v}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+export const TEMPLATES: Template[] = [rentRoll, expenses, valuations, budgets, loans, loanSchedule, bankStatement, salesInventory];
 export const templateOf = (key: unknown): Template | undefined => TEMPLATES.find((t) => t.key === key);
 /** Every column name any template knows: used to find the header row. */
 export const ALL_TEMPLATE_FIELDS: FieldDef[] = TEMPLATES.flatMap((t) => t.fields);

@@ -105,7 +105,8 @@ const TEXT_OPTIONS: Record<string, string[]> = {
   "loan_covenant.testFrequency": ["quarterly", "semi_annual", "annual"],
   "development_project.status": ["planning", "permitting", "construction", "completed", "on_hold"],
   "development_project.exitStrategy": ["hold", "sell"],
-  "development_sale.stage": ["available", "reserved", "pre_contract", "sold"],
+  "development_sale.stage": ["available", "reserved", "pre_contract", "sold", "withdrawn"],
+  "development_sale.unitType": ["apartment", "house", "commercial", "parking", "storage", "land_plot", "other"],
   "expense_category.pnlLine": [...schema.PNL_LINES],
   "budget_line.pnlLine": [...schema.PNL_LINES],
 };

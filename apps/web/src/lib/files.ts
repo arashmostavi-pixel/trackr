@@ -3,7 +3,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { createHash } from "node:crypto";
 
 export const MAX_FILE_BYTES = 15 * 1024 * 1024;
-export type EntityType = "loan" | "property" | "lease" | "bank_account";
+export type EntityType = "loan" | "property" | "lease" | "bank_account" | "sale";
 export type FileKind = "contract" | "amendment" | "schedule" | "statement" | "other";
 export const FILE_KINDS: FileKind[] = ["contract", "amendment", "schedule", "statement", "other"];
 

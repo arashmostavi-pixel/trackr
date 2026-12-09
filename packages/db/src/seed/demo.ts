@@ -562,14 +562,28 @@ export async function seedDemo(db: Db, opts: { asOf?: string } = {}): Promise<Se
     ]);
     const sales: (typeof s.developmentSale.$inferInsert)[] = [];
     for (let i = 1; i <= 24; i++) {
-      const list = Math.round(between(145_000, 310_000) / 500) * 500;
+      const rooms = i % 4 === 0 ? 4 : i % 3 === 0 ? 3 : 2;
+      const sqm = Math.round((rooms === 2 ? between(52, 64) : rooms === 3 ? between(72, 88) : between(96, 118)) * 10) / 10;
+      const list = Math.round((sqm * between(2_450, 2_750)) / 500) * 500;
       const stage = i <= 8 ? "sold" : i <= 13 ? "pre_contract" : i <= 17 ? "reserved" : "available";
-      const agreed = stage === "available" ? null : m2(list * between(0.95, 1.0));
+      const agreed = stage === "available" || stage === "reserved" ? null : m2(list * between(0.95, 1.0));
+      const committed = stage === "sold" || stage === "pre_contract" ? addMonths(asOf, -int(1, 9)) : null;
+      const reservedOn = stage === "reserved" ? addDays(asOf, -int(5, i === 17 ? 70 : 50)) : null;
       sales.push({
-        orgId: org, projectId, unitLabel: `A${String(i).padStart(2, "0")}`, stage, listPrice: m2(list), agreedPrice: agreed,
+        orgId: org, projectId, unitLabel: `A${String(i).padStart(2, "0")}`, unitType: "apartment", building: "A", floor: String(Math.ceil(i / 4)), rooms, areaSqm: m2(sqm),
+        outdoorSqm: m2(Math.round(between(4, 14))), stage, listPrice: m2(list), agreedPrice: agreed, vatPct: "21.00",
         buyerName: stage === "available" ? null : `Demo Buyer ${i}`,
-        signedOn: stage === "sold" || stage === "pre_contract" ? addMonths(asOf, -int(1, 9)) : null,
-        collectedToDate: stage === "sold" ? m2(Number(agreed) * 0.3) : stage === "pre_contract" ? m2(Number(agreed) * 0.15) : stage === "reserved" ? "2000.00" : "0.00",
+        reservedOn, reservedUntil: reservedOn ? addDays(reservedOn, 60) : null, depositAmount: reservedOn ? m2(list * 0.05) : null,
+        preContractOn: committed, signedOn: stage === "sold" ? committed : null,
+        collectedToDate: stage === "sold" ? m2(Number(agreed)) : stage === "pre_contract" ? m2(Number(agreed) * 0.3) : stage === "reserved" ? m2(list * 0.05) : "0.00",
+      });
+    }
+    for (let i = 1; i <= 10; i++) {
+      sales.push({
+        orgId: org, projectId, unitLabel: `P${String(i).padStart(2, "0")}`, unitType: "parking", floor: "-1", areaSqm: "12.50",
+        stage: i <= 4 ? "sold" : "available", listPrice: "12000.00", agreedPrice: i <= 4 ? "12000.00" : null, vatPct: "21.00",
+        buyerName: i <= 4 ? `Demo Buyer ${i}` : null, preContractOn: i <= 4 ? addMonths(asOf, -int(1, 9)) : null, signedOn: i <= 4 ? addMonths(asOf, -1) : null,
+        collectedToDate: i <= 4 ? "12000.00" : "0.00",
       });
     }
     await tx.insert(s.developmentSale).values(sales);

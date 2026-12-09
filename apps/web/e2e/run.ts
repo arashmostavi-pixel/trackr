@@ -348,7 +348,10 @@ async function main() {
       await page.fill('input[name="name"]', "E2E rent account");
       await page.click('button:has-text("Add account")');
       await page.waitForURL(/\/bank\/[0-9a-f-]{36}\?added=1/);
-    } else await page.click(`a.card:has-text('RO49 AAAA')`);
+    } else {
+      await page.click(`a.card:has-text('RO49 AAAA')`);
+      await page.waitForURL(/\/bank\/[0-9a-f-]{36}/);
+    }
     const accountUrl = page.url().split("?")[0]!;
     const stamp = randomUUID().slice(0, 6);
     const csv = [
@@ -375,6 +378,82 @@ async function main() {
     await page.goto(`${accountUrl}?tab=all`);
     assert.equal(await page.locator(`tr:has-text('Plata chirie ${stamp}') .badge:has-text('Rent')`).count(), 2);
     step("a bank statement imports; receipts are matched to unpaid rent by tax ID and amount and confirmed in one click");
+
+    console.log("development");
+    await page.goto(`${BASE}/development`);
+    await page.click("a.card:has-text('Pipera Gardens')");
+    await page.waitForURL(/\/development\/[0-9a-f-]{36}/);
+    const projectUrl = page.url().split("?")[0]!;
+    assert.match(await page.locator(".kpis").innerText(), /Sold or pre-contract/);
+    assert.ok((await page.locator("table.tbl tbody tr").count()) >= 10, "units for sale listed");
+    await page.screenshot({ path: join(SHOTS, "development.png"), fullPage: true });
+    const u1 = `E2E-${randomUUID().slice(0, 5)}`;
+    const u2 = `E2E-${randomUUID().slice(0, 5)}`;
+    for (const [label, sqm, price] of [[u1, "61,5", "158.000"], [u2, "48", "125000"]] as const) {
+      await page.fill('form:has(input[name="unitLabel"]) input[name="unitLabel"]', label);
+      await page.fill('form:has(input[name="unitLabel"]) input[name="areaSqm"]', sqm);
+      await page.fill('form:has(input[name="unitLabel"]) input[name="listPrice"]', price);
+      await page.click('button:has-text("Add unit")');
+      await page.waitForURL(/added=/);
+    }
+    // Sell the first one with a buyer and an agreed price.
+    await page.click(`a.link:has-text('${u1}')`);
+    await page.waitForURL(/\/development\/unit\//);
+    await page.selectOption('select[name="stage"]', "sold");
+    await page.fill('input[name="buyerName"]', "Ion Popescu 1850101123456");
+    await page.fill('input[name="agreedPrice"]', "155.000");
+    await page.click('button:has-text("Save")');
+    await page.waitForURL(/saved=/);
+    await page.goto(`${projectUrl}?show=sold`);
+    const soldRow = page.locator(`tr:has-text('${u1}')`);
+    assert.match(await soldRow.innerText(), /Ion Popescu/);
+    assert.doesNotMatch(await soldRow.innerText(), /1850101123456/, "personal ID numbers are never stored");
+    assert.match(await soldRow.innerText(), /155,000/);
+    // Rent the second one instead: it leaves the sales list and becomes a let unit.
+    await page.goto(`${projectUrl}?show=all`);
+    await page.click(`a.link:has-text('${u2}')`);
+    await page.waitForURL(/\/development\/unit\//);
+    await page.fill('form:has(input[name="tenantName"]) input[name="tenantName"]', `E2E Tenant ${u2}`);
+    await page.fill('form:has(input[name="tenantName"]) input[name="rent"]', "650");
+    await page.fill('form:has(input[name="tenantName"]) input[name="end"]', "2029-12-31");
+    page.once("dialog", (d) => d.accept());
+    await page.click('button:has-text("Move to rentals")');
+    await page.waitForURL(/moved=1/);
+    assert.match(await page.locator("#unit").innerText(), new RegExp(`E2E Tenant ${u2}`));
+    await page.goto(`${projectUrl}?show=for_sale`);
+    assert.equal(await page.locator(`tr:has-text('${u2}')`).count(), 0, "a rented unit leaves the sales list");
+    // Price list: raise available prices and download the list.
+    await page.fill('input[name="pct"]', "2");
+    await page.click('form:has(input[name="pct"]) button:has-text("Apply")');
+    await page.waitForURL(/repriced=/);
+    const xl = await page.request.get(`${BASE}${await page.locator("a:has-text('Download price list')").getAttribute("href")}`);
+    assert.equal(xl.status(), 200);
+    assert.match(xl.headers()["content-type"] ?? "", /spreadsheetml/);
+    step("development: units are added, sold, moved to rentals and repriced; the price list downloads");
+
+    console.log("edit in app");
+    await page.goto(`${BASE}/properties`);
+    await page.click("a.card:has-text('Aviatorilor')");
+    await page.waitForURL(/\/properties\/[0-9a-f-]{36}/);
+    const propUrl = page.url().split("?")[0]!;
+    await page.click("a:has-text('Edit property')");
+    await page.fill('input[name="acquisitionCost"]', "18.250.000");
+    await page.fill('input[name="value"]', "22.400.000");
+    await page.click('button:has-text("Save")');
+    await page.waitForURL(/saved=1/);
+    await page.goto(`${propUrl}/edit`);
+    assert.equal(await page.inputValue('input[name="acquisitionCost"]'), "18250000.00");
+    assert.match(await page.locator("#values ~ .card").innerText(), /22,400,000/);
+    await page.goto(propUrl);
+    const letUnit = page.locator(".stack .u.let").first();
+    await letUnit.click();
+    await page.waitForURL(/unit=/);
+    await page.click("summary:has-text('Change this unit or its lease')");
+    await page.fill('form:has(input[name="leaseId"]) input[name="end"]', "2032-12-31");
+    await page.click('button:has-text("Change lease")');
+    await page.waitForURL(/saved=lease/);
+    assert.match(await page.locator("#unit").innerText(), /31 Dec 2032/);
+    step("property value, purchase price and a lease end date are changed from the app");
 
     console.log("members");
     const memberEmail = `member-${randomUUID().slice(0, 8)}@example.test`;

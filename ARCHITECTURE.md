@@ -138,6 +138,31 @@ set aside:
    allocated to the charges) and `reconciliation_match` rows marked confirmed. "Not this" stores a
    rejected pair that is never proposed again. Proposals are recomputed on the server at confirmation.
 
+## Development sales
+
+- `development_sale` is the sales inventory: one row per unit for sale with its own type, floor,
+  rooms and area. Units are not created in the rental model while they are for sale, so they never
+  count in occupancy. Prices exclude VAT; the VAT rate is per unit (new homes: 21% since 1 Oct 2026).
+- Stages: available, reserved, pre_contract, sold, and withdrawn (moved to rentals). Moving to a
+  stage fills its date if empty (`stageDates`); a reservation ends 60 days after it starts unless
+  another date is given. Going back to available clears buyer, price and dates.
+- "Rent it instead" creates the unit (and optionally its lease) in a rental property through the
+  same code path as a rent roll import, then marks the sale row withdrawn and links it to the unit.
+- `salesSummary` (packages/domain/src/sales.ts, unit-tested) gives sold share, stock, values, price
+  per sqm, discount from list, collected, pace (units committed per month over 6 months) and months
+  of stock, and the reservation warnings.
+- The price list import is keyed on the unit name within the project; a re-import without a status
+  column keeps each unit's stage. Personal ID numbers in buyer names are removed.
+
+## Editing in the app
+
+- A new property value is a new `valuation` row dated as entered, so past yields and LTV keep the
+  value they had. Market rent is a new `market_rent` row from today.
+- A unit's area change closes the current `unit_area` row yesterday and opens one from today.
+- `amendLease` (packages/importer/src/apply.ts, tested) extends, ends early or changes rent from a
+  date by opening a new lease version; a version that starts on or after that date is corrected in
+  place. Charges for the current month are refreshed afterwards.
+
 ## Loans and documents
 
 - A loan's all-in rate is the fixed rate, or margin + the current reference rate value entered by
@@ -168,6 +193,7 @@ Deliberate cuts and unfinished edges, in rough order of importance.
 | User management | Members are added with an initial password, not by email invitation. A forgotten password is reset by the operator's command, not by email. One organization per bootstrap; no self-service sign-up. No SSO configured |
 | Import templates | No import for payments yet: they are recorded on the Collections page. Expenses import as accounting exports, not from e-Factura |
 | Payments | Recorded by hand on the Collections page (paid in full) or by matching bank statement lines. Statements are uploaded as files; no PSD2 connection yet. Outgoing payments are listed but not matched to expenses |
+| Development | No payment schedule per buyer (instalments): collected is one amount per unit. Construction budget and stages are edited under Data |
 | Files | Stored in the database; fine for contracts, but a large archive should move to EU object storage |
 | Background jobs | One command to schedule daily (`pnpm jobs:nightly`), not a queue. Imports run in the request |
 | PDF | Board-pack layout through the browser's print dialog, not server-rendered files |

@@ -19,11 +19,13 @@ export interface PropertyViewProps {
   maskTenants?: boolean;
   /** Off for property-scoped share links, which must not reveal portfolio figures. */
   showBenchmark?: boolean;
+  /** Edit forms for the selected unit and its lease, for members who can edit. */
+  unitTools?: React.ReactNode;
 }
 
 const STATUSES: UnitView["status"][] = ["let", "expiring", "under_rented", "arrears", "vacant"];
 
-export function PropertyView({ ds, prevDs, propertyId, portfolio, compareLabel, locale, unitHref, selectedUnit, highlight, maskTenants, showBenchmark = true }: PropertyViewProps) {
+export function PropertyView({ ds, prevDs, propertyId, portfolio, compareLabel, locale, unitHref, selectedUnit, highlight, maskTenants, showBenchmark = true, unitTools }: PropertyViewProps) {
   const t = tr(locale);
   const cur = ds.currency;
   const tag = locale === "ro" ? "ro-RO" : "en-GB";
@@ -187,6 +189,7 @@ export function PropertyView({ ds, prevDs, propertyId, portfolio, compareLabel, 
                   {t("label.perMonth")}
                 </p>
               )}
+              {unitTools}
             </section>
           )}
 

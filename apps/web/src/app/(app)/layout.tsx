@@ -16,6 +16,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const items: NavItem[] = [
     { href: "/", label: t("nav.overview"), icon: "overview" },
     { href: "/properties", label: t("nav.properties"), icon: "properties" },
+    { href: "/development", label: say("Development", "Dezvoltare"), icon: "development" },
     { href: "/insights", label: t("nav.insights"), icon: "insights" },
     ...(ctx.canWrite ? [{ href: "/collections", label: t("nav.collections"), icon: "collections", group: money }] : []),
     { href: "/debt", label: say("Loans", "Credite"), icon: "debt", group: money },

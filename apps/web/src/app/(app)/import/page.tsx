@@ -47,7 +47,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
           <div className="form-grid">
             <label className="field">
               <span>{t("import.property")}</span>
-              <select name="propertyId" defaultValue="">
+              <select name="propertyId" defaultValue={typeof sp.property === "string" ? sp.property : ""}>
                 <option value="">–</option>
                 {properties.map((p) => (
                   <option key={p.id} value={p.id}>{p.name}</option>

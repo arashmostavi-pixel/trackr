@@ -4,10 +4,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PeriodBar } from "@/components/period-bar";
 import { PropertyView } from "@/components/property-view";
+import { UnitTools } from "@/components/unit-tools";
 import { inOrg, readPeriod, requireCtx } from "@/lib/context";
 import { getDashboard, getDataset } from "@/lib/data";
 import { date, money, num, pct } from "@/lib/format";
-import { tr, typeLabel } from "@/lib/i18n";
+import { sayer, tr, typeLabel } from "@/lib/i18n";
 
 export default async function PropertyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const ctx = await requireCtx();
@@ -54,7 +55,12 @@ export default async function PropertyPage({ params, searchParams }: { params: P
         </div>
         <div className="grow" />
         <PeriodBar period={period} locale={ctx.locale} action={`/properties/${id}`} excelHref={`/api/export/portfolio?${qs}&property=${id}`} />
+        {ctx.canWrite && <Link className="btn" href={`/properties/${id}/edit`}>{sayer(ctx.locale)("Edit property", "Editează")}</Link>}
       </div>
+      {typeof sp.error === "string" && <div className="notice err" role="alert">{sp.error}</div>}
+      {sp.saved && <div className="notice ok" role="status">{sayer(ctx.locale)("Saved.", "Salvat.")}</div>}
+      {sp.moved && <div className="notice ok" role="status">{sayer(ctx.locale)("The unit moved from the sales list to this rental property.", "Unitatea a trecut din lista de vânzare în această proprietate de închiriat.")}</div>}
+      {dev && <div className="notice"><Link className="link" href={`/development/${dev.project.id}`}>{sayer(ctx.locale)("Open the sales list of this development", "Deschide lista de vânzare a proiectului")}</Link></div>}
       <div className="print-only muted">
         {ctx.orgName} · {t("period.asOf")} {date(period.asOf, ctx.locale)}
       </div>
@@ -69,6 +75,7 @@ export default async function PropertyPage({ params, searchParams }: { params: P
         unitHref={(u) => `/properties/${id}?${qs}&unit=${u}#unit`}
         selectedUnit={str(sp.unit)}
         highlight={{ lease: str(sp.lease), tenant: str(sp.tenant) }}
+        unitTools={str(sp.unit) && /^[0-9a-f-]{36}$/i.test(str(sp.unit)!) ? <UnitTools ctx={ctx} propertyId={id} unitId={str(sp.unit)!} open={Boolean(sp.error || sp.saved)} /> : null}
       />
 
       {dev && (

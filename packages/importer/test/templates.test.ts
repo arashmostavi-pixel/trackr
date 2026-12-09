@@ -232,3 +232,56 @@ describe("bank statements", () => {
     expect(await run((tx) => t.apply(tx, { orgId: ctx0.orgId, rows: v.rows, asOf: "2026-12-14", ctx: c }))).toMatchObject({ created: 0, unchanged: 3 });
   });
 });
+
+describe("units for sale", () => {
+  it("imports a price list into a new development, keeps status on re-import and drops personal ID numbers", async () => {
+    const t = templateOf("sales_inventory")!;
+    const [dev] = await run((tx) => tx.insert(schema.property).values({ orgId: ctx0.orgId, name: "Ansamblul Nord", type: "residential" }).returning());
+    const grid: (string | number | null)[][] = [
+      ["Nr. apartament", "Tip", "Etaj", "Nr camere", "Suprafata utila", "Pret lista", "Status", "Cumparator", "Pret vanzare"],
+      ["A1", "apartament", "1", 2, "54,2", "140.000", "disponibil", null, null],
+      ["A2", "garsoniera", "1", 1, 38, 98000, "rezervat", "Ion Pop 1850101123456", null],
+      ["A3", "apartament", "2", 3, 76.5, 190000, "vandut", "Maria Ionescu", 185000],
+      ["P1", "loc parcare", "-1", null, 12.5, 12000, null, null, null],
+      ["A1", "apartament", "1", 2, 54, 140000, null, null, null],
+    ];
+    const sheet = sheetOf(grid);
+    const mapping = t.guess(sheet.headers);
+    expect(mapping).toMatchObject({ unit: 0, unitType: 1, floor: 2, rooms: 3, areaSqm: 4, listPrice: 5, status: 6, buyer: 7, agreedPrice: 8 });
+    const c = { ...ictx, defaultPropertyId: dev!.id };
+    const v = t.validate(sheet, mapping, c);
+    expect(v.rows).toHaveLength(4);
+    expect(v.issues[0]!.message).toMatch(/twice/);
+    expect(v.rows.find((r) => r.unit === "A2")!.buyer).toBe("Ion Pop");
+    expect(v.rows.find((r) => r.unit === "P1")!.unitType).toBe("parking");
+    expect(v.rows.find((r) => r.unit === "A2")!.unitType).toBe("apartment");
+    expect(await run((tx) => t.apply(tx, { orgId: ctx0.orgId, rows: v.rows, asOf: "2026-12-09", ctx: c }))).toMatchObject({ created: 4, failed: [] });
+    const sales = await run((tx) => tx.select().from(schema.developmentSale));
+    const a2 = sales.find((x) => x.unitLabel === "A2")!;
+    expect(a2).toMatchObject({ stage: "reserved", reservedOn: "2026-12-09", reservedUntil: "2027-02-07", unitType: "apartment" });
+    expect(sales.find((x) => x.unitLabel === "A3")).toMatchObject({ stage: "sold", agreedPrice: "185000.00", signedOn: "2026-12-09" });
+    expect((await run((tx) => tx.select().from(schema.property).where(sql`id = ${dev!.id}`)))[0]!.type).toBe("development");
+
+    // Re-import without a status column: stages stay, a new price is taken.
+    const again = sheetOf([["Unitate", "Pret lista"], ["A1", 145000], ["A2", 98000], ["A3", 190000], ["P1", 12000]]);
+    const v2 = t.validate(again, t.guess(again.headers), c);
+    expect(await run((tx) => t.apply(tx, { orgId: ctx0.orgId, rows: v2.rows, asOf: "2026-12-10", ctx: c }))).toMatchObject({ created: 0, updated: 1, unchanged: 3 });
+    const after = await run((tx) => tx.select().from(schema.developmentSale));
+    expect(after.find((x) => x.unitLabel === "A2")!.stage).toBe("reserved");
+    expect(after.find((x) => x.unitLabel === "A1")!.listPrice).toBe("145000.00");
+  });
+
+  it("refuses to turn a rented building into a development", async () => {
+    const t = templateOf("sales_inventory")!;
+    await run(async (tx) => {
+      const [b] = await tx.insert(schema.building).values({ orgId: ctx0.orgId, propertyId: propA, name: "B" }).returning();
+      const [f] = await tx.insert(schema.floor).values({ orgId: ctx0.orgId, buildingId: b!.id, level: 0, label: "P" }).returning();
+      await tx.insert(schema.unit).values({ orgId: ctx0.orgId, propertyId: propA, floorId: f!.id, code: "X1", useType: "office" });
+    });
+    const sheet = sheetOf([["Unitate", "Pret"], ["Z1", 100000]]);
+    const c = { ...ictx, defaultPropertyId: propA };
+    const v = t.validate(sheet, t.guess(sheet.headers), c);
+    const res = await run((tx) => t.apply(tx, { orgId: ctx0.orgId, rows: v.rows, asOf: "2026-12-09", ctx: c }));
+    expect(res.failed[0]!.message).toMatch(/rental property/);
+  });
+});

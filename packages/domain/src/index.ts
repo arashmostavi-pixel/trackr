@@ -10,3 +10,4 @@ export * from "./insights/index";
 export * from "./jobs/nightly";
 export * from "./loan-schedule";
 export * from "./banking";
+export * from "./sales";

@@ -4,6 +4,7 @@ const P: Record<string, string> = {
   properties: "M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01M9 13h.01M15 13h.01",
   insights: "M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z",
   collections: "M12 8v8M8 12h8M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",
+  development: "M3 21h18M6 21V10l6-4 6 4v11M10 21v-4h4v4M4 4h16M12 4v2",
   debt: "M3 10h18M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18M12 3l9 5H3z",
   bank: "M2 7h20v12H2zM2 11h20M6 15h4",
   import: "M12 3v12M7 10l5 5 5-5M4 21h16",

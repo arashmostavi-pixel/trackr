@@ -257,3 +257,54 @@ export async function ensureCharges(tx: Tx, orgId: string, month: string): Promi
       and not exists (select 1 from payment_allocation a where a.charge_id = c.id and a.deleted_at is null)`);
   return r.rowCount ?? 0;
 }
+
+/**
+ * Changes a running lease from a date: a new end date (extension or early end), a new monthly rent,
+ * or both. History is kept: the current version is closed the day before and a new version starts,
+ * except when the current version itself starts on or after that date, which is corrected in place.
+ */
+export async function amendLease(
+  tx: Tx,
+  opts: { orgId: string; leaseId: string; from: string; end?: string | null; rent?: number | null; asOf: string },
+): Promise<{ versionNo: number }> {
+  const { orgId, leaseId, from } = opts;
+  const [lease] = await tx.select().from(s.lease).where(and(eq(s.lease.id, leaseId), isNull(s.lease.deletedAt)));
+  if (!lease) throw new Error("Lease not found");
+  const [cur] = await tx.select().from(s.leaseVersion).where(and(eq(s.leaseVersion.leaseId, leaseId), isNull(s.leaseVersion.deletedAt))).orderBy(sql`${s.leaseVersion.versionNo} desc`).limit(1);
+  if (!cur) throw new Error("Lease has no terms");
+  const end = opts.end ?? lease.endDate;
+  if (end < from) throw new Error("The end date must be on or after the date the change applies from.");
+  const lus = await tx.select().from(s.leaseUnit).where(and(eq(s.leaseUnit.leaseVersionId, cur.id), isNull(s.leaseUnit.deletedAt)));
+  const steps = await tx.select().from(s.rentStep).where(and(eq(s.rentStep.leaseVersionId, cur.id), isNull(s.rentStep.deletedAt))).orderBy(sql`${s.rentStep.fromDate} desc`);
+  const scs = await tx.select().from(s.serviceChargeTerm).where(and(eq(s.serviceChargeTerm.leaseVersionId, cur.id), isNull(s.serviceChargeTerm.deletedAt)));
+  const rentNow = steps.find((x) => x.fromDate <= from && (x.toDate == null || x.toDate >= from)) ?? steps[0];
+  const rent = opts.rent ?? Number(rentNow?.amountPerMonth ?? 0);
+  const currency = rentNow?.currency ?? lease.contractCurrency;
+  const rentChanged = opts.rent != null && !same(rent, Number(rentNow?.amountPerMonth ?? 0));
+  const reason = !rentChanged && end > lease.endDate ? "extension" : "amendment";
+  let versionId = cur.id;
+  let versionNo = cur.versionNo;
+  const start = cur.effectiveFrom >= from ? cur.effectiveFrom : from;
+  if (cur.effectiveFrom >= from) {
+    // The current version starts on or after the change: correct it in place.
+    await tx.update(s.leaseVersion).set({ endDate: end }).where(eq(s.leaseVersion.id, cur.id));
+    await tx.update(s.leaseUnit).set({ toDate: end }).where(and(eq(s.leaseUnit.leaseVersionId, cur.id), isNull(s.leaseUnit.deletedAt)));
+    await tx.update(s.rentStep).set({ deletedAt: new Date() }).where(and(eq(s.rentStep.leaseVersionId, cur.id), isNull(s.rentStep.deletedAt)));
+    await tx.insert(s.rentStep).values({ orgId, leaseVersionId: cur.id, fromDate: start, toDate: end, amountPerMonth: money(rent), currency, kind: rentChanged ? "stepped" : "base" });
+    await tx.update(s.lease).set({ endDate: end, status: end < opts.asOf ? "ended" : "active" }).where(eq(s.lease.id, leaseId));
+    return { versionNo };
+  } else {
+    const cut = addDays(from, -1);
+    await tx.update(s.leaseUnit).set({ toDate: cut }).where(and(eq(s.leaseUnit.leaseVersionId, cur.id), isNull(s.leaseUnit.deletedAt), sql`${s.leaseUnit.toDate} >= ${from}`));
+    await tx.update(s.rentStep).set({ toDate: cut }).where(and(eq(s.rentStep.leaseVersionId, cur.id), isNull(s.rentStep.deletedAt), sql`(${s.rentStep.toDate} is null or ${s.rentStep.toDate} >= ${from})`));
+    await tx.update(s.rentStep).set({ deletedAt: new Date() }).where(and(eq(s.rentStep.leaseVersionId, cur.id), isNull(s.rentStep.deletedAt), sql`${s.rentStep.fromDate} > ${cut}`));
+    const [v] = await tx.insert(s.leaseVersion).values({ orgId, leaseId, versionNo: cur.versionNo + 1, effectiveFrom: from, endDate: end, reason }).returning({ id: s.leaseVersion.id });
+    versionId = v!.id;
+    versionNo = cur.versionNo + 1;
+  }
+  for (const lu of lus) await tx.insert(s.leaseUnit).values({ orgId, leaseVersionId: versionId, unitId: lu.unitId, areaSqm: lu.areaSqm, fromDate: start, toDate: end });
+  await tx.insert(s.rentStep).values({ orgId, leaseVersionId: versionId, fromDate: start, toDate: end, amountPerMonth: money(rent), currency, kind: rentChanged ? "stepped" : "base" });
+  for (const sc of scs) await tx.insert(s.serviceChargeTerm).values({ orgId, leaseVersionId: versionId, method: sc.method, amountPerMonth: sc.amountPerMonth, currency: sc.currency });
+  await tx.update(s.lease).set({ endDate: end, status: end < opts.asOf ? "ended" : "active" }).where(eq(s.lease.id, leaseId));
+  return { versionNo };
+}

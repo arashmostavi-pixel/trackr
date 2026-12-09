@@ -372,3 +372,5 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
 .preview { border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent-ink); border-radius: var(--radius); padding: 12px 14px; display: flex; gap: 12px; align-items: center; }
 .preview b { color: var(--ink); }
 details.more summary { cursor: pointer; color: var(--accent); font-weight: 550; margin: 6px 0; }
+
+.field > input:not([type="checkbox"]):not([type="radio"]), .field > select, .field > textarea { width: 100%; min-width: 0; box-sizing: border-box; }
