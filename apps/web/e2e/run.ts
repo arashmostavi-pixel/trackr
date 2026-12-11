@@ -155,7 +155,7 @@ async function main() {
     console.log("property drill-down");
     await page.click("table.tbl a.link:has-text('Aviatorilor')");
     await page.waitForSelector(".stack .u");
-    assert.equal(await page.locator(".stack .u").count(), 24, "stacking plan units");
+    assert.equal(await page.locator(".stack .u:not(:has-text('E2E'))").count(), 24, "stacking plan units");
     await page.locator(".stack .u.let").first().click();
     await page.waitForSelector("#unit");
     assert.ok(await page.locator("#unit").innerText().then((s) => /Tenant/.test(s) && /Lease/.test(s)), "unit and lease detail");

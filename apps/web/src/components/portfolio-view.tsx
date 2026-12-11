@@ -51,9 +51,15 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
 
   return (
     <>
+      <div className="kpis hero" aria-label={t("overview.value")}>
+        <Kpi {...base} metricKey="gav" value={k.gav} previous={cmp((x) => x.gav)} notes={k.gavHasFallback ? [{ label: t("label.fallbackValue"), value: "" }] : undefined} />
+        <Kpi {...base} metricKey="passingRent" value={k.passingRent} previous={cmp((x) => x.passingRent)} notes={[{ label: "ERV", value: money(k.erv, cur, locale) }]} />
+        <Kpi {...base} metricKey="occPhysical" value={k.occPhysical} previous={cmp((x) => x.occPhysical)} notes={[{ label: `${num(k.letGla, locale)} / ${num(k.lettableGla, locale)} mp`, value: "" }]} />
+        <Kpi {...base} metricKey="arrears" value={k.arrears.total} previous={cmp((x) => x.arrears.total)} />
+      </div>
+
       <h2>{t("overview.value")}</h2>
       <div className="kpis">
-        <Kpi {...base} metricKey="gav" value={k.gav} previous={cmp((x) => x.gav)} notes={k.gavHasFallback ? [{ label: t("label.fallbackValue"), value: "" }] : undefined} />
         <Kpi
           {...base} metricKey="noiTtm" value={k.noiTtm}
           notes={[
@@ -64,12 +70,10 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
         <Kpi {...base} metricKey="netYield" value={k.netYield} previous={cmp((x) => x.netYield)} />
         <Kpi {...base} metricKey="grossYield" value={k.grossYield} previous={cmp((x) => x.grossYield)} />
         <Kpi {...base} metricKey="yieldOnCost" value={k.yieldOnCost} previous={cmp((x) => x.yieldOnCost)} />
-        <Kpi {...base} metricKey="passingRent" value={k.passingRent} previous={cmp((x) => x.passingRent)} notes={[{ label: "ERV", value: money(k.erv, cur, locale) }]} />
       </div>
 
       <h2>{t("overview.occupancy")}</h2>
       <div className="kpis">
-        <Kpi {...base} metricKey="occPhysical" value={k.occPhysical} previous={cmp((x) => x.occPhysical)} notes={[{ label: `${num(k.letGla, locale)} / ${num(k.lettableGla, locale)} mp`, value: "" }]} />
         <Kpi {...base} metricKey="occEconomic" value={k.occEconomic} previous={cmp((x) => x.occEconomic)} />
         <Kpi {...base} metricKey="vacancyCostMonth" value={k.vacancyCostMonth} previous={cmp((x) => x.vacancyCostMonth)} notes={[{ label: `${k.vacantUnits} / ${k.units}`, value: t("status.vacant").toLowerCase() }]} />
         <Kpi {...base} metricKey="underRented" value={k.underRented} unit={t("label.perYear")} notes={[{ label: METRIC.overRented!.name[locale], value: money(k.overRented, cur, locale) }]} />

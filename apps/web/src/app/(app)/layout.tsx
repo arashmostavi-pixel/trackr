@@ -31,7 +31,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="shell" lang={ctx.locale}>
       <aside className="side">
         <div className="brand">
-          <i aria-hidden /> Trackr
+          <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8">
+            <path d="M3 20h16M5 20V9h12v11M5 14.5h12M11 9v11M7 9V5h8v4" />
+          </svg>
+          Trackr
         </div>
         <NavLinks items={items} />
         <div className="foot">

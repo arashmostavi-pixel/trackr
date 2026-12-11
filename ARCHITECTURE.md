@@ -179,6 +179,15 @@ set aside:
 - `removeUnit` only removes units without any lease history; others are marked not lettable.
 - Unit names are unique per property, ignoring case and spaces.
 
+## Visual system
+
+`apps/web/src/app/globals.css` holds every colour as a token, with a light and a dark set; charts
+read the same tokens, so they follow the theme. Fonts are IBM Plex Sans and Plex Sans Condensed
+(SIL OFL), self-hosted from `public/fonts` (Latin and Latin Extended), so no request leaves the app
+for them. Guidance followed: the most important figures largest and first (F-pattern), colour only
+for status, right-aligned tabular figures in tables, softened colours in dark mode, targets of at
+least 24 px and a visible focus ring (WCAG 2.2 AA).
+
 ## Loans and documents
 
 - A loan's all-in rate is the fixed rate, or margin + the current reference rate value entered by
