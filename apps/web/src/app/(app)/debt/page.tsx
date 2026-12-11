@@ -1,4 +1,5 @@
 import { addMonths, debtService, loanBalance, today } from "@trackr/domain";
+import { SheetBlock } from "@/components/sheet-block";
 import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { requireCtx } from "@/lib/context";
@@ -28,6 +29,7 @@ export default async function DebtPage({ searchParams }: { searchParams: Promise
           <h1>{say("Loans", "Credite")}</h1>
           <p>{say("Every bank loan in one place: how much is left to pay, the next payment, and whether the bank's conditions are met. Keep the signed contract with each loan.", "Toate creditele într-un singur loc: cât mai este de plată, următoarea rată și dacă sunt respectate condițiile băncii. Păstrează contractul semnat la fiecare credit.")}</p>
         </div>
+        <SheetBlock org={ctx.orgName} sheet={say("Loans", "Credite")} locale={ctx.locale} />
         {ctx.canWrite && <Link className="btn primary" href="/debt/new">+ {say("Add a loan", "Adaugă un credit")}</Link>}
       </div>
       {sp.deleted && <div className="notice ok" role="status">{say("Loan removed.", "Credit șters.")}</div>}
@@ -45,7 +47,7 @@ export default async function DebtPage({ searchParams }: { searchParams: Promise
         </div>
       ) : (
         <>
-          <div className="kpis" style={{ marginBottom: 14, gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))" }}>
+          <div className="kpis" style={{ marginBottom: 14 }}>
             <div className="kpi"><div className="lab">{say("Left to pay", "Rest de plată")}</div><div className="val">{money(owed, ctx.currency, ctx.locale)}</div><div className="sub">{say(`${loans.length} loans`, `${loans.length} credite`)}</div></div>
             <div className="kpi"><div className="lab">{say("Due in the next 12 months", "De plătit în următoarele 12 luni")}</div><div className="val">{money(due12, ctx.currency, ctx.locale)}</div><div className="sub">{say("Principal and interest", "Principal și dobândă")}</div></div>
             <div className="kpi"><div className="lab">{say("Next payment", "Următoarea rată")}</div><div className="val">{nextDue ? money(nextDue.amount, nextDue.loan.currency, ctx.locale) : "–"}</div><div className="sub">{nextDue ? `${date(nextDue.date, ctx.locale)} · ${nextDue.loan.name}` : say("No schedule yet", "Fără grafic")}</div></div>
@@ -70,7 +72,7 @@ export default async function DebtPage({ searchParams }: { searchParams: Promise
                   <tr key={l.id}>
                     <td><Link className="link" href={`/debt/${l.id}`}><b>{l.name}</b></Link><div className="muted small">{l.lender}{l.properties.length ? ` · ${l.properties.map((p) => p.name).join(", ")}` : ""}</div></td>
                     <td className="num">{money(l.balance, l.currency, ctx.locale)}<div className="muted small">{say("of", "din")} {money(l.facility, l.currency, ctx.locale)}</div></td>
-                    <td className="num">{l.ratePct == null ? "–" : `${l.ratePct.toFixed(2)}%`}<div className="muted small">{l.rateType === "fixed" ? say("fixed", "fixă") : (l.referenceRate ?? say("variable", "variabilă"))}</div></td>
+                    <td className="num">{l.ratePct == null ? "–" : pct(l.ratePct / 100, ctx.locale, 2)}<div className="muted small">{l.rateType === "fixed" ? say("fixed", "fixă") : (l.referenceRate ?? say("variable", "variabilă"))}</div></td>
                     <td>{l.next ? <>{money(l.next.amount, l.currency, ctx.locale, { compact: false })}<div className="muted small">{date(l.next.date, ctx.locale)}</div></> : <span className="muted">{say("No schedule", "Fără grafic")}</span>}</td>
                     <td>{date(l.maturity, ctx.locale)}</td>
                     <td><HealthLabel h={l.health} locale={ctx.locale} none={l.conditions.length === 0} /></td>

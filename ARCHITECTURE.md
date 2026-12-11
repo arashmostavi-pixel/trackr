@@ -181,12 +181,13 @@ set aside:
 
 ## Visual system
 
-`apps/web/src/app/globals.css` holds every colour as a token, with a light and a dark set; charts
-read the same tokens, so they follow the theme. Fonts are IBM Plex Sans and Plex Sans Condensed
-(SIL OFL), self-hosted from `public/fonts` (Latin and Latin Extended), so no request leaves the app
-for them. Guidance followed: the most important figures largest and first (F-pattern), colour only
-for status, right-aligned tabular figures in tables, softened colours in dark mode, targets of at
-least 24 px and a visible focus ring (WCAG 2.2 AA).
+The visual world is recorded in `DESIGN.md` (tokens in `.impeccable/design.json`); product truth in
+`PRODUCT.md`. Both were produced with the Impeccable design skill, installed for this project under
+`.claude/skills/impeccable` with its agents and hooks (`.claude/settings.json`; its engine binary is
+downloaded per machine and git-ignored). Every colour is a token in `apps/web/src/app/globals.css`
+with a light and a dark set; charts read the same tokens. Archivo (SIL OFL) is self-hosted from
+`public/fonts`. Floors followed: colour only for state, right-aligned tabular figures, WCAG 2.2 AA
+contrast, 24 px targets and a visible focus ring.
 
 ## Loans and documents
 

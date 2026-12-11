@@ -1,4 +1,5 @@
 import { today } from "@trackr/domain";
+import { SheetBlock } from "@/components/sheet-block";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TickAll } from "@/components/client-bits";
@@ -41,6 +42,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           <h1>{project.name}</h1>
           <p>{[property.city, property.address].filter(Boolean).join(", ")}{project.plannedCompletion ? ` · ${say("ready", "finalizare")} ${date(project.plannedCompletion, ctx.locale)}` : ""} · {say("prices excl. VAT", "prețuri fără TVA")}</p>
         </div>
+        <SheetBlock org={ctx.orgName} sheet={project.name} locale={ctx.locale} />
         <div className="bar">
           <a className="btn" href={`/api/export/development/${id}`}>{say("Download price list", "Descarcă lista de prețuri")}</a>
           <Link className="btn" href={`/properties/${property.id}/edit`}>{say("Edit details", "Editează detaliile")}</Link>

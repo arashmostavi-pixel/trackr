@@ -51,11 +51,70 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
 
   return (
     <>
-      <div className="kpis hero" aria-label={t("overview.value")}>
-        <Kpi {...base} metricKey="gav" value={k.gav} previous={cmp((x) => x.gav)} notes={k.gavHasFallback ? [{ label: t("label.fallbackValue"), value: "" }] : undefined} />
-        <Kpi {...base} metricKey="passingRent" value={k.passingRent} previous={cmp((x) => x.passingRent)} notes={[{ label: "ERV", value: money(k.erv, cur, locale) }]} />
-        <Kpi {...base} metricKey="occPhysical" value={k.occPhysical} previous={cmp((x) => x.occPhysical)} notes={[{ label: `${num(k.letGla, locale)} / ${num(k.lettableGla, locale)} mp`, value: "" }]} />
-        <Kpi {...base} metricKey="arrears" value={k.arrears.total} previous={cmp((x) => x.arrears.total)} />
+      <div className="lead">
+        <div className="lead-main">
+        <section className="sheet">
+          <table className="schedule">
+            <caption>{locale === "ro" ? "Portofoliul pe scurt" : "Portfolio at a glance"}</caption>
+            <tbody>
+              <Kpi {...base} variant="row" metricKey="gav" value={k.gav} previous={cmp((x) => x.gav)} notes={k.gavHasFallback ? [{ label: t("label.fallbackValue"), value: "" }] : undefined} />
+              <Kpi {...base} variant="row" metricKey="passingRent" value={k.passingRent} previous={cmp((x) => x.passingRent)} notes={[{ label: "ERV", value: money(k.erv, cur, locale) }]} />
+              <Kpi {...base} variant="row" metricKey="occPhysical" value={k.occPhysical} previous={cmp((x) => x.occPhysical)} notes={[{ label: `${num(k.letGla, locale)} / ${num(k.lettableGla, locale)} mp`, value: "" }]} />
+              <Kpi {...base} variant="row" metricKey="arrears" value={k.arrears.total} previous={cmp((x) => x.arrears.total)} />
+            </tbody>
+          </table>
+        </section>
+        <section className="card">
+          <header>
+            <h3>{t("overview.noiTrend")}</h3>
+          </header>
+          <Chart
+            locale={tag} currency={cur} height={250}
+            spec={{
+              kind: "pnl", months, noi: dash.pnl.map((x) => Math.round(x.noi)), budget: dash.pnl.map((x) => (x.budgetNoi == null ? null : Math.round(x.budgetNoi))),
+              rent: dash.pnl.map((x) => Math.round(x.rent + x.serviceCharge + x.otherIncome)), opex: dash.pnl.map((x) => Math.round(x.opex)),
+              labels: { noi: t("label.noi"), budget: `${t("label.noi")} ${t("label.budget").toLowerCase()}`, rent: `${t("label.rent")} + ${t("label.serviceCharge").toLowerCase()}`, opex: t("label.opex") },
+            }}
+          />
+        </section>
+        </div>
+        <section className="sheet attention" aria-labelledby="attn-h">
+          <h3 id="attn-h">{locale === "ro" ? "De rezolvat" : "Needs attention"}</h3>
+          {(!findings || findings.length === 0) && <p className="muted" style={{ margin: 0 }}>{locale === "ro" ? "Nimic urgent acum." : "Nothing urgent right now."}</p>}
+          {findings?.slice(0, 4).map((f) => {
+            const rule = RULES.find((r) => r.key === f.ruleKey);
+            return (
+              <div className="finding" key={`${f.ruleKey}-${f.entityId}`}>
+                <div>
+                  <div className="title">
+                    <span className={`badge ${f.impactClass}`}>{t(f.impactClass === "risk" ? "insights.risks" : "insights.opportunities")}</span>{" "}
+                    {rule?.title[locale]}
+                  </div>
+                  <div className="what">
+                    {f.propertyId ? `${[propertyNames.get(f.propertyId), !maskTenants && f.subject !== propertyNames.get(f.propertyId) ? f.subject : null].filter(Boolean).join(", ")}. ` : ""}
+                    {describeFinding(f, locale, cur)}
+                  </div>
+                </div>
+                {f.impactPerYear != null && (
+                  <div className="impact">
+                    {money(f.impactPerYear, cur, locale)}
+                    <small>{t("label.perYear")}</small>
+                  </div>
+                )}
+                {insightsHref && (
+                  <div className="acts noprint">
+                    <Link className="link small" href={findingHref(f)}>{t("insights.view")}</Link>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {insightsHref && findings && findings.length > 0 && (
+            <p className="noprint" style={{ margin: "10px 0 0" }}>
+              <Link className="link" href={insightsHref}>{t("overview.allInsights")} ({findings.length})</Link>
+            </p>
+          )}
+        </section>
       </div>
 
       <h2>{t("overview.value")}</h2>
@@ -81,27 +140,14 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
         <Kpi {...base} metricKey="waultBreak" value={k.waultBreak} previous={cmp((x) => x.waultBreak)} unit={t("label.years")} />
       </div>
 
-      <div className="grid g23" style={{ marginTop: 12 }}>
-        <section className="card">
-          <header>
-            <h3>{t("overview.noiTrend")}</h3>
-          </header>
-          <Chart
-            locale={tag} currency={cur} height={250}
-            spec={{
-              kind: "pnl", months, noi: dash.pnl.map((x) => Math.round(x.noi)), budget: dash.pnl.map((x) => (x.budgetNoi == null ? null : Math.round(x.budgetNoi))),
-              rent: dash.pnl.map((x) => Math.round(x.rent + x.serviceCharge + x.otherIncome)), opex: dash.pnl.map((x) => Math.round(x.opex)),
-              labels: { noi: t("label.noi"), budget: `${t("label.noi")} ${t("label.budget").toLowerCase()}`, rent: `${t("label.rent")} + ${t("label.serviceCharge").toLowerCase()}`, opex: t("label.opex") },
-            }}
-          />
-        </section>
+      <div style={{ marginTop: 12 }}>
         <section className="card">
           <header>
             <h3>{t("overview.expiry")}</h3>
             <span className="sub">{t("overview.expiry.sub")}</span>
           </header>
           <Chart
-            locale={tag} currency={cur} height={250}
+            locale={tag} currency={cur} height={220}
             spec={{ kind: "expiry", labels: dash.expiryProfile.map((e) => e.label), expiry: dash.expiryProfile.map((e) => e.expiryPct), brk: dash.expiryProfile.map((e) => e.breakPct), names: { expiry: t("label.toExpiry"), brk: t("label.toBreak") } }}
           />
         </section>
@@ -163,7 +209,7 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
 
       <h2>{t("overview.costs")}</h2>
       <div className="grid g23">
-        <div className="kpis c3">
+        <div className="kpis">
           <Kpi {...base} metricKey="opexPerSqm" value={k.opexPerSqm} previous={cmp((x) => x.opexPerSqm)} unit={t("label.perYear")} />
           <Kpi {...base} metricKey="opexRatio" value={k.opexRatio} previous={cmp((x) => x.opexRatio)} />
           <Kpi {...base} metricKey="scRecovery" value={k.scRecovery} previous={cmp((x) => x.scRecovery)} />
@@ -172,7 +218,15 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
           <header>
             <h3>{t("overview.sectors")}</h3>
           </header>
-          <Chart locale={tag} currency={cur} height={170} spec={{ kind: "donut", items: dash.sectors.slice(0, 8).map((s) => ({ name: sectorLabel(locale, s.key), value: Math.round(s.rentAnnual) })) }} />
+          <div className="barlist">
+            {dash.sectors.slice(0, 8).map((s) => (
+              <div className="row" key={s.key}>
+                <span className="name">{sectorLabel(locale, s.key)}</span>
+                <span className="num">{pct(s.pct, locale)}</span>
+                <div className="track"><i style={{ width: `${Math.max(1, s.pct * 100)}%` }} /></div>
+              </div>
+            ))}
+          </div>
         </section>
       </div>
 
@@ -297,48 +351,6 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
           </table>
         </div>
       </section>
-
-      {findings && findings.length > 0 && (
-        <>
-          <h2>{t("overview.topInsights")}</h2>
-          <section className="card">
-            {findings.slice(0, 6).map((f) => {
-              const rule = RULES.find((r) => r.key === f.ruleKey);
-              return (
-                <div className="finding" key={`${f.ruleKey}-${f.entityId}`}>
-                  <div>
-                    <div className="title">
-                      <span className={`badge ${f.impactClass}`}>{t(f.impactClass === "risk" ? "insights.risks" : "insights.opportunities")}</span>{" "}
-                      {rule?.title[locale]}
-                      {f.propertyId && ` · ${propertyNames.get(f.propertyId) ?? ""}`}
-                      {!maskTenants && ` · ${f.subject}`}
-                    </div>
-                    <div className="what">{describeFinding(f, locale, cur)}</div>
-                  </div>
-                  <div className="impact">
-                    {f.impactPerYear == null ? "–" : money(f.impactPerYear, cur, locale)}
-                    {f.impactPerYear != null && <small>{t("label.perYear")}</small>}
-                  </div>
-                  {insightsHref && (
-                    <div className="acts noprint">
-                      <Link className="link small" href={findingHref(f)}>
-                        {t("insights.view")}
-                      </Link>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-            {insightsHref && (
-              <p className="noprint" style={{ margin: "10px 0 0" }}>
-                <Link className="link" href={insightsHref}>
-                  {t("overview.allInsights")} ({findings.length}) →
-                </Link>
-              </p>
-            )}
-          </section>
-        </>
-      )}
 
       <h2>{t("overview.properties")}</h2>
       <section className="card">

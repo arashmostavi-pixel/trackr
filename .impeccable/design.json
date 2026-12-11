@@ -1,0 +1,1061 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-11T08:31:56+00:00",
+  "title": "Design System: Trackr",
+  "extensions": {
+    "colorMeta": {
+      "drafting-film": {
+        "role": "neutral",
+        "displayName": "Drafting Film",
+        "canonical": "#e6e9ed",
+        "cssVar": "--bg",
+        "dark": "#121219",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#242527",
+          "#404245",
+          "#5f6165",
+          "#808286",
+          "#a3a5a8",
+          "#c7c9cc",
+          "#edeef0"
+        ]
+      },
+      "sheet": {
+        "role": "neutral",
+        "displayName": "Sheet",
+        "canonical": "#ffffff",
+        "cssVar": "--panel",
+        "dark": "#1a1a24",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "sheet-tint": {
+        "role": "neutral",
+        "displayName": "Sheet Tint",
+        "canonical": "#f3f5f8",
+        "cssVar": "--panel-2",
+        "dark": "#20202b",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242526",
+          "#414244",
+          "#606164",
+          "#818285",
+          "#a4a5a7",
+          "#c8c9cb",
+          "#edeef0"
+        ]
+      },
+      "drawing-ink": {
+        "role": "neutral",
+        "displayName": "Drawing Ink",
+        "canonical": "#1b1d27",
+        "cssVar": "--ink",
+        "dark": "#e6e6ee",
+        "tonalRamp": [
+          "#0a0b0f",
+          "#23252b",
+          "#40414a",
+          "#5e616c",
+          "#7f828d",
+          "#a2a4af",
+          "#c7c9d1",
+          "#eceef5"
+        ]
+      },
+      "ink-secondary": {
+        "role": "neutral",
+        "displayName": "Ink Secondary",
+        "canonical": "#474a58",
+        "cssVar": "--ink-2",
+        "dark": "#b0b0c0",
+        "tonalRamp": [
+          "#0a0b10",
+          "#23252d",
+          "#3f414c",
+          "#5d606e",
+          "#7e8290",
+          "#a1a4b1",
+          "#c6c9d3",
+          "#eceef7"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Ink Muted",
+        "canonical": "#5c5f6d",
+        "cssVar": "--ink-3",
+        "dark": "#8a8a9c",
+        "tonalRamp": [
+          "#0a0b10",
+          "#23252c",
+          "#3f414b",
+          "#5e606d",
+          "#7f828f",
+          "#a2a4b0",
+          "#c6c9d3",
+          "#eceef6"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "#c8cdd5",
+        "cssVar": "--line",
+        "dark": "#2d2d3b",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#232529",
+          "#3f4247",
+          "#5d6168",
+          "#7e8389",
+          "#a1a5ab",
+          "#c6c9ce",
+          "#eceff3"
+        ]
+      },
+      "rule-faint": {
+        "role": "neutral",
+        "displayName": "Rule Faint",
+        "canonical": "#e1e5eb",
+        "cssVar": "--line-2",
+        "dark": "#24242f",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#232528",
+          "#404246",
+          "#5e6166",
+          "#7f8388",
+          "#a2a5aa",
+          "#c7c9cd",
+          "#edeff1"
+        ]
+      },
+      "rule-strong": {
+        "role": "neutral",
+        "displayName": "Rule Strong",
+        "canonical": "#9da3ae",
+        "cssVar": "--line-3",
+        "dark": "#45455a",
+        "tonalRamp": [
+          "#090b0f",
+          "#22252b",
+          "#3e4249",
+          "#5c616b",
+          "#7d838c",
+          "#a0a5ae",
+          "#c5c9d1",
+          "#ebeff4"
+        ]
+      },
+      "diazo-rail": {
+        "role": "rail",
+        "displayName": "Diazo Rail",
+        "canonical": "#24213f",
+        "cssVar": "--nav",
+        "dark": "#0d0c16",
+        "tonalRamp": [
+          "#0a0916",
+          "#242235",
+          "#403f58",
+          "#5f5d7d",
+          "#807ea0",
+          "#a2a2bf",
+          "#c7c6df",
+          "#edecff"
+        ]
+      },
+      "rail-lettering": {
+        "role": "rail",
+        "displayName": "Rail Lettering",
+        "canonical": "#c4c1e3",
+        "cssVar": "--nav-ink",
+        "dark": "#b9b6dc",
+        "tonalRamp": [
+          "#0b0914",
+          "#242333",
+          "#413f55",
+          "#605d79",
+          "#817e9c",
+          "#a4a2bb",
+          "#c8c6dc",
+          "#eeecfe"
+        ]
+      },
+      "rail-dim": {
+        "role": "rail",
+        "displayName": "Rail Dim",
+        "canonical": "#8d89b5",
+        "cssVar": "--nav-dim",
+        "dark": "#7c79a3",
+        "tonalRamp": [
+          "#0b0918",
+          "#242238",
+          "#413e5c",
+          "#605c82",
+          "#807da5",
+          "#a3a0c4",
+          "#c7c5e3",
+          "#edecff"
+        ]
+      },
+      "rail-on": {
+        "role": "rail",
+        "displayName": "Rail On",
+        "canonical": "#39355f",
+        "cssVar": "--nav-on",
+        "dark": "#25233f",
+        "tonalRamp": [
+          "#0a0819",
+          "#23213a",
+          "#403d5e",
+          "#5e5c85",
+          "#7f7da9",
+          "#a2a0c7",
+          "#c6c5e6",
+          "#edecff"
+        ]
+      },
+      "rail-rule": {
+        "role": "rail",
+        "displayName": "Rail Rule",
+        "canonical": "#3a3660",
+        "cssVar": "--nav-line",
+        "dark": "#23213a",
+        "tonalRamp": [
+          "#0a0819",
+          "#23213a",
+          "#403d5e",
+          "#5e5c85",
+          "#7f7da9",
+          "#a2a0c7",
+          "#c6c5e6",
+          "#edecff"
+        ]
+      },
+      "diazo-violet": {
+        "role": "primary",
+        "displayName": "Diazo Violet",
+        "canonical": "#4a43a3",
+        "cssVar": "--accent",
+        "dark": "#a39df0",
+        "tonalRamp": [
+          "#090328",
+          "#201b51",
+          "#3a367d",
+          "#5753ad",
+          "#7675d3",
+          "#999ced",
+          "#c0c3fe",
+          "#ebedff"
+        ]
+      },
+      "diazo-violet-deep": {
+        "role": "primary",
+        "displayName": "Diazo Violet Deep",
+        "canonical": "#3a3486",
+        "cssVar": "--accent-2",
+        "dark": "#bbb6f6",
+        "tonalRamp": [
+          "#080525",
+          "#201d4c",
+          "#3a3877",
+          "#5756a4",
+          "#7778ca",
+          "#9a9de5",
+          "#c0c4fd",
+          "#ebedfe"
+        ]
+      },
+      "diazo-wash": {
+        "role": "primary",
+        "displayName": "Diazo Wash",
+        "canonical": "#e9e7f6",
+        "cssVar": "--accent-soft",
+        "dark": "#26244a",
+        "tonalRamp": [
+          "#0b0a0f",
+          "#25242b",
+          "#42414a",
+          "#615f6b",
+          "#82808d",
+          "#a5a3ae",
+          "#c9c8d1",
+          "#eeedf5"
+        ]
+      },
+      "diazo-violet-ink": {
+        "role": "primary",
+        "displayName": "Diazo Violet Ink",
+        "canonical": "#312c78",
+        "cssVar": "--accent-ink",
+        "dark": "#cdc9fa",
+        "tonalRamp": [
+          "#080624",
+          "#1f1e4a",
+          "#3a3a74",
+          "#5657a1",
+          "#7679c6",
+          "#999ee2",
+          "#bfc4fd",
+          "#ebedfe"
+        ]
+      },
+      "drafting-green": {
+        "role": "state",
+        "displayName": "Drafting Green",
+        "canonical": "#2c7350",
+        "cssVar": "--good",
+        "dark": "#79c29c",
+        "tonalRamp": [
+          "#001005",
+          "#032d1a",
+          "#194d34",
+          "#30704f",
+          "#539270",
+          "#7eb395",
+          "#aad5bc",
+          "#d6f8e4"
+        ]
+      },
+      "green-wash": {
+        "role": "state",
+        "displayName": "Green Wash",
+        "canonical": "#e2f0e8",
+        "cssVar": "--good-soft",
+        "dark": "#1a2e24",
+        "tonalRamp": [
+          "#080c0a",
+          "#202723",
+          "#3c443f",
+          "#59645e",
+          "#7a867f",
+          "#9ea8a2",
+          "#c3ccc7",
+          "#eaf0ec"
+        ]
+      },
+      "green-ink": {
+        "role": "state",
+        "displayName": "Green Ink",
+        "canonical": "#1d5238",
+        "cssVar": "--good-ink",
+        "dark": "#b2e0c6",
+        "tonalRamp": [
+          "#000f06",
+          "#0e2c1d",
+          "#254b37",
+          "#3e6d53",
+          "#5f8f74",
+          "#87b098",
+          "#b1d3be",
+          "#dcf6e6"
+        ]
+      },
+      "construction-red": {
+        "role": "state",
+        "displayName": "Construction Red",
+        "canonical": "#b93a29",
+        "cssVar": "--bad",
+        "dark": "#ec8c7c",
+        "tonalRamp": [
+          "#220000",
+          "#4c0200",
+          "#781b0f",
+          "#a73324",
+          "#ce5846",
+          "#eb8472",
+          "#ffb3a6",
+          "#ffe9e4"
+        ]
+      },
+      "red-wash": {
+        "role": "state",
+        "displayName": "Red Wash",
+        "canonical": "#f8e5e1",
+        "cssVar": "--bad-soft",
+        "dark": "#36201c",
+        "tonalRamp": [
+          "#0f0a08",
+          "#2b2321",
+          "#4b3f3c",
+          "#6c5d5a",
+          "#8e7e7b",
+          "#afa19e",
+          "#d2c6c4",
+          "#f5ecea"
+        ]
+      },
+      "red-ink": {
+        "role": "state",
+        "displayName": "Red Ink",
+        "canonical": "#85241a",
+        "cssVar": "--bad-ink",
+        "dark": "#f6bfb5",
+        "tonalRamp": [
+          "#200000",
+          "#460f09",
+          "#6f271e",
+          "#9b4135",
+          "#c16355",
+          "#df8c7e",
+          "#fcb5a9",
+          "#ffe9e5"
+        ]
+      },
+      "ochre": {
+        "role": "state",
+        "displayName": "Ochre",
+        "canonical": "#9a6612",
+        "cssVar": "--warn",
+        "dark": "#dcb062",
+        "tonalRamp": [
+          "#170700",
+          "#361f00",
+          "#5b3a03",
+          "#855603",
+          "#a87733",
+          "#c79c66",
+          "#e6c296",
+          "#ffebd3"
+        ]
+      },
+      "ochre-wash": {
+        "role": "state",
+        "displayName": "Ochre Wash",
+        "canonical": "#f6edd8",
+        "cssVar": "--warn-soft",
+        "dark": "#312714",
+        "tonalRamp": [
+          "#0e0b05",
+          "#29251b",
+          "#474134",
+          "#686150",
+          "#898270",
+          "#aba495",
+          "#cec9bc",
+          "#f2eee4"
+        ]
+      },
+      "ochre-ink": {
+        "role": "state",
+        "displayName": "Ochre Ink",
+        "canonical": "#6a4508",
+        "cssVar": "--warn-ink",
+        "dark": "#efd39c",
+        "tonalRamp": [
+          "#160700",
+          "#352001",
+          "#583c13",
+          "#7d5929",
+          "#a07b4a",
+          "#bf9f76",
+          "#e0c4a3",
+          "#ffebd3"
+        ]
+      },
+      "tooltip-ground": {
+        "role": "neutral",
+        "displayName": "Tooltip Ground",
+        "canonical": "#1b1d27",
+        "cssVar": "--tip-bg",
+        "dark": "#e6e6ee",
+        "tonalRamp": [
+          "#0a0b0f",
+          "#23252b",
+          "#40414a",
+          "#5e616c",
+          "#7f828d",
+          "#a2a4af",
+          "#c7c9d1",
+          "#eceef5"
+        ]
+      },
+      "tooltip-ink": {
+        "role": "neutral",
+        "displayName": "Tooltip Ink",
+        "canonical": "#f1f1f5",
+        "cssVar": "--tip-ink",
+        "dark": "#121219",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252527",
+          "#424244",
+          "#616164",
+          "#828285",
+          "#a5a5a7",
+          "#c9c9cb",
+          "#eeeef0"
+        ]
+      },
+      "unit-let": {
+        "role": "stacking-plan",
+        "displayName": "Unit Let",
+        "canonical": "#dcede3",
+        "cssVar": "--u-let",
+        "dark": "#1d3328",
+        "tonalRamp": [
+          "#070d0a",
+          "#1f2723",
+          "#3a453f",
+          "#57655d",
+          "#78867e",
+          "#9ca9a1",
+          "#c2ccc6",
+          "#e9f1ec"
+        ]
+      },
+      "unit-let-ink": {
+        "role": "stacking-plan",
+        "displayName": "Unit Let Ink",
+        "canonical": "#173f2c",
+        "cssVar": "--u-let-ink",
+        "dark": "#bfe5cf",
+        "tonalRamp": [
+          "#020f07",
+          "#142a1f",
+          "#2c493a",
+          "#466b57",
+          "#678c78",
+          "#8eae9c",
+          "#b6d1c1",
+          "#dff5e8"
+        ]
+      },
+      "unit-vacant-ink": {
+        "role": "stacking-plan",
+        "displayName": "Unit Vacant Ink",
+        "canonical": "#555866",
+        "cssVar": "--u-vacant-ink",
+        "dark": "#a6a6b8",
+        "tonalRamp": [
+          "#0a0b10",
+          "#23252c",
+          "#3f414c",
+          "#5e606e",
+          "#7e828f",
+          "#a2a4b1",
+          "#c6c9d3",
+          "#eceef6"
+        ]
+      },
+      "unit-hatch": {
+        "role": "stacking-plan",
+        "displayName": "Unit Hatch",
+        "canonical": "rgba(27, 29, 39, 0.22)",
+        "cssVar": "--u-hatch",
+        "dark": "rgba(255, 255, 255, 0.16)",
+        "tonalRamp": [
+          "#0a0b0f",
+          "#23252b",
+          "#40414a",
+          "#5e616c",
+          "#7f828d",
+          "#a2a4af",
+          "#c7c9d1",
+          "#eceef5"
+        ],
+        "note": "Translucent ink used only for hatching; ramp is the drawing-ink ramp."
+      },
+      "unit-expiring": {
+        "role": "stacking-plan",
+        "displayName": "Unit Expiring",
+        "canonical": "#f3e2b5",
+        "cssVar": "--u-exp",
+        "dark": "#3c3117",
+        "tonalRamp": [
+          "#100a00",
+          "#2c240d",
+          "#4c4123",
+          "#6e603a",
+          "#90815b",
+          "#b1a483",
+          "#d3c9ad",
+          "#f6eed8"
+        ]
+      },
+      "unit-expiring-ink": {
+        "role": "stacking-plan",
+        "displayName": "Unit Expiring Ink",
+        "canonical": "#5a3c06",
+        "cssVar": "--u-exp-ink",
+        "dark": "#f0d59e",
+        "tonalRamp": [
+          "#140800",
+          "#332106",
+          "#543d1a",
+          "#795b30",
+          "#9b7d51",
+          "#bba07b",
+          "#dcc5a7",
+          "#feecd3"
+        ]
+      },
+      "unit-under-rented": {
+        "role": "stacking-plan",
+        "displayName": "Unit Under Rented",
+        "canonical": "#e2dff4",
+        "cssVar": "--u-under",
+        "dark": "#2a2850",
+        "tonalRamp": [
+          "#0b0a11",
+          "#25242d",
+          "#42404d",
+          "#615f6f",
+          "#828091",
+          "#a5a3b2",
+          "#c9c7d4",
+          "#eeedf7"
+        ]
+      },
+      "unit-under-rented-ink": {
+        "role": "stacking-plan",
+        "displayName": "Unit Under Rented Ink",
+        "canonical": "#2f2a73",
+        "cssVar": "--u-under-ink",
+        "dark": "#d4d0fb",
+        "tonalRamp": [
+          "#080623",
+          "#1f1e49",
+          "#3a3a73",
+          "#57589f",
+          "#7679c4",
+          "#9a9ee0",
+          "#bfc4fb",
+          "#ebedff"
+        ]
+      },
+      "unit-arrears": {
+        "role": "stacking-plan",
+        "displayName": "Unit Arrears",
+        "canonical": "#f2cdc6",
+        "cssVar": "--u-arr",
+        "dark": "#46261f",
+        "tonalRamp": [
+          "#130806",
+          "#31201d",
+          "#533b37",
+          "#765954",
+          "#997a74",
+          "#b99e99",
+          "#dac3bf",
+          "#fceae6"
+        ]
+      },
+      "unit-arrears-ink": {
+        "role": "stacking-plan",
+        "displayName": "Unit Arrears Ink",
+        "canonical": "#6e1d13",
+        "cssVar": "--u-arr-ink",
+        "dark": "#f6c3b9",
+        "tonalRamp": [
+          "#1e0100",
+          "#42140d",
+          "#6a2c23",
+          "#94473b",
+          "#ba685b",
+          "#d89083",
+          "#f5b8ad",
+          "#ffe9e5"
+        ]
+      },
+      "unit-not-lettable": {
+        "role": "stacking-plan",
+        "displayName": "Unit Not Lettable",
+        "canonical": "#eaedf1",
+        "cssVar": "--u-nl",
+        "dark": "#16161e",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#242527",
+          "#404245",
+          "#5f6165",
+          "#808286",
+          "#a3a5a8",
+          "#c7c9cc",
+          "#edeef0"
+        ]
+      },
+      "unit-not-lettable-ink": {
+        "role": "stacking-plan",
+        "displayName": "Unit Not Lettable Ink",
+        "canonical": "#8a8d97",
+        "cssVar": "--u-nl-ink",
+        "dark": "#6a6a7c",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#23252a",
+          "#404249",
+          "#5e616a",
+          "#7f828b",
+          "#a2a5ad",
+          "#c7c9d0",
+          "#edeef4"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page title, one per page; 25px under 860px."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section headings (h2) and empty-state headings."
+      },
+      "figure-head": {
+        "displayName": "Figure Head",
+        "purpose": "Headline figures in emphasised schedules and single big numbers."
+      },
+      "figure-lead": {
+        "displayName": "Figure Lead",
+        "purpose": "The overview's headline schedule; 22px under 860px."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Every other schedule figure."
+      },
+      "title-block-value": {
+        "displayName": "Title Block Value",
+        "purpose": "Title-block cell values, schedule captions, the Needs attention heading."
+      },
+      "title-block-label": {
+        "displayName": "Title Block Label",
+        "purpose": "Title-block cell labels, in Ink Muted."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card headings (h3) at normal width."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "All reading text, measure 75ch."
+      },
+      "table": {
+        "displayName": "Table",
+        "purpose": "Table body text."
+      },
+      "table-head": {
+        "displayName": "Table Head",
+        "purpose": "Table column heads on a 1.5px ink rule."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels, comparison lines, notes, breadcrumbs, legends."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "IBANs, share links and recovery codes only."
+      }
+    },
+    "fontVariation": {
+      "narrow": {
+        "cssVar": "--narrow",
+        "value": "76%",
+        "purpose": "font-stretch for title-block lettering: headings, title-block cells, table heads, figures."
+      },
+      "reading": {
+        "value": "100%",
+        "purpose": "font-stretch for all reading text."
+      },
+      "source": "apps/web/public/fonts (Archivo variable, wdth 62-125, wght 100-900, OFL)"
+    },
+    "themes": {
+      "light": ":root",
+      "dark": ":root[data-theme=\"dark\"], and :root[data-theme=\"system\"] under prefers-color-scheme: dark",
+      "print": "Always light: #fff ground, #1b1d27 ink, 10.5px body, A4 landscape, 11mm margins"
+    },
+    "dataColors": {
+      "purpose": "Chart series and flows read from CSS by chart.tsx; diazo violets and ink greys only. The arrears-ageing ramp is a severity scale and runs ochre to red.",
+      "light": {
+        "--c-1": "#4a43a3",
+        "--c-2": "#8c86d4",
+        "--c-3": "#2e2b5f",
+        "--c-4": "#6d67bf",
+        "--c-5": "#5c6170",
+        "--c-6": "#b3afe6",
+        "--c-7": "#8d92a0",
+        "--c-8": "#3d4152",
+        "--c-rent": "#cfcbee",
+        "--c-opex": "#d2d6dd",
+        "--c-in": "#cfcbee",
+        "--c-debt": "#8c86d4",
+        "--c-capex": "#aeb3bd",
+        "--c-brk": "#a9a3df",
+        "--a-1": "#d6b45d",
+        "--a-2": "#c98536",
+        "--a-3": "#ba5a37",
+        "--a-4": "#9c2c1f",
+        "--wall": "#1b1d27",
+        "--u-vacant": "#ffffff"
+      },
+      "dark": {
+        "--c-1": "#a39df0",
+        "--c-2": "#7b75c9",
+        "--c-3": "#d4d1fa",
+        "--c-4": "#8f89e0",
+        "--c-5": "#9a9fb0",
+        "--c-6": "#5e58a8",
+        "--c-7": "#6c7080",
+        "--c-8": "#c4c6d0",
+        "--c-rent": "#5f59b0",
+        "--c-opex": "#4a4d5c",
+        "--c-in": "#5f59b0",
+        "--c-debt": "#8f89e0",
+        "--c-capex": "#6c7080",
+        "--c-brk": "#7b75c9",
+        "--a-1": "#c9a85a",
+        "--a-2": "#d18b48",
+        "--a-3": "#d66e52",
+        "--a-4": "#ec8c7c",
+        "--wall": "#8f8fa8",
+        "--u-vacant": "#1a1a24"
+      }
+    },
+    "ruling": [
+      {
+        "name": "rule-faint",
+        "value": "1px solid var(--line-2)",
+        "purpose": "Between table body rows."
+      },
+      {
+        "name": "rule",
+        "value": "1px solid var(--line)",
+        "purpose": "Between schedule rows and findings."
+      },
+      {
+        "name": "rule-strong",
+        "value": "1px solid var(--line-3)",
+        "purpose": "Sheet edges, field borders, dashed empty and drop zones."
+      },
+      {
+        "name": "rule-ink",
+        "value": "1.5px solid var(--ink)",
+        "purpose": "Title block, table heads and totals, first schedule row, emphasised schedules, tab strip, attention heading."
+      },
+      {
+        "name": "ground-line",
+        "value": "3px var(--wall)",
+        "purpose": "Under the stacking plan."
+      }
+    ],
+    "hatching": {
+      "value": "repeating-linear-gradient(135deg, transparent 0 6px, var(--u-hatch) 6px 7px)",
+      "purpose": "Empty schedule cells (at 70% opacity) and vacant units."
+    },
+    "shadows": [
+      {
+        "name": "none",
+        "value": "none",
+        "purpose": "Trackr has no shadows (--shadow: none); depth comes from tonal layering and rule weight."
+      }
+    ],
+    "motion": [
+      {
+        "name": "control-feedback",
+        "value": "background-color 0.15s ease-out, color 0.15s ease-out",
+        "purpose": "Button hover and active."
+      },
+      {
+        "name": "tooltip-fade",
+        "value": "opacity 0.12s",
+        "purpose": "Definition tooltip appearing on hover or focus."
+      },
+      {
+        "name": "charts",
+        "value": "animation: false",
+        "purpose": "Charts draw instantly."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "transition: none; animation: none",
+        "purpose": "All motion removed under prefers-reduced-motion: reduce."
+      }
+    ],
+    "focus": [
+      {
+        "name": "focus-ring",
+        "value": "2px solid var(--accent), offset 2px",
+        "purpose": "Default focus-visible."
+      },
+      {
+        "name": "field-focus",
+        "value": "2px solid var(--accent), offset 0, border var(--accent)",
+        "purpose": "Inputs, selects, textareas."
+      },
+      {
+        "name": "rail-focus",
+        "value": "2px solid #fff",
+        "purpose": "Focus inside the diazo rail."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "lead-stack",
+        "value": "1200px",
+        "purpose": "Overview lead becomes one column."
+      },
+      {
+        "name": "grid-stack",
+        "value": "1100px",
+        "purpose": "g3 and g23 stack; title block becomes a two-column grid, actions on a full-width last row."
+      },
+      {
+        "name": "mobile",
+        "value": "860px",
+        "purpose": "Rail becomes a sticky top bar with scrolling links; all grids one column; schedule rows reflow; h1 25px."
+      },
+      {
+        "name": "print",
+        "value": "print",
+        "purpose": "A4 landscape board pack without rail, controls or tooltips."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Title Block (cartuș)",
+      "kind": "custom",
+      "refersTo": "title-block",
+      "description": "The page's context ruled like a drawing's corner: owner, sheet, date, comparison, then Apply / Excel / Print.",
+      "html": "<form class=\"ds-tb\" onsubmit=\"return false\"><div class=\"ds-tb-cell ds-tb-wide\"><span class=\"ds-tb-lab\">Owner</span><span class=\"ds-tb-val\">Carpathia Estates (demo)</span></div><div class=\"ds-tb-cell ds-tb-wide\"><span class=\"ds-tb-lab\">Sheet</span><span class=\"ds-tb-val\">Portfolio overview</span></div><label class=\"ds-tb-cell\"><span class=\"ds-tb-lab\">As of</span><input class=\"ds-tb-in\" type=\"date\" value=\"2026-12-11\"></label><label class=\"ds-tb-cell\"><span class=\"ds-tb-lab\">Compared with</span><select class=\"ds-tb-in\"><option>Year on year</option><option>Quarter on quarter</option></select></label><div class=\"ds-tb-cell ds-tb-acts\"><button class=\"ds-btn\" type=\"submit\">Apply</button><button class=\"ds-btn\" type=\"button\">Excel</button><button class=\"ds-btn\" type=\"button\">Print / PDF</button></div></form>",
+      "css": ".ds-btn { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 540; border: 1px solid var(--ink, #1b1d27); background: var(--panel, #ffffff); color: var(--ink, #1b1d27); border-radius: 2px; padding: 6px 13px; min-height: 34px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; transition: background-color 0.15s ease-out, color 0.15s ease-out; } .ds-btn:hover { background: var(--panel-2, #f3f5f8); } .ds-btn:active { background: var(--line-2, #e1e5eb); } .ds-btn:focus-visible { outline: 2px solid var(--accent, #4a43a3); outline-offset: 2px; } .ds-btn:disabled { opacity: 0.5; cursor: not-allowed; } .ds-tb { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; display: inline-grid; grid-auto-flow: column; border: 1.5px solid var(--ink, #1b1d27); background: var(--panel, #ffffff); color: var(--ink, #1b1d27); } .ds-tb-cell { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 5px 10px 6px; border-left: 1px solid var(--ink, #1b1d27); min-width: 0; } .ds-tb-cell:first-child { border-left: 0; } .ds-tb-wide { max-width: 230px; } .ds-tb-lab { font-stretch: 76%; font-variation-settings: 'wdth' 76; font-size: 11.5px; font-weight: 560; line-height: 1.2; color: var(--ink-3, #5c5f6d); } .ds-tb-val, .ds-tb-in { font-stretch: 76%; font-variation-settings: 'wdth' 76; font-family: inherit; font-size: 15px; font-weight: 620; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: inherit; } .ds-tb-in { border: 0; padding: 0; min-height: 26px; background: transparent; } .ds-tb-in:focus-visible { outline: 2px solid var(--accent, #4a43a3); outline-offset: 2px; } .ds-tb-acts { flex-direction: row; align-items: center; gap: 6px; padding: 6px 8px; }"
+    },
+    {
+      "name": "Headline Schedule",
+      "kind": "card",
+      "refersTo": "schedule-row",
+      "description": "Headline figures as a ruled schedule: label with definition, figure, change against the comparison date.",
+      "html": "<section class=\"ds-sheet\"><table class=\"ds-sch\"><caption>Portfolio at a glance</caption><tbody><tr><th scope=\"row\">Gross asset value</th><td class=\"ds-sch-val\">91.85 M<small>EUR</small></td><td class=\"ds-sch-sub\"><b class=\"ds-up\">+30.0%</b> vs 11 Dec 2025</td></tr><tr><th scope=\"row\">Passing rent</th><td class=\"ds-sch-val\">5.54 M<small>EUR</small></td><td class=\"ds-sch-sub\"><b class=\"ds-up\">+7.5%</b> vs 11 Dec 2025</td></tr><tr><th scope=\"row\">Arrears</th><td class=\"ds-sch-val\">314.73 K<small>EUR</small></td><td class=\"ds-sch-sub\"><b class=\"ds-down\">+12.1%</b> vs 11 Dec 2025</td></tr></tbody></table></section>",
+      "css": ".ds-sheet { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; font-size: 14px; line-height: 1.5; background: var(--panel, #ffffff); color: var(--ink, #1b1d27); border: 1px solid var(--line-3, #9da3ae); border-radius: 2px; padding: 16px 18px; } .ds-sch { width: 100%; border-collapse: collapse; } .ds-sch caption { text-align: left; font-stretch: 76%; font-variation-settings: 'wdth' 76; font-size: 15px; font-weight: 620; padding: 0 0 8px; } .ds-sch th, .ds-sch td { padding: 11px 0; border-top: 1px solid var(--line, #c8cdd5); vertical-align: baseline; } .ds-sch tr:first-child th, .ds-sch tr:first-child td { border-top: 1.5px solid var(--ink, #1b1d27); } .ds-sch th { text-align: left; font-weight: 500; color: var(--ink-2, #474a58); padding-right: 12px; width: 36%; } .ds-sch-val { text-align: right; font-stretch: 76%; font-variation-settings: 'wdth' 76; font-size: 27px; font-weight: 640; line-height: 1.1; white-space: nowrap; padding-right: 16px; } .ds-sch-val small { font-stretch: 100%; font-variation-settings: normal; font-size: 12.5px; font-weight: 400; color: var(--ink-3, #5c5f6d); margin-left: 4px; } .ds-sch-sub { font-size: 12.5px; color: var(--ink-3, #5c5f6d); } .ds-up { color: var(--good, #2c7350); font-weight: 600; } .ds-down { color: var(--bad, #b93a29); font-weight: 600; }"
+    },
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "The standard action: outlined in ink on the sheet.",
+      "html": "<button class=\"ds-btn\" type=\"button\">Apply</button>",
+      "css": ".ds-btn { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 540; border: 1px solid var(--ink, #1b1d27); background: var(--panel, #ffffff); color: var(--ink, #1b1d27); border-radius: 2px; padding: 6px 13px; min-height: 34px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; transition: background-color 0.15s ease-out, color 0.15s ease-out; } .ds-btn:hover { background: var(--panel-2, #f3f5f8); } .ds-btn:active { background: var(--line-2, #e1e5eb); } .ds-btn:focus-visible { outline: 2px solid var(--accent, #4a43a3); outline-offset: 2px; } .ds-btn:disabled { opacity: 0.5; cursor: not-allowed; }"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one primary action in a form: diazo violet fill.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Save changes</button>",
+      "css": ".ds-btn-primary { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600; border: 1px solid var(--accent, #4a43a3); background: var(--accent, #4a43a3); color: #ffffff; border-radius: 2px; padding: 6px 13px; min-height: 34px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; transition: background-color 0.15s ease-out, color 0.15s ease-out; } .ds-btn-primary:hover { background: var(--accent-2, #3a3486); border-color: var(--accent-2, #3a3486); } .ds-btn-primary:active { background: var(--accent-ink, #312c78); } .ds-btn-primary:focus-visible { outline: 2px solid var(--accent, #4a43a3); outline-offset: 2px; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Destructive actions: construction red text and outline.",
+      "html": "<button class=\"ds-btn-danger\" type=\"button\">Delete unit</button>",
+      "css": ".ds-btn-danger { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 540; border: 1px solid var(--bad, #b93a29); background: var(--panel, #ffffff); color: var(--bad, #b93a29); border-radius: 2px; padding: 6px 13px; min-height: 34px; cursor: pointer; transition: background-color 0.15s ease-out; } .ds-btn-danger:hover { background: var(--panel-2, #f3f5f8); } .ds-btn-danger:active { background: var(--line-2, #e1e5eb); } .ds-btn-danger:focus-visible { outline: 2px solid var(--accent, #4a43a3); outline-offset: 2px; }"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "A labelled text input: ruled box, violet focus.",
+      "html": "<label class=\"ds-field\"><span>Monthly rent (EUR)</span><input type=\"text\" placeholder=\"e.g. 4 250\"></label>",
+      "css": ".ds-field { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; display: grid; gap: 5px; font-size: 14px; color: var(--ink, #1b1d27); max-width: 280px; } .ds-field > span { font-size: 12.5px; font-weight: 540; color: var(--ink-2, #474a58); } .ds-field input { font: inherit; color: inherit; border: 1px solid var(--line-3, #9da3ae); border-radius: 2px; padding: 6px 9px; min-height: 36px; background: var(--field, #ffffff); } .ds-field input::placeholder { color: var(--ink-3, #5c5f6d); } .ds-field input:hover { border-color: var(--ink-3, #5c5f6d); } .ds-field input:focus-visible { outline: 2px solid var(--accent, #4a43a3); outline-offset: 0; border-color: var(--accent, #4a43a3); }"
+    },
+    {
+      "name": "Navigation Rail",
+      "kind": "nav",
+      "refersTo": "nav-rail",
+      "description": "Deep diazo-ink rail with pale lettering, grouped links and a current-page marker.",
+      "html": "<nav class=\"ds-rail\" aria-label=\"Main\"><div class=\"ds-brand\">Trackr</div><a href=\"#\" class=\"ds-on\" aria-current=\"page\"><svg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z\"/></svg> Portfolio</a><a href=\"#\"><svg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01M9 13h.01M15 13h.01\"/></svg> Properties</a><div class=\"ds-grp\">Money</div><a href=\"#\"><svg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 10h18M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18M12 3l9 5H3z\"/></svg> Loans</a></nav>",
+      "css": ".ds-rail { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; width: 224px; background: var(--nav, #24213f); color: var(--nav-ink, #c4c1e3); padding: 22px 12px 18px; display: grid; gap: 2px; font-size: 14px; } .ds-brand { color: #ffffff; font-stretch: 76%; font-variation-settings: 'wdth' 76; font-weight: 660; font-size: 21px; padding: 0 10px 22px; letter-spacing: 0.01em; } .ds-grp { font-size: 12px; font-weight: 500; color: var(--nav-dim, #8d89b5); padding: 18px 10px 5px; } .ds-rail a { display: flex; align-items: center; gap: 11px; padding: 7px 10px; min-height: 36px; border-radius: 2px; color: var(--nav-ink, #c4c1e3); font-weight: 480; text-decoration: none; } .ds-rail a svg { flex: none; opacity: 0.8; } .ds-rail a:hover { background: rgba(255, 255, 255, 0.07); color: #ffffff; } .ds-rail a:active { background: var(--nav-on, #39355f); } .ds-rail a:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; } .ds-rail a.ds-on { background: var(--nav-on, #39355f); color: #ffffff; font-weight: 600; outline: 1px solid rgba(196, 193, 227, 0.3); outline-offset: -1px; } .ds-rail a.ds-on svg { opacity: 1; }"
+    },
+    {
+      "name": "Needs Attention Finding",
+      "kind": "card",
+      "refersTo": "badge-risk",
+      "description": "One thing to act on: state badge, plain-language description, yearly impact, and an Open link.",
+      "html": "<section class=\"ds-attn\"><h3>Needs attention</h3><div class=\"ds-finding\"><div><div class=\"ds-ftitle\"><span class=\"ds-badge ds-risk\">Risk</span> Covenant headroom is thin</div><div class=\"ds-what\">ICR is 2.13x against a floor of 2.00x: headroom 6.3%.</div></div><div class=\"ds-acts\"><a href=\"#\">Open</a></div></div><div class=\"ds-finding\"><div><div class=\"ds-ftitle\"><span class=\"ds-badge ds-opp\">Opportunity</span> Operating costs above similar properties</div><div class=\"ds-what\">46.3 EUR/sqm a year against a median of 1.9 EUR/sqm.</div></div><div class=\"ds-impact\">363.66 K EUR<small>/ year</small></div><div class=\"ds-acts\"><a href=\"#\">Open</a></div></div></section>",
+      "css": ".ds-attn { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; font-size: 14px; line-height: 1.5; background: var(--panel, #ffffff); color: var(--ink, #1b1d27); border: 1px solid var(--line-3, #9da3ae); border-radius: 2px; padding: 16px 18px; max-width: 520px; } .ds-attn h3 { margin: 0 0 2px; font-stretch: 76%; font-variation-settings: 'wdth' 76; font-size: 15px; font-weight: 620; padding-bottom: 8px; border-bottom: 1.5px solid var(--ink, #1b1d27); } .ds-finding { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 18px; padding: 11px 0; border-bottom: 1px solid var(--line, #c8cdd5); } .ds-finding:last-child { border-bottom: 0; } .ds-ftitle { font-weight: 600; } .ds-what { color: var(--ink-2, #474a58); margin-top: 3px; } .ds-impact { font-stretch: 76%; font-variation-settings: 'wdth' 76; font-size: 16px; font-weight: 640; text-align: right; white-space: nowrap; } .ds-impact small { display: block; font-stretch: 100%; font-variation-settings: normal; font-size: 12px; font-weight: 400; color: var(--ink-3, #5c5f6d); } .ds-acts { grid-column: 1 / -1; font-size: 12.5px; } .ds-acts a { color: var(--accent, #4a43a3); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; } .ds-acts a:hover { text-decoration-color: currentColor; } .ds-acts a:active { color: var(--accent-2, #3a3486); } .ds-acts a:focus-visible { outline: 2px solid var(--accent, #4a43a3); outline-offset: 2px; } .ds-badge { display: inline-block; padding: 1px 7px; border-radius: 2px; font-size: 12px; font-weight: 540; white-space: nowrap; } .ds-risk { background: var(--bad-soft, #f8e5e1); color: var(--bad-ink, #85241a); } .ds-opp { background: var(--good-soft, #e2f0e8); color: var(--good-ink, #1d5238); }"
+    },
+    {
+      "name": "Stacking Plan",
+      "kind": "custom",
+      "refersTo": "unit-let",
+      "description": "Signature: a building section in ink, units filled by state, vacant units hatched, the selected unit outlined in violet.",
+      "html": "<div class=\"ds-stack\"><div class=\"ds-floor\"><div class=\"ds-flab\">Floor 2</div><div class=\"ds-units\"><button class=\"ds-u ds-let\" type=\"button\"><b>201</b><span>Beta Retail</span></button><button class=\"ds-u ds-vacant\" type=\"button\"><b>202</b><span>Vacant</span></button><button class=\"ds-u ds-exp\" type=\"button\"><b>203</b><span>Expiring</span></button></div></div><div class=\"ds-floor\"><div class=\"ds-flab\">Ground</div><div class=\"ds-units\"><button class=\"ds-u ds-arr ds-sel\" type=\"button\"><b>001</b><span>In arrears</span></button><button class=\"ds-u ds-under\" type=\"button\"><b>002</b><span>Under-rented</span></button></div></div></div>",
+      "css": ".ds-stack { font-family: Archivo, ui-sans-serif, system-ui, sans-serif; font-variant-numeric: tabular-nums; display: grid; padding-bottom: 14px; max-width: 560px; color: var(--ink, #1b1d27); } .ds-stack::after { content: ''; display: block; height: 3px; background: var(--wall, #1b1d27); margin-left: 100px; } .ds-floor { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; } .ds-flab { font-stretch: 76%; font-variation-settings: 'wdth' 76; font-size: 13px; font-weight: 560; color: var(--ink-2, #474a58); display: flex; align-items: center; justify-content: flex-end; padding-right: 4px; } .ds-units { display: flex; min-height: 50px; border: 1.5px solid var(--wall, #1b1d27); border-bottom-width: 0; background: var(--panel, #ffffff); } .ds-floor:last-child .ds-units { border-bottom-width: 0; } .ds-u { flex: 1 1 0; min-width: 24px; padding: 6px 8px; font: inherit; font-size: 12px; line-height: 1.3; text-align: left; border: 0; border-left: 1px solid var(--wall, #1b1d27); display: flex; flex-direction: column; justify-content: center; cursor: pointer; position: relative; } .ds-u:first-child { border-left: 0; } .ds-u b { font-stretch: 76%; font-variation-settings: 'wdth' 76; font-weight: 660; font-size: 13.5px; } .ds-u:hover { filter: brightness(0.96); } .ds-u:active { filter: brightness(0.92); } .ds-u:focus-visible { outline: 2px solid var(--accent, #4a43a3); outline-offset: -3px; z-index: 1; } .ds-u.ds-sel { outline: 2.5px solid var(--accent, #4a43a3); outline-offset: -3px; z-index: 1; } .ds-let { background: var(--u-let, #dcede3); color: var(--u-let-ink, #173f2c); } .ds-vacant { background-color: var(--u-vacant, #ffffff); color: var(--u-vacant-ink, #555866); background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--u-hatch, rgba(27, 29, 39, 0.22)) 6px 7px); } .ds-exp { background: var(--u-exp, #f3e2b5); color: var(--u-exp-ink, #5a3c06); } .ds-under { background: var(--u-under, #e2dff4); color: var(--u-under-ink, #2f2a73); } .ds-arr { background: var(--u-arr, #f2cdc6); color: var(--u-arr-ink, #6e1d13); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Drawing Sheet",
+    "overview": "Every Trackr screen is a drawing sheet for the owner's buildings. The page ground is drafting film (cool pale grey); content sits on white sheets ruled with thin ink lines; and each page states its context (owner, sheet, date, comparison) in a title block (cartuș) in the top right corner, as a real plan does. The owner reads the title block to learn what date and comparison the sheet shows, then reads the figures, then what needs attention. The navigation rail is printed in deep diazo ink, and diazo violet is the one colour for selection, links and primary actions.\n\nThe system is calm and exact rather than decorative. Hierarchy comes from the weight of ruled lines, the narrow lettering of headings and figures, and the size of the figures. There are no shadows and no gradients. Corners are near-square. Red, ochre and green appear only when something has a state (a problem, something to watch, something healthy), never as decoration or as chart series. Empty space is hatched, the way a drawing marks it.\n\nTrackr deliberately rejects two looks: the white-card SaaS dashboard with a blue accent, and the dark trading terminal. Dark mode is the same sheet at night (graphite-violet ground, softened state colours), not a terminal.",
+    "keyCharacteristics": [
+      "Drafting-film ground, white sheets, 1px ink rules; no shadows.",
+      "A ruled title block on every page, holding the page's context and its Apply / Excel / Print actions.",
+      "Archivo throughout: normal width for reading, narrow width (76%) for headings, title-block lettering and figures; tabular digits everywhere.",
+      "Diazo violet for selection, links, focus and primary actions only.",
+      "Red, ochre and green for state only.",
+      "Hatching marks empty cells and vacant units."
+    ],
+    "rules": [
+      {
+        "name": "The State-Only Rule",
+        "body": "Construction red, ochre and drafting green mean a state and nothing else. Chart series are drawn in diazo violets and ink greys; the arrears-ageing ramp, which is itself a severity scale, is the one chart that runs ochre to red.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Violet Rule",
+        "body": "Diazo violet is the only accent. Full-strength violet as text, fill, outline or underline means selected, clickable, focused or the primary action. Its washes and tints also carry data (chart series, the under-rented state, info badges), so a violet wash alone never signals interactivity.",
+        "section": "colors"
+      },
+      {
+        "name": "The Lettering Rule",
+        "body": "Narrow width is for lettering, not reading: headings, title-block cells, table heads and figures. Sentences, descriptions and form labels stay at normal width.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "Digits are tabular everywhere (set on `body`) and figures are right-aligned, so columns of numbers line up like a schedule.",
+        "section": "typography"
+      },
+      {
+        "name": "The Ink Weight Rule",
+        "body": "Hierarchy is drawn with line weight: 1px Rule Faint between table rows, 1px Rule between schedule rows, 1px Rule Strong for sheet edges and fields, 1.5px Drawing Ink for the title block, table heads and footers, the first row of a schedule and emphasised schedules, and 3px for the ground line of the stacking plan. Never add a shadow to lift something; draw a heavier line.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Hatching Rule",
+        "body": "Empty space on a sheet is hatched, never left as a blank card or filled with a placeholder.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do put every page's context (owner, sheet, date, comparison) in the title block, with its actions as the block's last cell.",
+      "Do set headings, title-block cells, table heads and figures in Archivo at narrow width (76%), and keep reading text at normal width.",
+      "Do separate and rank things with ruled lines: 1px Rule or Rule Faint inside a sheet, 1.5px Drawing Ink for heads, totals and the title block.",
+      "Do keep corners at 2px (0px for the title block, bars and the stacking plan).",
+      "Do keep full-strength Diazo Violet (#4a43a3) for selection, links, focus and primary actions; use its washes and tints for data.",
+      "Do hatch empty space (135°, 1px every 7px) instead of leaving a blank cell.",
+      "Do give every metric label its definition tooltip, and right-align figures with tabular digits.",
+      "Do keep Ink Muted (#5c5f6d) text on the white sheet, where it reads at about 5:1; on the drafting film it drops to about 4.2:1."
+    ],
+    "donts": [
+      "Don't build the white-card SaaS dashboard with a blue accent, or the dark trading terminal.",
+      "Don't use shadows, glows or blur to lift anything; Trackr has none.",
+      "Don't use Construction Red, Ochre or Drafting Green for decoration, branding or chart series.",
+      "Don't add a second accent colour or a gradient.",
+      "Don't set sentences or form labels at narrow width.",
+      "Don't round corners beyond 2px, or make anything a pill.",
+      "Don't present figures as a grid of separate tiles; set them as rows of a ruled schedule."
+    ]
+  }
+}

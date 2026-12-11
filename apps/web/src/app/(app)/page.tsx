@@ -23,12 +23,9 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <div className="top">
-        <div>
-          <div className="crumbs">{ctx.orgName}</div>
-          <h1>{t("overview.title")}</h1>
-        </div>
+        <h1>{t("overview.title")}</h1>
         <div className="grow" />
-        <PeriodBar period={period} locale={ctx.locale} action="/" excelHref={`/api/export/portfolio?${qs}`} />
+        <PeriodBar period={period} locale={ctx.locale} action="/" excelHref={`/api/export/portfolio?${qs}`} org={ctx.orgName} sheet={t("overview.title")} />
       </div>
       <div className="print-only muted">
         {ctx.orgName} · {t("period.asOf")} {date(period.asOf, ctx.locale)}

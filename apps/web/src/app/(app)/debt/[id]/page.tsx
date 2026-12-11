@@ -1,4 +1,5 @@
 import { today } from "@trackr/domain";
+import { SheetBlock } from "@/components/sheet-block";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Chart } from "@/components/chart";
@@ -43,6 +44,7 @@ export default async function LoanPage({ params, searchParams }: { params: Promi
           <h1>{loan.name}</h1>
           <p>{loan.lender}{loan.properties.length ? ` · ${say("secured on", "garantat cu")} ${loan.properties.map((p) => p.name).join(", ")}` : ""}</p>
         </div>
+        <SheetBlock org={ctx.orgName} sheet={loan.name} locale={ctx.locale} />
         {ctx.canWrite && (
           <div className="bar">
             <Link className="btn" href={`/debt/${id}/edit`}>{say("Edit", "Editează")}</Link>
@@ -64,7 +66,7 @@ export default async function LoanPage({ params, searchParams }: { params: Promi
           <dl className="facts">
             <div><dt>{say("Next payment", "Următoarea rată")}</dt><dd>{loan.next ? `${exact(loan.next.amount)} · ${date(loan.next.date, ctx.locale)}` : "–"}</dd></div>
             <div><dt>{say("Due in 12 months", "De plată în 12 luni")}</dt><dd>{m(loan.next12)}</dd></div>
-            <div><dt>{say("Interest rate today", "Dobânda azi")}</dt><dd>{loan.ratePct == null ? "–" : `${loan.ratePct.toFixed(2)}%`} <span className="muted small">{loan.rateType === "fixed" ? say("fixed", "fixă") : `${loan.referenceRate ?? ""} ${loan.baseRatePct ?? "?"}% + ${loan.marginPct ?? "?"}%`}</span></dd></div>
+            <div><dt>{say("Interest rate today", "Dobânda azi")}</dt><dd>{loan.ratePct == null ? "–" : pct(loan.ratePct / 100, ctx.locale, 2)} <span className="muted small">{loan.rateType === "fixed" ? say("fixed", "fixă") : `${loan.referenceRate ?? ""} ${loan.baseRatePct ?? "?"}% + ${loan.marginPct ?? "?"}%`}</span></dd></div>
             <div><dt>{say("Final repayment", "Ultima rată")}</dt><dd>{date(loan.maturity, ctx.locale)}</dd></div>
             <div><dt>{say("Signed", "Semnat")}</dt><dd>{date(loan.signedOn, ctx.locale)}</dd></div>
             <div><dt>{say("Repaid", "Rambursare")}</dt><dd>{{ annuity: say("Equal payments", "Rate egale"), linear: say("Equal principal", "Principal egal"), bullet: say("All at the end", "La final"), custom: say("Bank's schedule", "Graficul băncii") }[loan.amortisation] ?? loan.amortisation} · {{ 1: say("monthly", "lunar"), 3: say("quarterly", "trimestrial"), 6: say("6-monthly", "semestrial"), 12: say("yearly", "anual") }[loan.frequency] ?? ""}</dd></div>

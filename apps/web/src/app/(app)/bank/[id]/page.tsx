@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { SheetBlock } from "@/components/sheet-block";
 import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/components/client-bits";
 import { formatIban, loadMatching, SURE } from "@/lib/bank";
 import { inOrg, requireCtx } from "@/lib/context";
-import { date, money } from "@/lib/format";
+import { date, money, monthLabel } from "@/lib/format";
 import { sayer } from "@/lib/i18n";
 import { uploadAction } from "../../import/actions";
 import { confirmMatchesAction, deleteAccountAction, ignoreTxAction, matchToTenantAction, rejectMatchAction, renameAccountAction, unmatchAction } from "../actions";
@@ -26,7 +27,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
     const amt = { exact: say("exact amount of one invoice", "suma exactă a unei facturi"), month: say("exact amount of a month's invoices", "suma exactă a facturilor unei luni"), oldest_first: say("covers the oldest invoices exactly", "acoperă exact cele mai vechi facturi"), partial: say("pays part of the rent", "plătește o parte din chirie"), overpaid: say("more than is owed", "mai mult decât datorează") }[fit];
     return `${who} · ${amt}`;
   };
-  const period = (chargeId: string) => chargeInfo.get(chargeId)?.periodFrom.slice(0, 7) ?? "";
+  const period = (chargeId: string) => { const p = chargeInfo.get(chargeId)?.periodFrom; return p ? monthLabel(p.slice(0, 7), ctx.locale) : ""; };
   const back = (q = "") => `/bank/${id}${q}`;
 
   return (
@@ -37,6 +38,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
           <h1>{account.name ?? account.bank ?? say("Account", "Cont")}</h1>
           <p style={{ fontFamily: "var(--mono)" }}>{formatIban(account.iban)} · {account.currency}{account.bank ? ` · ${account.bank}` : ""}</p>
         </div>
+        <SheetBlock org={ctx.orgName} sheet={account.name ?? account.bank ?? "IBAN"} locale={ctx.locale} />
         {ctx.canWrite && (
           <form action={uploadAction} className="drop">
             <input type="hidden" name="template" value="bank_statement" />
@@ -97,7 +99,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
                         </td>
                         <td>
                           {ctx.canWrite && (
-                            <div className="bar" style={{ justifyContent: "flex-end" }}>
+                            <div className="bar nowrap" style={{ justifyContent: "flex-end" }}>
                               {p && (
                                 <>
                                   <form action={confirmMatchesAction}><input type="hidden" name="accountId" value={id} /><input type="hidden" name="txId" value={t.id} /><button className="btn primary sm" type="submit">{say("Confirm", "Confirmă")}</button></form>
@@ -105,9 +107,9 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
                                 </>
                               )}
                               {tenants.length > 0 && (
-                                <form action={matchToTenantAction} className="bar">
+                                <form action={matchToTenantAction} className="bar nowrap">
                                   <input type="hidden" name="accountId" value={id} /><input type="hidden" name="txId" value={t.id} />
-                                  <select name="tenantId" aria-label={say("Who paid", "Cine a plătit")} defaultValue="" required style={{ maxWidth: 150 }}>
+                                  <select name="tenantId" aria-label={say("Who paid", "Cine a plătit")} defaultValue="" required style={{ maxWidth: 130 }}>
                                     <option value="" disabled>{say("Who paid…", "Cine a plătit…")}</option>
                                     {tenants.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                                   </select>

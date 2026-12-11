@@ -8,3 +8,7 @@ coverage
 AGENTS.md
 tsconfig.tsbuildinfo
 next-env.d.ts
+
+# Impeccable engine binaries (downloaded per machine)
+**/skills/impeccable/scripts/bin/
+.impeccable/cache/

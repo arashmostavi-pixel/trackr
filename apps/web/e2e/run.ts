@@ -137,14 +137,14 @@ async function main() {
     assert.ok((await page.locator(".kpi").count()) >= 18, "KPI tiles");
     assert.equal(await page.locator(".kpi .val", { hasText: "NaN" }).count(), 0, "no NaN");
     await page.waitForSelector(".card svg");
-    assert.ok((await page.locator(".card svg").count()) >= 5, "charts rendered");
+    assert.ok((await page.locator(".card svg").count()) >= 4, "charts rendered");
     const tip = await page.locator(".kpi .tip").first().getAttribute("data-tip");
     assert.ok(tip && tip.length > 30, "metric definition tooltip");
     assert.ok((await page.locator(".finding").count()) >= 3, "top insights");
     await page.screenshot({ path: join(SHOTS, "overview.png"), fullPage: true });
     step("KPIs, charts, definitions and top insights render");
     await page.selectOption("#compare", "qoq");
-    await page.click('form.bar button[type="submit"]');
+    await page.click('form.titleblock button[type="submit"]');
     await page.waitForURL(/compare=qoq/);
     assert.ok((await page.locator(".kpi .chip").count()) > 5, "comparison chips");
     step("the period comparison switches to quarter on quarter");

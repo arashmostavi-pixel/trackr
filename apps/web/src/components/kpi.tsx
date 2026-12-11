@@ -24,6 +24,10 @@ export interface KpiProps {
   notes?: { label: string; value: string; tone?: "good" | "bad" | "flat" }[];
   format?: MetricFormat;
   label?: string;
+  /** "row" renders one line of a ruled schedule (label, figure, change) instead of a tile. */
+  variant?: "tile" | "row";
+  /** One of the page's headline figures: set larger. */
+  emphasis?: boolean;
 }
 
 /** One KPI tile. The definition shown in the tooltip is the single documented one. */
@@ -33,8 +37,35 @@ export function Kpi(p: KpiProps) {
   const d = p.previous === undefined ? null : delta(p.value, p.previous ?? null, format, p.locale);
   const better = def?.higherIsBetter;
   const tone = !d || d.sign === 0 || better == null ? "flat" : (d.sign > 0) === better ? "good" : "bad";
+  if (p.variant === "row")
+    return (
+      <tr>
+        <th scope="row">
+          <span className="lab">
+            {p.label ?? def?.name[p.locale] ?? p.metricKey}
+            {def && <Tip text={def.definition[p.locale]} />}
+          </span>
+        </th>
+        <td className="sch-val">
+          {metric(p.value, format, p.currency, p.locale)}
+          {p.unit && p.value != null && <small>{p.unit}</small>}
+        </td>
+        <td className="sch-sub">
+          {d && (
+            <span>
+              <span className={`chip ${tone}`}>{d.text}</span> {p.compareLabel}
+            </span>
+          )}
+          {p.notes?.map((n) => (
+            <span key={n.label}>
+              {n.label} <span className={`chip ${n.tone ?? "flat"}`}>{n.value}</span>
+            </span>
+          ))}
+        </td>
+      </tr>
+    );
   return (
-    <div className="kpi">
+    <div className={p.emphasis ? "kpi head" : "kpi"}>
       <div className="lab">
         {p.label ?? def?.name[p.locale] ?? p.metricKey}
         {def && <Tip text={def.definition[p.locale]} />}

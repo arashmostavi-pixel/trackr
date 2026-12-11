@@ -49,14 +49,15 @@ export default async function PropertyPage({ params, searchParams }: { params: P
           <div className="crumbs">
             <Link href={`/?${qs}`}>{t("nav.overview")}</Link> / <Link href="/properties">{t("nav.properties")}</Link> /
           </div>
-          <h1>
-            {property.name} <span className="muted" style={{ fontWeight: 500, fontSize: 13 }}>{typeLabel(ctx.locale, property.type)}{property.city ? ` · ${property.city}` : ""}</span>
-          </h1>
+          <h1>{property.name}</h1>
+          <div className="bar" style={{ marginTop: 8 }}>
+            <span className="muted">{[typeLabel(ctx.locale, property.type), property.city].filter(Boolean).join(", ")}</span>
+            {ctx.canWrite && <Link className="btn sm" href={`/properties/${id}/edit`}>{sayer(ctx.locale)("Edit property", "Editează")}</Link>}
+            {ctx.canWrite && <Link className="btn sm" href={`/properties/${id}?add=1#add-unit`}>{sayer(ctx.locale)("Add a unit", "Adaugă spațiu")}</Link>}
+          </div>
         </div>
         <div className="grow" />
-        <PeriodBar period={period} locale={ctx.locale} action={`/properties/${id}`} excelHref={`/api/export/portfolio?${qs}&property=${id}`} />
-        {ctx.canWrite && <Link className="btn" href={`/properties/${id}?add=1#add-unit`}>+ {sayer(ctx.locale)("Add a unit", "Adaugă spațiu")}</Link>}
-        {ctx.canWrite && <Link className="btn" href={`/properties/${id}/edit`}>{sayer(ctx.locale)("Edit property", "Editează")}</Link>}
+        <PeriodBar period={period} locale={ctx.locale} action={`/properties/${id}`} excelHref={`/api/export/portfolio?${qs}&property=${id}`} org={ctx.orgName} />
       </div>
       {typeof sp.error === "string" && <div className="notice err" role="alert">{sp.error}</div>}
       {sp.saved && (

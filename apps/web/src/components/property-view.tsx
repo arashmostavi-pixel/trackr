@@ -62,8 +62,17 @@ export function PropertyView({ ds, prevDs, propertyId, portfolio, compareLabel, 
   return (
     <>
       {isDev && <div className="notice">{t("property.development")}</div>}
+      <div className="kpis kpis-head" style={{ marginTop: 12 }}>
+        <Kpi {...base} emphasis metricKey="gav" value={k.gav} previous={cmp((x) => x.gav)} notes={property.valueDate ? [{ label: date(property.valueDate, locale), value: "" }] : property.valueIsFallback ? [{ label: t("label.fallbackValue"), value: "" }] : undefined} />
+        {!isDev && (
+          <>
+            <Kpi {...base} emphasis metricKey="passingRent" value={k.passingRent} previous={cmp((x) => x.passingRent)} notes={[{ label: "ERV", value: money(k.erv, cur, locale) }]} />
+            <Kpi {...base} emphasis metricKey="occPhysical" value={k.occPhysical} previous={cmp((x) => x.occPhysical)} notes={bench(pct(portfolio.occPhysical, locale))} />
+            <Kpi {...base} emphasis metricKey="arrears" value={k.arrears.total} previous={cmp((x) => x.arrears.total)} notes={[{ label: "90+", value: money(k.arrears.d90plus, cur, locale, { compact: false }) }]} />
+          </>
+        )}
+      </div>
       <div className="kpis" style={{ marginTop: 12 }}>
-        <Kpi {...base} metricKey="gav" value={k.gav} previous={cmp((x) => x.gav)} notes={property.valueDate ? [{ label: date(property.valueDate, locale), value: "" }] : property.valueIsFallback ? [{ label: t("label.fallbackValue"), value: "" }] : undefined} />
         {!isDev && (
           <>
             <Kpi
@@ -71,15 +80,12 @@ export function PropertyView({ ds, prevDs, propertyId, portfolio, compareLabel, 
               notes={budgetVar == null ? undefined : [{ label: t("label.vsBudget"), value: `${budgetVar > 0 ? "+" : ""}${num(budgetVar * 100, locale, 1)}%`, tone: budgetVar >= 0 ? "good" : "bad" }]}
             />
             <Kpi {...base} metricKey="netYield" value={k.netYield} previous={cmp((x) => x.netYield)} notes={bench(pct(portfolio.netYield, locale))} />
-            <Kpi {...base} metricKey="occPhysical" value={k.occPhysical} previous={cmp((x) => x.occPhysical)} notes={bench(pct(portfolio.occPhysical, locale))} />
             <Kpi {...base} metricKey="occEconomic" value={k.occEconomic} previous={cmp((x) => x.occEconomic)} notes={bench(pct(portfolio.occEconomic, locale))} />
             <Kpi {...base} metricKey="vacancyCostMonth" value={k.vacancyCostMonth} previous={cmp((x) => x.vacancyCostMonth)} />
-            <Kpi {...base} metricKey="passingRent" value={k.passingRent} previous={cmp((x) => x.passingRent)} notes={[{ label: "ERV", value: money(k.erv, cur, locale) }]} />
             <Kpi {...base} metricKey="underRented" value={k.underRented} unit={t("label.perYear")} notes={[{ label: METRIC.overRented!.name[locale], value: money(k.overRented, cur, locale) }]} />
             <Kpi {...base} metricKey="waultExpiry" value={k.waultExpiry} previous={cmp((x) => x.waultExpiry)} unit={t("label.years")} notes={bench(num(portfolio.waultExpiry, locale, 1))} />
             <Kpi {...base} metricKey="waultBreak" value={k.waultBreak} previous={cmp((x) => x.waultBreak)} unit={t("label.years")} />
             <Kpi {...base} metricKey="collectionRate" value={k.collectionRate} previous={cmp((x) => x.collectionRate)} notes={bench(pct(portfolio.collectionRate, locale))} />
-            <Kpi {...base} metricKey="arrears" value={k.arrears.total} previous={cmp((x) => x.arrears.total)} notes={[{ label: "90+", value: money(k.arrears.d90plus, cur, locale, { compact: false }) }]} />
             <Kpi {...base} metricKey="opexPerSqm" value={k.opexPerSqm} previous={cmp((x) => x.opexPerSqm)} unit={t("label.perYear")} notes={bench(money(portfolio.opexPerSqm, cur, locale, { compact: false, digits: 1 }))} />
             <Kpi {...base} metricKey="opexRatio" value={k.opexRatio} previous={cmp((x) => x.opexRatio)} notes={bench(pct(portfolio.opexRatio, locale))} />
             <Kpi {...base} metricKey="scRecovery" value={k.scRecovery} previous={cmp((x) => x.scRecovery)} notes={bench(pct(portfolio.scRecovery, locale))} />

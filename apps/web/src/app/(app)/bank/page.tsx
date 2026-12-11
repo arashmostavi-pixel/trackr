@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { SheetBlock } from "@/components/sheet-block";
 import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { inOrg, requireCtx } from "@/lib/context";
@@ -29,6 +30,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
           <h1>{say("Bank accounts", "Conturi bancare")}</h1>
           <p>{say("Upload the statement from internet banking. Trackr reads who paid and suggests which rent each payment covers; you confirm with one click and collections update by themselves.", "Încarcă extrasul din internet banking. Trackr vede cine a plătit și propune ce chirie acoperă fiecare plată; confirmi cu un clic și încasările se actualizează singure.")}</p>
         </div>
+        <SheetBlock org={ctx.orgName} sheet={say("Bank accounts", "Conturi bancare")} locale={ctx.locale} />
       </div>
       {typeof sp.error === "string" && <div className="notice err" role="alert">{sp.error}</div>}
 

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SheetBlock } from "@/components/sheet-block";
 import { requireCtx } from "@/lib/context";
 import { loadProjects } from "@/lib/development";
 import { date, money, num, pct } from "@/lib/format";
@@ -18,6 +19,7 @@ export default async function DevelopmentPage({ searchParams }: { searchParams: 
           <h1>{say("Development", "Dezvoltare")}</h1>
           <p>{say("Units built to sell: what is available, reserved, under pre-contract or sold, how fast it sells and what is left to collect. Prices exclude VAT.", "Unități construite pentru vânzare: ce e disponibil, rezervat, cu antecontract sau vândut, cât de repede se vinde și ce mai e de încasat. Prețurile sunt fără TVA.")}</p>
         </div>
+        <SheetBlock org={ctx.orgName} sheet={say("Development", "Dezvoltare")} locale={ctx.locale} />
         {ctx.canWrite && <Link className="btn" href="/import?template=sales_inventory">{say("Import price list (Excel)", "Importă lista de prețuri (Excel)")}</Link>}
       </div>
       {typeof sp.error === "string" && <div className="notice err" role="alert">{sp.error}</div>}
@@ -53,8 +55,9 @@ export default async function DevelopmentPage({ searchParams }: { searchParams: 
       </div>
 
       {ctx.canWrite && (
-        <form action={addProjectAction} className="card" style={{ maxWidth: 760 }}>
-          <header><h3>{say("Add a development", "Adaugă un proiect")}</h3></header>
+        <details className="more" open={projects.length === 0}>
+        <summary>{say("Add a development", "Adaugă un proiect")}</summary>
+        <form action={addProjectAction} className="card" style={{ marginTop: 8 }}>
           <div className="form-grid">
             <label className="field"><span>{say("Name", "Denumire")}</span><input type="text" name="name" required placeholder={say("e.g. Residence Nord", "ex. Rezidențial Nord")} /></label>
             <label className="field"><span>{say("City", "Oraș")}</span><input type="text" name="city" placeholder="București" /></label>
@@ -64,6 +67,7 @@ export default async function DevelopmentPage({ searchParams }: { searchParams: 
           </div>
           <button className="btn primary" type="submit">{say("Add development", "Adaugă proiectul")}</button>
         </form>
+        </details>
       )}
     </>
   );
