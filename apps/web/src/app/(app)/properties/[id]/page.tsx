@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PeriodBar } from "@/components/period-bar";
 import { PropertyView } from "@/components/property-view";
-import { UnitTools } from "@/components/unit-tools";
+import { AddUnit, UnitTools } from "@/components/unit-tools";
 import { inOrg, readPeriod, requireCtx } from "@/lib/context";
 import { getDashboard, getDataset } from "@/lib/data";
 import { date, money, num, pct } from "@/lib/format";
@@ -55,10 +55,15 @@ export default async function PropertyPage({ params, searchParams }: { params: P
         </div>
         <div className="grow" />
         <PeriodBar period={period} locale={ctx.locale} action={`/properties/${id}`} excelHref={`/api/export/portfolio?${qs}&property=${id}`} />
+        {ctx.canWrite && <Link className="btn" href={`/properties/${id}?add=1#add-unit`}>+ {sayer(ctx.locale)("Add a unit", "Adaugă spațiu")}</Link>}
         {ctx.canWrite && <Link className="btn" href={`/properties/${id}/edit`}>{sayer(ctx.locale)("Edit property", "Editează")}</Link>}
       </div>
       {typeof sp.error === "string" && <div className="notice err" role="alert">{sp.error}</div>}
-      {sp.saved && <div className="notice ok" role="status">{sayer(ctx.locale)("Saved.", "Salvat.")}</div>}
+      {sp.saved && (
+        <div className="notice ok" role="status">
+          {{ added: sayer(ctx.locale)("Unit added. It is empty: let it below.", "Spațiu adăugat. Este liber: închiriază-l mai jos."), split: sayer(ctx.locale)("Unit split. This is the new empty part: let it below.", "Spațiu împărțit. Aceasta este partea nouă, liberă: închiriaz-o mai jos."), let: sayer(ctx.locale)("Unit let. Rent is expected from the start date.", "Spațiu închiriat. Chiria se așteaptă de la data de început."), removed: sayer(ctx.locale)("Unit removed.", "Spațiu eliminat."), lease: sayer(ctx.locale)("Lease changed.", "Contract modificat.") }[str(sp.saved) ?? ""] ?? sayer(ctx.locale)("Saved.", "Salvat.")}
+        </div>
+      )}
       {sp.moved && <div className="notice ok" role="status">{sayer(ctx.locale)("The unit moved from the sales list to this rental property.", "Unitatea a trecut din lista de vânzare în această proprietate de închiriat.")}</div>}
       {dev && <div className="notice"><Link className="link" href={`/development/${dev.project.id}`}>{sayer(ctx.locale)("Open the sales list of this development", "Deschide lista de vânzare a proiectului")}</Link></div>}
       <div className="print-only muted">
@@ -77,6 +82,7 @@ export default async function PropertyPage({ params, searchParams }: { params: P
         highlight={{ lease: str(sp.lease), tenant: str(sp.tenant) }}
         unitTools={str(sp.unit) && /^[0-9a-f-]{36}$/i.test(str(sp.unit)!) ? <UnitTools ctx={ctx} propertyId={id} unitId={str(sp.unit)!} open={Boolean(sp.error || sp.saved)} /> : null}
       />
+      <AddUnit ctx={ctx} propertyId={id} open={Boolean(sp.add) || (Boolean(sp.error) && !sp.unit)} />
 
       {dev && (
         <>

@@ -128,13 +128,18 @@ export async function applyRentRoll(
         }
 
         // lease
-        const [lease] = await sp.select().from(s.lease).where(and(eq(s.lease.reference, reference), isNull(s.lease.deletedAt)));
+        // The lease for this row: same key and same tenant. A unit now let to someone else gets a new lease
+        // (reference suffixed with the tenant), and the previous tenant's lease is left as it was.
+        const candidates = await sp.select().from(s.lease)
+          .where(and(sql`(${s.lease.reference} = ${reference} or ${s.lease.reference} like ${`${reference}~%`})`, isNull(s.lease.deletedAt)));
+        const lease = candidates.find((l) => l.tenantId === tenantId);
+        const newReference = candidates.length ? `${reference}~${tenantId.slice(0, 8)}` : reference;
         // No start date in the file: the lease is treated as running since the first day of the
         // import month, so that month's rent is expected in full.
         const from = row.start ?? `${asOf.slice(0, 7)}-01`;
         if (!lease) {
           const [l] = await sp.insert(s.lease).values({
-            orgId, tenantId, legalEntityId: property.legalEntityId, reference,
+            orgId, tenantId, legalEntityId: property.legalEntityId, reference: newReference,
             type: property.type === "residential" || row.naturalPerson ? "residential" : "commercial",
             status: row.end < asOf ? "ended" : "active", startDate: row.start, endDate: row.end,
             contractCurrency: row.currency, invoiceCurrency: "RON", vatPct: row.vatPct == null ? null : row.vatPct.toFixed(2),
@@ -202,7 +207,9 @@ export async function applyRentRoll(
       const cause = err instanceof Error && err.cause instanceof Error ? err.cause.message : "";
       result.failed.push({
         rowNo: row.rowNo,
-        message: /lease_unit_no_overlap/.test(msg + cause) ? "This unit is already let to another tenant for an overlapping period" : cause || msg,
+        message: /lease_unit_no_overlap/.test(msg + cause)
+          ? "This unit is already let for an overlapping period. End the current lease first (property → unit → Change lease), or split the unit."
+          : cause || msg,
       });
     }
   }
@@ -265,7 +272,7 @@ export async function ensureCharges(tx: Tx, orgId: string, month: string): Promi
  */
 export async function amendLease(
   tx: Tx,
-  opts: { orgId: string; leaseId: string; from: string; end?: string | null; rent?: number | null; asOf: string },
+  opts: { orgId: string; leaseId: string; from: string; end?: string | null; rent?: number | null; asOf: string; areas?: Record<string, number> },
 ): Promise<{ versionNo: number }> {
   const { orgId, leaseId, from } = opts;
   const [lease] = await tx.select().from(s.lease).where(and(eq(s.lease.id, leaseId), isNull(s.lease.deletedAt)));
@@ -281,6 +288,7 @@ export async function amendLease(
   const rent = opts.rent ?? Number(rentNow?.amountPerMonth ?? 0);
   const currency = rentNow?.currency ?? lease.contractCurrency;
   const rentChanged = opts.rent != null && !same(rent, Number(rentNow?.amountPerMonth ?? 0));
+  if (!lus.length) throw new Error("Lease has no units");
   const reason = !rentChanged && end > lease.endDate ? "extension" : "amendment";
   let versionId = cur.id;
   let versionNo = cur.versionNo;
@@ -289,6 +297,8 @@ export async function amendLease(
     // The current version starts on or after the change: correct it in place.
     await tx.update(s.leaseVersion).set({ endDate: end }).where(eq(s.leaseVersion.id, cur.id));
     await tx.update(s.leaseUnit).set({ toDate: end }).where(and(eq(s.leaseUnit.leaseVersionId, cur.id), isNull(s.leaseUnit.deletedAt)));
+    for (const [unitId, a] of Object.entries(opts.areas ?? {}))
+      await tx.update(s.leaseUnit).set({ areaSqm: money(a) }).where(and(eq(s.leaseUnit.leaseVersionId, cur.id), eq(s.leaseUnit.unitId, unitId), isNull(s.leaseUnit.deletedAt)));
     await tx.update(s.rentStep).set({ deletedAt: new Date() }).where(and(eq(s.rentStep.leaseVersionId, cur.id), isNull(s.rentStep.deletedAt)));
     await tx.insert(s.rentStep).values({ orgId, leaseVersionId: cur.id, fromDate: start, toDate: end, amountPerMonth: money(rent), currency, kind: rentChanged ? "stepped" : "base" });
     await tx.update(s.lease).set({ endDate: end, status: end < opts.asOf ? "ended" : "active" }).where(eq(s.lease.id, leaseId));
@@ -302,9 +312,139 @@ export async function amendLease(
     versionId = v!.id;
     versionNo = cur.versionNo + 1;
   }
-  for (const lu of lus) await tx.insert(s.leaseUnit).values({ orgId, leaseVersionId: versionId, unitId: lu.unitId, areaSqm: lu.areaSqm, fromDate: start, toDate: end });
+  for (const lu of lus) {
+    const a = opts.areas?.[lu.unitId];
+    await tx.insert(s.leaseUnit).values({ orgId, leaseVersionId: versionId, unitId: lu.unitId, areaSqm: a == null ? lu.areaSqm : money(a), fromDate: start, toDate: end });
+  }
   await tx.insert(s.rentStep).values({ orgId, leaseVersionId: versionId, fromDate: start, toDate: end, amountPerMonth: money(rent), currency, kind: rentChanged ? "stepped" : "base" });
   for (const sc of scs) await tx.insert(s.serviceChargeTerm).values({ orgId, leaseVersionId: versionId, method: sc.method, amountPerMonth: sc.amountPerMonth, currency: sc.currency });
   await tx.update(s.lease).set({ endDate: end, status: end < opts.asOf ? "ended" : "active" }).where(eq(s.lease.id, leaseId));
   return { versionNo };
+}
+
+// ---------- units added or split in the app ----------
+
+const DUP = "Another unit in this property already has that name.";
+const isDup = (e: unknown) => /unique|duplicate/i.test(`${(e as Error)?.message} ${((e as Error)?.cause as Error | undefined)?.message ?? ""}`);
+
+/** True when another unit of the property already has this name (case and spaces ignored). */
+export async function unitCodeTaken(tx: Tx, propertyId: string, code: string, exceptUnitId?: string) {
+  const rows = await tx.select({ id: s.unit.id, code: s.unit.code }).from(s.unit).where(and(eq(s.unit.propertyId, propertyId), isNull(s.unit.deletedAt)));
+  return rows.some((r) => r.id !== exceptUnitId && fold(r.code) === fold(code));
+}
+
+/** Sets a unit's area from a date, keeping the earlier area in the history. */
+export async function setUnitArea(tx: Tx, orgId: string, unitId: string, area: number, from: string) {
+  const [cur] = await tx.select().from(s.unitArea).where(and(eq(s.unitArea.unitId, unitId), isNull(s.unitArea.validTo), isNull(s.unitArea.deletedAt)));
+  if (cur && same(Number(cur.glaSqm), area)) return;
+  if (!cur) {
+    await tx.insert(s.unitArea).values({ orgId, unitId, glaSqm: money(area), validFrom: from });
+  } else if (cur.validFrom >= from) {
+    await tx.update(s.unitArea).set({ glaSqm: money(area) }).where(eq(s.unitArea.id, cur.id));
+  } else {
+    await tx.update(s.unitArea).set({ validTo: addDays(from, -1) }).where(eq(s.unitArea.id, cur.id));
+    await tx.insert(s.unitArea).values({ orgId, unitId, glaSqm: money(area), validFrom: from });
+  }
+}
+
+/** The floor a new unit goes on: an existing one, or a new one created by its name and level. */
+async function floorFor(tx: Tx, orgId: string, propertyId: string, floor: { id?: string | null; label?: string | null; level?: number | null }) {
+  if (floor.id) {
+    const [f] = await tx.execute<{ id: string }>(sql`select f.id from floor f join building b on b.id = f.building_id
+      where f.id = ${floor.id}::uuid and b.property_id = ${propertyId}::uuid and f.deleted_at is null`).then((r) => r.rows);
+    if (!f) throw new Error("Floor not found");
+    return f.id;
+  }
+  let [building] = await tx.select().from(s.building).where(and(eq(s.building.propertyId, propertyId), isNull(s.building.deletedAt)));
+  if (!building) [building] = await tx.insert(s.building).values({ orgId, propertyId, name: "Main building" }).returning();
+  const label = floor.label?.trim() || "Unassigned";
+  const [hit] = await tx.select().from(s.floor).where(and(eq(s.floor.buildingId, building!.id), eq(s.floor.label, label), isNull(s.floor.deletedAt)));
+  if (hit) return hit.id;
+  const level = floor.level ?? 0;
+  const [f] = await tx.insert(s.floor).values({ orgId, buildingId: building!.id, level, label, sortOrder: level }).returning({ id: s.floor.id });
+  return f!.id;
+}
+
+export type UnitUse = (typeof s.unitUse.enumValues)[number];
+
+/** Adds a unit to a property (for example space the imported Excel did not list). */
+export async function addUnit(
+  tx: Tx,
+  opts: { orgId: string; propertyId: string; code: string; area: number; useType?: UnitUse | null; lettable?: boolean; floorId?: string | null; floorLabel?: string | null; floorLevel?: number | null; from: string; ervPerSqm?: number | null; currency?: string },
+): Promise<string> {
+  const { orgId, propertyId } = opts;
+  const code = opts.code.trim();
+  if (!code) throw new Error("The unit needs a name.");
+  if (!(opts.area > 0)) throw new Error("The area must be above zero.");
+  const [property] = await tx.select().from(s.property).where(and(eq(s.property.id, propertyId), isNull(s.property.deletedAt)));
+  if (!property) throw new Error("Property not found");
+  if (await unitCodeTaken(tx, propertyId, code)) throw new Error(DUP);
+  const floorId = await floorFor(tx, orgId, propertyId, { id: opts.floorId, label: opts.floorLabel, level: opts.floorLevel });
+  const [pos] = await tx.execute<{ n: number }>(sql`select coalesce(max(position_index), -1)::int + 1 as n from unit where floor_id = ${floorId}::uuid and deleted_at is null`).then((r) => r.rows);
+  try {
+    return await tx.transaction(async (sp) => {
+      const [u] = await sp.insert(s.unit).values({
+        orgId, propertyId, floorId, code, useType: opts.useType ?? USE_BY_TYPE[property.type] ?? "other", lettable: opts.lettable ?? true, positionIndex: pos?.n ?? 0,
+      }).returning({ id: s.unit.id });
+      await sp.insert(s.unitArea).values({ orgId, unitId: u!.id, glaSqm: money(opts.area), validFrom: opts.from });
+      if (opts.ervPerSqm != null && opts.ervPerSqm > 0)
+        await sp.insert(s.marketRent).values({ orgId, propertyId, unitId: u!.id, ervPerSqmMonth: money(opts.ervPerSqm), currency: opts.currency ?? "EUR", validFrom: opts.from, source: "manual" });
+      return u!.id;
+    });
+  } catch (e) {
+    throw isDup(e) ? new Error(DUP) : e;
+  }
+}
+
+/**
+ * Splits a unit in two from a date: the unit keeps its name and `keepArea`; a new unit `newCode`
+ * gets `newArea` (by default the rest) and starts empty. A lease on the unit carries on with the
+ * smaller area, and with a new rent if one is given. Areas, leases and rents before the date stay
+ * as they were.
+ */
+export async function splitUnit(
+  tx: Tx,
+  opts: { orgId: string; unitId: string; from: string; keepArea: number; newCode: string; newArea?: number | null; newRent?: number | null; asOf: string },
+): Promise<{ newUnitId: string; leaseChanged: boolean }> {
+  const { orgId, unitId, from } = opts;
+  const [u] = await tx.select().from(s.unit).where(and(eq(s.unit.id, unitId), isNull(s.unit.deletedAt)));
+  if (!u) throw new Error("Unit not found");
+  const [cur] = await tx.select().from(s.unitArea).where(and(eq(s.unitArea.unitId, unitId), isNull(s.unitArea.validTo), isNull(s.unitArea.deletedAt)));
+  const total = Number(cur?.glaSqm ?? 0);
+  if (!(opts.keepArea > 0)) throw new Error("Enter the area that stays in this unit.");
+  const newArea = opts.newArea ?? total - opts.keepArea;
+  if (!(newArea > 0)) throw new Error(`The new unit needs an area. This unit has ${total} sqm; keep less than that.`);
+  if (!opts.newCode.trim() || (await unitCodeTaken(tx, u.propertyId, opts.newCode))) throw new Error("Give the new unit a name no other unit in this property has.");
+  // Units after this one on the floor move one place to the right, so the new part sits beside it.
+  await tx.execute(sql`update unit set position_index = position_index + 1 where floor_id = ${u.floorId}::uuid and position_index > ${u.positionIndex} and deleted_at is null`);
+  let newUnitId: string;
+  try {
+    newUnitId = await tx.transaction(async (sp) => {
+      const [n] = await sp.insert(s.unit).values({ orgId, propertyId: u.propertyId, floorId: u.floorId, code: opts.newCode.trim(), useType: u.useType, lettable: u.lettable, positionIndex: u.positionIndex + 1 }).returning({ id: s.unit.id });
+      await sp.insert(s.unitArea).values({ orgId, unitId: n!.id, glaSqm: money(newArea), validFrom: from });
+      return n!.id;
+    });
+  } catch (e) {
+    throw isDup(e) ? new Error(DUP) : e;
+  }
+  await setUnitArea(tx, orgId, unitId, opts.keepArea, from);
+  const [erv] = await tx.select().from(s.marketRent).where(and(eq(s.marketRent.unitId, unitId), isNull(s.marketRent.deletedAt))).orderBy(sql`${s.marketRent.validFrom} desc`).limit(1);
+  if (erv) await tx.insert(s.marketRent).values({ orgId, propertyId: u.propertyId, unitId: newUnitId, ervPerSqmMonth: erv.ervPerSqmMonth, currency: erv.currency, validFrom: from, source: "manual" });
+  // Leases on the unit on or after the date take the smaller area.
+  const leases = await tx.execute<{ lease_id: string }>(sql`
+    select distinct v.lease_id from lease_unit lu join lease_version v on v.id = lu.lease_version_id and v.deleted_at is null
+    join lease l on l.id = v.lease_id and l.deleted_at is null
+    where lu.unit_id = ${unitId}::uuid and lu.deleted_at is null and lu.to_date >= ${from}::date`).then((r) => r.rows);
+  for (const l of leases) await amendLease(tx, { orgId, leaseId: l.lease_id, from, rent: opts.newRent ?? null, asOf: opts.asOf, areas: { [unitId]: opts.keepArea } });
+  return { newUnitId, leaseChanged: leases.length > 0 };
+}
+
+/** Removes a unit that was never let. A unit with lease history is kept: mark it as not lettable instead. */
+export async function removeUnit(tx: Tx, unitId: string) {
+  const [used] = await tx.execute<{ n: number }>(sql`select count(*)::int as n from lease_unit where unit_id = ${unitId}::uuid and deleted_at is null`).then((r) => r.rows);
+  if ((used?.n ?? 0) > 0) throw new Error("This unit has lease history, so it is kept. Untick “Can be let” to take it out of occupancy instead.");
+  const now = new Date();
+  await tx.update(s.unitArea).set({ deletedAt: now }).where(eq(s.unitArea.unitId, unitId));
+  await tx.update(s.marketRent).set({ deletedAt: now }).where(eq(s.marketRent.unitId, unitId));
+  await tx.update(s.unit).set({ deletedAt: now }).where(eq(s.unit.id, unitId));
 }

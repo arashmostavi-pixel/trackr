@@ -2,7 +2,7 @@
 
 import { schema } from "@trackr/db";
 import { today } from "@trackr/domain";
-import { amendLease, ensureCharges } from "@trackr/importer";
+import { addUnit, amendLease, applyRentRoll, ensureCharges, removeUnit, splitUnit, unitCodeTaken } from "@trackr/importer";
 import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -91,6 +91,7 @@ export async function saveUnitAction(formData: FormData) {
   if (!code) go(back, { unit: unitId, error: "The unit needs a name." }, "#unit");
   if (area != null && area <= 0) go(back, { unit: unitId, error: "The area must be above zero." }, "#unit");
   await inOrg(ctx, async (tx) => {
+    if (await unitCodeTaken(tx, propertyId, code, unitId)) throw new Error("Another unit in this property already has that name.");
     await tx.update(schema.unit).set({ code, useType: USES.find((u) => u === str(formData, "useType")) ?? undefined, lettable: formData.get("lettable") === "on" }).where(eq(schema.unit.id, unitId));
     const from = today();
     if (area != null) {
@@ -137,4 +138,94 @@ export async function changeLeaseAction(formData: FormData) {
   }).catch((e: Error) => fail(e.message));
   revalidatePath("/", "layout");
   go(back, { unit: unitId, saved: "lease" }, "#unit");
+}
+
+const unitBack = (propertyId: string, unitId: string | null, q: Record<string, string>) =>
+  go(`/properties/${propertyId}`, unitId ? { unit: unitId, ...q } : q, unitId ? "#unit" : "#add-unit");
+
+/** Adds a unit after import, for example space the Excel did not list. */
+export async function addUnitAction(formData: FormData) {
+  const ctx = await requireCtx();
+  assertWrite(ctx);
+  const propertyId = str(formData, "propertyId");
+  if (!UUID.test(propertyId)) redirect("/properties");
+  const floorId = str(formData, "floorId");
+  const level = numOf(str(formData, "floorLevel"));
+  const id = await inOrg(ctx, (tx) =>
+    addUnit(tx, {
+      orgId: ctx.orgId, propertyId, code: str(formData, "code"), area: numOf(str(formData, "area")) ?? 0,
+      useType: USES.find((u) => u === str(formData, "useType")) ?? null, lettable: formData.get("lettable") === "on",
+      floorId: UUID.test(floorId) ? floorId : null, floorLabel: str(formData, "floorLabel") || null, floorLevel: level == null ? null : Math.round(level),
+      from: dateOf(formData, "from") ?? today(), ervPerSqm: numOf(str(formData, "erv")), currency: str(formData, "currency") === "RON" ? "RON" : "EUR",
+    }),
+  ).catch((e: Error) => unitBack(propertyId, null, { error: e.message }));
+  revalidatePath("/", "layout");
+  unitBack(propertyId, id, { saved: "added" });
+}
+
+/** Splits a unit in two from a date; the tenant (if any) keeps the first part. */
+export async function splitUnitAction(formData: FormData) {
+  const ctx = await requireCtx();
+  assertWrite(ctx);
+  const propertyId = str(formData, "propertyId");
+  const unitId = str(formData, "unitId");
+  if (!UUID.test(propertyId) || !UUID.test(unitId)) redirect("/properties");
+  const keep = numOf(str(formData, "keepArea"));
+  const res = await inOrg(ctx, async (tx) => {
+    const r = await splitUnit(tx, {
+      orgId: ctx.orgId, unitId, from: dateOf(formData, "from") ?? today(), keepArea: keep ?? 0, newCode: str(formData, "newCode"),
+      newArea: numOf(str(formData, "newArea")), newRent: numOf(str(formData, "newRent")), asOf: today(),
+    });
+    if (r.leaseChanged) await ensureCharges(tx, ctx.orgId, today().slice(0, 7));
+    return r;
+  }).catch((e: Error) => unitBack(propertyId, unitId, { error: e.message }));
+  revalidatePath("/", "layout");
+  unitBack(propertyId, res.newUnitId, { saved: "split" });
+}
+
+/** Lets an empty unit to a tenant (new or existing) with a simple lease. */
+export async function letUnitAction(formData: FormData) {
+  const ctx = await requireCtx();
+  assertWrite(ctx);
+  const propertyId = str(formData, "propertyId");
+  const unitId = str(formData, "unitId");
+  if (!UUID.test(propertyId) || !UUID.test(unitId)) redirect("/properties");
+  const fail = (m: string) => unitBack(propertyId, unitId, { error: m });
+  const tenant = str(formData, "tenantName");
+  const rent = numOf(str(formData, "rent"));
+  const start = dateOf(formData, "start") ?? today();
+  const end = dateOf(formData, "end");
+  const vat = numOf(str(formData, "vatPct"));
+  if (!tenant) fail("Enter the tenant's name.");
+  if (rent == null || rent < 0) fail("Enter the monthly rent.");
+  if (!end || end <= start) fail("Enter an end date after the start date.");
+  await inOrg(ctx, async (tx) => {
+    const [u] = await tx.select().from(schema.unit).where(and(eq(schema.unit.id, unitId), eq(schema.unit.propertyId, propertyId), isNull(schema.unit.deletedAt)));
+    if (!u) throw new Error("Unit not found");
+    const [a] = await tx.select().from(schema.unitArea).where(and(eq(schema.unitArea.unitId, unitId), isNull(schema.unitArea.validTo), isNull(schema.unitArea.deletedAt)));
+    if (!a) throw new Error("Enter the unit's area first (Unit details).");
+    const r = await applyRentRoll(tx, {
+      orgId: ctx.orgId, propertyId, asOf: today(),
+      rows: [{
+        rowNo: 1, tenantName: tenant, taxId: str(formData, "taxId").replace(/^RO/i, "").replace(/\D/g, "") || null, naturalPerson: formData.get("person") === "on",
+        unitCode: u.code, area: Number(a.glaSqm), rent: rent!, serviceCharge: numOf(str(formData, "serviceCharge")) ?? 0,
+        currency: str(formData, "currency") === "RON" ? "RON" : "EUR", start, end: end!, vatPct: vat, comment: null,
+      }],
+    });
+    if (r.failed.length) throw new Error(r.failed[0]!.message);
+    await ensureCharges(tx, ctx.orgId, today().slice(0, 7));
+  }).catch((e: Error) => fail(e.message));
+  revalidatePath("/", "layout");
+  unitBack(propertyId, unitId, { saved: "let" });
+}
+
+export async function removeUnitAction(formData: FormData) {
+  const ctx = await requireCtx();
+  assertWrite(ctx);
+  const propertyId = str(formData, "propertyId");
+  const unitId = str(formData, "unitId");
+  if (!UUID.test(propertyId) || !UUID.test(unitId)) redirect("/properties");
+  await inOrg(ctx, (tx) => removeUnit(tx, unitId)).catch((e: Error) => unitBack(propertyId, unitId, { error: e.message }));
+  revalidatePath("/", "layout");
+  go(`/properties/${propertyId}`, { saved: "removed" });
 }

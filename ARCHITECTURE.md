@@ -163,6 +163,22 @@ set aside:
   date by opening a new lease version; a version that starts on or after that date is corrected in
   place. Charges for the current month are refreshed afterwards.
 
+## Adding, splitting and letting units
+
+`packages/importer/src/apply.ts`, tested:
+
+- `addUnit` puts a unit on an existing floor or a new one, with its area from a date.
+- `splitUnit` keeps the unit's name for the part that stays, changes its area from the date
+  (earlier area kept in `unit_area`), creates the new unit next to it on the plan with the rest of
+  the area and the same market rent, and amends any lease on it from that date with the smaller
+  area (and new rent if given) through `amendLease`.
+- Letting an empty unit goes through `applyRentRoll` with one row, so a later Excel import with the
+  same tenant and unit matches that lease. A unit's row with a different tenant creates a new lease
+  (reference suffixed with the tenant) instead of changing the previous tenant's lease; if the
+  previous lease still covers those dates the row is refused until it is ended.
+- `removeUnit` only removes units without any lease history; others are marked not lettable.
+- Unit names are unique per property, ignoring case and spaces.
+
 ## Loans and documents
 
 - A loan's all-in rate is the fixed rate, or margin + the current reference rate value entered by

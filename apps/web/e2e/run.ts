@@ -455,6 +455,44 @@ async function main() {
     assert.match(await page.locator("#unit").innerText(), /31 Dec 2032/);
     step("property value, purchase price and a lease end date are changed from the app");
 
+    console.log("units");
+    await page.goto(propUrl);
+    await page.locator(".stack .u.let").nth(1).click();
+    await page.waitForURL(/unit=/);
+    await page.click("summary:has-text('Change this unit or its lease')");
+    const unitNow = await page.locator('form:has(input[name="keepArea"]) .sub').innerText();
+    const whole = Number(unitNow.replace(/[^\d.]/g, ""));
+    const half = String(Math.floor(whole / 2));
+    const partName = `E2E-${randomUUID().slice(0, 4)}`;
+    await page.fill('input[name="keepArea"]', half);
+    await page.fill('input[name="newCode"]', partName);
+    page.once("dialog", (d) => d.accept());
+    await page.click('button:has-text("Split unit")');
+    await page.waitForURL(/saved=split/);
+    // The new part opens empty, ready to let to another tenant.
+    const newTenant = `E2E New Tenant ${partName}`;
+    await page.fill('form:has(input[name="tenantName"]) input[name="tenantName"]', newTenant);
+    await page.fill('form:has(input[name="tenantName"]) input[name="rent"]', "1.250");
+    await page.fill('form:has(input[name="tenantName"]) input[name="end"]', "2030-12-31");
+    await page.click('button:has-text("Let unit")');
+    await page.waitForURL(/saved=let/);
+    assert.match(await page.locator("#unit").innerText(), new RegExp(newTenant));
+    // A space missing from the Excel is added, then removed again.
+    const extra = `E2E-X${randomUUID().slice(0, 4)}`;
+    await page.goto(propUrl);
+    await page.click("summary:has-text('Add a unit')");
+    await page.fill('#add-unit input[name="code"]', extra);
+    await page.fill('#add-unit input[name="area"]', "42,5");
+    await page.click('#add-unit button:has-text("Add unit")');
+    await page.waitForURL(/saved=added/);
+    assert.ok((await page.locator(`.stack .u:has-text('${extra}')`).count()) === 1, "the new unit shows on the plan");
+    page.once("dialog", (d) => d.accept());
+    await page.click('button:has-text("Remove unit")');
+    await page.waitForURL(/saved=removed/);
+    assert.equal(await page.locator(`.stack .u:has-text('${extra}')`).count(), 0);
+    await page.screenshot({ path: join(SHOTS, "units.png"), fullPage: true });
+    step("a unit is split, the free part is let to a new tenant, and a missing space is added and removed");
+
     console.log("members");
     const memberEmail = `member-${randomUUID().slice(0, 8)}@example.test`;
     await page.goto(`${BASE}/settings`);
