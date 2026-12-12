@@ -160,6 +160,50 @@ async function main() {
     await page.waitForSelector("#unit");
     assert.ok(await page.locator("#unit").innerText().then((s) => /Tenant/.test(s) && /Lease/.test(s)), "unit and lease detail");
     await page.screenshot({ path: join(SHOTS, "property.png"), fullPage: true });
+
+    console.log("map, property overview, photos and heatmaps");
+    const propertyUrl = page.url().split("?")[0]!;
+    assert.ok(await page.locator(".hero .facts").innerText().then((t) => /Sector 1/.test(t) && /2009/.test(t)), "overview facts: address and year built");
+    await page.waitForSelector(".hero-map .map[data-ready]", { timeout: 20_000 });
+    assert.equal(await page.locator(".hero-map .map-pin").count(), 1, "the property is pinned on its own map");
+    const png = join(tmpdir(), `trackr-photo-${randomUUID()}.png`);
+    writeFileSync(png, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"));
+    await page.setInputFiles('form:has(input[name="kind"][value="photo"]) input[type="file"]', png);
+    await page.waitForTimeout(500);
+    await page.click('form:has(input[name="kind"][value="photo"]) button[type="submit"]');
+    await page.waitForSelector(".hero-photo img");
+    assert.ok((await page.locator(".gallery figure").count()) >= 1, "the photo is in the gallery");
+    const photoSrc = await page.locator(".hero-photo img").getAttribute("src");
+    const photoRes = await page.request.get(`${BASE}${photoSrc}`);
+    assert.equal(photoRes.status(), 200, "the cover photo is served");
+    step("a photo uploads and becomes the cover");
+
+    await page.goto(`${propertyUrl}/edit`);
+    await page.fill('input[name="coordinates"]', "not a place");
+    await page.click('form:has(input[name="coordinates"]) button[type="submit"]');
+    await page.waitForSelector(".notice.err");
+    await page.fill('input[name="coordinates"]', "https://www.google.com/maps/place/X/@44.46,26.08,17z/data=!3d44.4671!4d26.0872");
+    await page.click('form:has(input[name="coordinates"]) button[type="submit"]');
+    await page.waitForURL((u) => !u.pathname.endsWith("/edit"));
+    await page.goto(`${propertyUrl}/edit`);
+    assert.equal(await page.inputValue('input[name="coordinates"]'), "44.4671, 26.0872", "a pasted Google Maps link becomes the position");
+    step("a pasted map link sets the position; nonsense is refused");
+
+    await page.goto(`${BASE}/properties`);
+    await page.waitForSelector(".map-sheet .map[data-ready]", { timeout: 20_000 });
+    assert.ok((await page.locator(".map-sheet .map .map-pin").count()) >= 8, "every placed property has a pin");
+    await page.locator(".map-sheet .map .map-pin").first().click();
+    await page.waitForSelector(".map-card a.link");
+    assert.ok((await page.locator(".prop-cell img").count()) >= 1, "the list shows the cover photo");
+    await page.screenshot({ path: join(SHOTS, "map.png"), fullPage: true });
+    step("the map shows a pin per property and a card on click");
+
+    await page.goto(`${BASE}/`);
+    await page.waitForSelector("#risk + section table.heat");
+    assert.equal(await page.locator("#risk + section table.heat thead th").count(), 8, "risk heatmap: property + seven signs");
+    assert.ok((await page.locator("#risk + section td.hm.bad, #risk + section td.hm.warn, #risk + section td.hm.good").count()) >= 20, "risk cells are graded");
+    assert.ok((await page.locator("#expiries td.hm").count()) >= 30, "lease-ending heatmap cells");
+    step("both heatmaps render with graded cells");
     step("portfolio → property → floor → unit → lease drill-down works");
 
     console.log("insights");
@@ -240,7 +284,7 @@ async function main() {
       assert.match(await page.locator(".notice.ok").innerText(), expected);
     }
     await page.goto(`${BASE}/properties`);
-    await page.click(`a.card:has-text('${building}')`);
+    await page.click(`a.prop-cell:has-text('${building}')`);
     await page.waitForURL(/\/properties\/[0-9a-f-]{36}/);
     await page.waitForSelector(".kpi");
     assert.match(await page.locator(".kpi").first().innerText(), /€3(\.0)?m/i);
@@ -433,7 +477,7 @@ async function main() {
 
     console.log("edit in app");
     await page.goto(`${BASE}/properties`);
-    await page.click("a.card:has-text('Aviatorilor')");
+    await page.click("a.prop-cell:has-text('Aviatorilor')");
     await page.waitForURL(/\/properties\/[0-9a-f-]{36}/);
     const propUrl = page.url().split("?")[0]!;
     await page.click("a:has-text('Edit property')");
@@ -603,7 +647,7 @@ async function main() {
     const demoProperty = /properties\/([0-9a-f-]{36})/.exec(shareUrl)?.[1];
     assert.equal(demoProperty, undefined);
     await o.goto(`${BASE}/properties`);
-    assert.equal(await o.locator("a.card").count(), 0);
+    assert.equal(await o.locator("a.prop-cell, .map-pin").count(), 0);
     await o.goto(`${BASE}/debt`);
     await o.waitForSelector("text=No loans yet");
     assert.equal((await o.request.get(fileUrl)).status(), 404, "another organization cannot open the contract");

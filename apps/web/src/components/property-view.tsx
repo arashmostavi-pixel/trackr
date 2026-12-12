@@ -62,7 +62,7 @@ export function PropertyView({ ds, prevDs, propertyId, portfolio, compareLabel, 
   return (
     <>
       {isDev && <div className="notice">{t("property.development")}</div>}
-      <div className="kpis kpis-head" style={{ marginTop: 12 }}>
+      <div className="kpis kpis-head" style={{ marginTop: 12 }} id="figures">
         <Kpi {...base} emphasis metricKey="gav" value={k.gav} previous={cmp((x) => x.gav)} notes={property.valueDate ? [{ label: date(property.valueDate, locale), value: "" }] : property.valueIsFallback ? [{ label: t("label.fallbackValue"), value: "" }] : undefined} />
         {!isDev && (
           <>
@@ -98,7 +98,7 @@ export function PropertyView({ ds, prevDs, propertyId, portfolio, compareLabel, 
 
       {units.length > 0 && (
         <>
-          <h2>{t("property.stacking")}</h2>
+          <h2 id="plan">{t("property.stacking")}</h2>
           <section className="card">
             <div className="legend" style={{ marginBottom: 10 }}>
               {STATUSES.map((s) => (
@@ -256,7 +256,7 @@ export function PropertyView({ ds, prevDs, propertyId, portfolio, compareLabel, 
 
       {!isDev && (
         <>
-          <h2>{t("property.pnl")}</h2>
+          <h2 id="income">{t("property.pnl")}</h2>
           <section className="card">
             <Chart
               locale={tag} currency={cur} height={250}
@@ -298,7 +298,7 @@ export function PropertyView({ ds, prevDs, propertyId, portfolio, compareLabel, 
 
       {covenants.length > 0 && (
         <>
-          <h2>{t("overview.covenants")}</h2>
+          <h2 id="loans">{t("overview.covenants")}</h2>
           <section className="card">
             <table className="tbl">
               <thead>

@@ -3,6 +3,7 @@ import {
   date,
   foreignKey,
   integer,
+  numeric,
   pgEnum,
   pgTable,
   text,
@@ -67,6 +68,12 @@ export const property = pgTable(
     acquisitionCost: money("acquisition_cost"),
     acquisitionCurrency: text("acquisition_currency"),
     landAreaSqm: area("land_area_sqm"),
+    /** Map position in WGS84 degrees. Empty means "use the centre of the city". */
+    latitude: numeric("latitude", { precision: 9, scale: 6 }),
+    longitude: numeric("longitude", { precision: 9, scale: 6 }),
+    yearBuilt: integer("year_built"),
+    /** The photo (an attachment of kind "photo") shown at the top of the property page. */
+    coverPhotoId: uuid("cover_photo_id"),
   },
   (t) => [
     unique().on(t.orgId, t.id),

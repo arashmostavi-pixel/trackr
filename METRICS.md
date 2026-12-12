@@ -62,3 +62,28 @@ Each rule is one file in `packages/domain/src/insights/rules`. Thresholds are pe
 | Operating costs above peers | opportunity | Above peer median by more than (%): 20; Minimum properties of the same type: 3 | Costs per sqm well above similar buildings usually point to a contract to retender or consumption to fix. |
 | Service charges under-recovered | opportunity | Recovery below (%): 90 | Recoverable costs that are not billed on to tenants come straight out of NOI. |
 | Loan covenant headroom is thin | risk | Headroom below (%): 15 | A breach can trigger cash sweeps, higher margins or early repayment; it is far cheaper to act before the test date. |
+
+## Heatmaps
+
+Both heatmaps are fixed rules over the figures above; nothing is estimated or learned.
+
+### Risk by property
+
+One row per operating property (land and developments are left out), the most worrying first. A missing value is hatched, never green.
+A property's state on the map and in lists is its worst cell: red if any cell is red, ochre if any is ochre, otherwise green.
+
+| Sign | Rule |
+| --- | --- |
+| Empty space | Lettable area that is not let. Ochre from 5%, red above 15%. |
+| Late rent | Unpaid amounts more than 30 days late, as a share of a year's rent. Ochre from 2%, red above 5%. |
+| Lease length left | Rent-weighted years until leases end (WAULT). Ochre below 3 years, red below 1.5. |
+| Rent ending in 12 months | Share of contracted rent whose lease ends within 12 months. Ochre from 10%, red above 25%. |
+| Biggest tenant | Share of the property's rent paid by its largest tenant. Ochre from 20%, red above 40%. |
+| Loan to value | Loan balance / value of the properties securing it. Ochre from 60%, red above 75%. |
+| Debt cover | NOI / loan payments over 12 months (DSCR). Ochre below 1.25x, red below 1.10x. |
+
+The loan-to-value and debt-cover limits follow common lender practice; the others are conventions chosen for this product.
+
+### Lease endings by property and year
+
+For each property, the share of its contracted rent whose lease ends in each of the next five 12-month periods, and later. Shading steps: under 10%, 10-25%, 25-50%, over 50%. The last row is the whole portfolio.

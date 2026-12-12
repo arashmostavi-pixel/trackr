@@ -1,4 +1,4 @@
-import { runInsights } from "@trackr/domain";
+import { expiryMatrix, riskMatrix, runInsights } from "@trackr/domain";
 import { GettingStarted } from "@/components/getting-started";
 import { PeriodBar } from "@/components/period-bar";
 import { PortfolioView } from "@/components/portfolio-view";
@@ -40,6 +40,8 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         propertyHref={(id) => `/properties/${id}?${qs}`}
         findings={findings}
         insightsHref={`/insights?asOf=${period.asOf}`}
+        risk={riskMatrix(ds, dash)}
+        expiries={expiryMatrix(ds, dash)}
       />
     </>
   );

@@ -11,3 +11,5 @@ export * from "./jobs/nightly";
 export * from "./loan-schedule";
 export * from "./banking";
 export * from "./sales";
+export * from "./geo";
+export * from "./risk";

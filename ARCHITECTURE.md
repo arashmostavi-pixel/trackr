@@ -179,6 +179,14 @@ set aside:
 - `removeUnit` only removes units without any lease history; others are marked not lettable.
 - Unit names are unique per property, ignoring case and spaces.
 
+## Map, photos and heatmaps
+
+- **Position.** `property.latitude/longitude` (WGS84). A person sets it on the edit page by clicking the map or pasting two numbers or a Google Maps link (`parseCoordinates`, unit-tested). No geocoding service is called. Without a position the pin stands at the city centre from a built-in table (`cityCentre`) and is drawn dashed.
+- **Map.** MapLibre GL JS 5 (BSD-3), copied into `apps/web/public/vendor/maplibre` and loaded only on pages with a map. Street tiles come from OpenFreeMap by default (EU servers, no key). The browser then contacts `tiles.openfreemap.org`, which sees the visitor's IP address like any website; it receives no data from Trackr. `MAP_TILES=off` stops that; `MAP_STYLE_URL` points to another style, for example self-hosted PMTiles.
+- **Fallback.** If the street style does not load in 7 seconds or errors, the map redraws with county outlines served by the app itself (`public/geo/ro-counties.geojson`, geoBoundaries / World Bank, CC BY 4.0). The property list under the map always works without it.
+- **Photos.** Stored like other files (`attachment` kind `photo`, bytes in `file_blob`, behind row-level security). The browser shrinks a photo to 2,000 px and re-encodes it; the server also strips Exif, IPTC and comment segments from JPEGs, so no GPS position or device data is kept. `property.cover_photo_id` picks the cover.
+- **Heatmaps.** `packages/domain/src/risk.ts`: `riskMatrix` (property x seven signs, limits in `RISK_INDICATORS`) and `expiryMatrix` (property x year, share of rent ending). Pure functions with worked-example tests; the rules are printed in METRICS.md and under the table itself. Cells always print their number, carry "!" / "!!" marks, and hatch missing data, so colour is never the only signal.
+
 ## Visual system
 
 The visual world is recorded in `DESIGN.md` (tokens in `.impeccable/design.json`); product truth in

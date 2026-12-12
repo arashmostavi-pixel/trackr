@@ -1,9 +1,10 @@
-import { type Dashboard, type Finding, METRIC, RULES } from "@trackr/domain";
+import { type Dashboard, type ExpiryRow, type Finding, METRIC, type RiskRow, RULES } from "@trackr/domain";
 import Link from "next/link";
 import { describeFinding, findingHref } from "@/lib/findings";
 import { money, monthLabel, num, pct } from "@/lib/format";
 import { type Locale, sectorLabel, tr, typeLabel } from "@/lib/i18n";
 import { Chart } from "./chart";
+import { ExpiryHeatmap, RiskHeatmap } from "./heatmaps";
 import { Kpi, Tip } from "./kpi";
 
 export interface PortfolioViewProps {
@@ -18,9 +19,12 @@ export interface PortfolioViewProps {
   maskTenants?: boolean;
   findings?: Finding[];
   insightsHref?: string | null;
+  /** The two heatmaps; left out of shared views. */
+  risk?: RiskRow[];
+  expiries?: ExpiryRow[];
 }
 
-export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel, locale, propertyHref, maskTenants, findings, insightsHref }: PortfolioViewProps) {
+export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel, locale, propertyHref, maskTenants, findings, insightsHref, risk, expiries }: PortfolioViewProps) {
   const t = tr(locale);
   const cur = dash.currency;
   const k = dash.portfolio;
@@ -117,6 +121,13 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
         </section>
       </div>
 
+      {risk && risk.length > 0 && (
+        <>
+          <h2 id="risk">{locale === "ro" ? "Riscuri pe proprietăți" : "Risk by property"}</h2>
+          <RiskHeatmap rows={risk} locale={locale} propertyHref={propertyHref} />
+        </>
+      )}
+
       <h2>{t("overview.value")}</h2>
       <div className="kpis">
         <Kpi
@@ -152,6 +163,12 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
           />
         </section>
       </div>
+      {expiries && expiries.length > 0 && (
+        <div style={{ marginTop: 12 }} id="expiries">
+          <h3 className="sub-h">{locale === "ro" ? "Expirări pe proprietăți și ani" : "Lease endings by property and year"}</h3>
+          <ExpiryHeatmap rows={expiries} locale={locale} currency={cur} propertyHref={propertyHref} />
+        </div>
+      )}
 
       <h2>{t("overview.collection")}</h2>
       {!tracksPayments && <div className="notice warn">{t("overview.noPayments")}</div>}

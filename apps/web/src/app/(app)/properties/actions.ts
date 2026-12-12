@@ -1,12 +1,13 @@
 "use server";
 
 import { schema } from "@trackr/db";
-import { today } from "@trackr/domain";
+import { parseCoordinates, today } from "@trackr/domain";
 import { addUnit, amendLease, applyRentRoll, ensureCharges, removeUnit, splitUnit, unitCodeTaken } from "@trackr/importer";
 import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { assertWrite, inOrg, requireCtx } from "@/lib/context";
+import { fileProblem, photoProblem, storeFile } from "@/lib/files";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -44,8 +45,14 @@ export async function savePropertyAction(formData: FormData) {
   if (value != null && value <= 0) go(back, { error: "The value must be above zero." });
   if (valueDate > today()) go(back, { error: "The value date cannot be in the future." });
   const currency = str(formData, "currency") === "RON" ? "RON" : "EUR";
+  const where = str(formData, "coordinates");
+  const spot = where ? parseCoordinates(where) : null;
+  if (where && !spot) go(back, { error: "The position was not understood. Paste two numbers like 44.4268, 26.1025, or a Google Maps link, or click the map." });
+  const built = str(formData, "yearBuilt") ? Number(str(formData, "yearBuilt")) : null;
+  if (built != null && (!Number.isInteger(built) || built < 1500 || built > Number(today().slice(0, 4)) + 5)) go(back, { error: "The year built does not look right." });
   await inOrg(ctx, async (tx) => {
     await tx.update(schema.property).set({
+      latitude: spot ? spot.lat.toFixed(6) : null, longitude: spot ? spot.lng.toFixed(6) : null, yearBuilt: built,
       name, type: TYPES.find((t) => t === str(formData, "type")) ?? undefined, address: str(formData, "address") || null, city: str(formData, "city") || null,
       acquisitionDate: dateOf(formData, "acquisitionDate"), acquisitionCost: cost == null ? null : m2(cost), acquisitionCurrency: cost == null ? null : currency,
       landAreaSqm: land == null ? null : m2(land),
@@ -228,4 +235,41 @@ export async function removeUnitAction(formData: FormData) {
   await inOrg(ctx, (tx) => removeUnit(tx, unitId)).catch((e: Error) => unitBack(propertyId, unitId, { error: e.message }));
   revalidatePath("/", "layout");
   go(`/properties/${propertyId}`, { saved: "removed" });
+}
+
+
+/** Adds a photo or a document to a property. Photos lose the camera's hidden notes on the way in. */
+export async function uploadPropertyFileAction(formData: FormData) {
+  const ctx = await requireCtx();
+  assertWrite(ctx);
+  const id = str(formData, "id");
+  if (!UUID.test(id)) redirect("/properties");
+  const photo = str(formData, "kind") === "photo";
+  const file = formData.get("file");
+  const f = file instanceof File ? file : null;
+  const problem = photo ? photoProblem(f) : fileProblem(f);
+  if (problem) go(`/properties/${id}`, { error: problem }, "#files");
+  await inOrg(ctx, async (tx) => {
+    const [p] = await tx.select({ id: schema.property.id, cover: schema.property.coverPhotoId }).from(schema.property).where(and(eq(schema.property.id, id), isNull(schema.property.deletedAt)));
+    if (!p) throw new Error("Property not found");
+    const att = await storeFile(tx, ctx.orgId, "property", id, f!, photo ? "photo" : "other", str(formData, "note") || null);
+    if (photo && !p.cover) await tx.update(schema.property).set({ coverPhotoId: att.id }).where(eq(schema.property.id, id));
+  });
+  revalidatePath("/", "layout");
+  go(`/properties/${id}`, { saved: photo ? "photo" : "file" }, "#files");
+}
+
+/** Chooses which photo stands at the top of the property page and on the map. */
+export async function setCoverPhotoAction(formData: FormData) {
+  const ctx = await requireCtx();
+  assertWrite(ctx);
+  const id = str(formData, "id");
+  const photoId = str(formData, "photoId");
+  if (!UUID.test(id) || !UUID.test(photoId)) redirect("/properties");
+  await inOrg(ctx, async (tx) => {
+    const [a] = await tx.select({ id: schema.attachment.id }).from(schema.attachment).where(and(eq(schema.attachment.id, photoId), eq(schema.attachment.entityType, "property"), eq(schema.attachment.entityId, id), eq(schema.attachment.kind, "photo"), isNull(schema.attachment.deletedAt)));
+    if (a) await tx.update(schema.property).set({ coverPhotoId: a.id }).where(eq(schema.property.id, id));
+  });
+  revalidatePath("/", "layout");
+  go(`/properties/${id}`, { saved: "cover" });
 }

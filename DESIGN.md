@@ -368,6 +368,15 @@ Badges: 2px corners, 1px × 7px padding, 12px weight 540, a state wash with its 
 ### Stacking plan (signature)
 *A building section drawn in ink.* Each floor is a row: a narrow right-aligned floor label (92px column), then the units as cells side by side with 1px wall lines between them, a 1.5px wall around each floor and a 3px ground line under the building. Units carry their number in narrow 13.5px weight 660 and a detail line, filled with the unit-state washes; vacant units are hatched. The selected unit has a 2.5px Diazo Violet inset outline.
 
+### Map
+An ink-framed sheet (1.5px ink border, hatched until drawn). Pins are 22px discs: green, ochre or red for state with a "!" in ochre and red pins, ink for developments, a dashed rim when the pin stands at the city centre. A click opens a ruled card (photo, name, three figures, link); no drop shadows. Street tiles are a light grey basemap; offline the map falls back to county outlines in the sheet's own line colours.
+
+### Property overview (hero)
+One ink-framed block in three ruled cells: cover photo (4:3, hatched "No photo yet" when empty), a facts list, and the place on a small map. It sits above the anchor tabs and the headline schedule.
+
+### Heatmaps
+Tables, not charts: every cell prints its number. Risk cells use the state tints (green soft, ochre soft, solid red) plus "!" / "!!" marks and hatch for no data. Lease-ending cells use four steps of the primary violet, never state colours, because an ending is a fact, not a verdict. A legend sits under each; the risk rules open below the table.
+
 ### Definition tooltip
 Every metric label carries a small round trigger (16px, 1px Rule Strong) that shows the metric's single definition on hover or focus: a 270px panel on the inverted Tooltip Ground with Tooltip Ink at 12.5px, 2px corners, fading in over 0.12s.
 

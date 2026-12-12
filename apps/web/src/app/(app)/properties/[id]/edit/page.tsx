@@ -1,9 +1,11 @@
 import { schema } from "@trackr/db";
-import { today } from "@trackr/domain";
+import { placeOf, today } from "@trackr/domain";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ConfirmButton } from "@/components/client-bits";
+import { PropertyMap } from "@/components/property-map";
+import { mapStyleUrl } from "@/lib/places";
 import { inOrg, requireCtx } from "@/lib/context";
 import { date, money } from "@/lib/format";
 import { sayer, typeLabel } from "@/lib/i18n";
@@ -26,6 +28,7 @@ export default async function EditProperty({ params, searchParams }: { params: P
   if (!data) notFound();
   const { p, values, erv } = data;
   const latest = values[0];
+  const spot = placeOf(p);
   const f = (label: string, input: React.ReactNode, hint?: string) => <label className="field"><span>{label}</span>{input}{hint && <small className="muted">{hint}</small>}</label>;
   return (
     <>
@@ -41,7 +44,18 @@ export default async function EditProperty({ params, searchParams }: { params: P
           {f(say("City", "Oraș"), <input type="text" name="city" defaultValue={p.city ?? ""} />)}
           {f(say("Address", "Adresă"), <input type="text" name="address" defaultValue={p.address ?? ""} />)}
           {f(say("Land area (sqm)", "Suprafață teren (mp)"), <input type="text" name="landAreaSqm" inputMode="decimal" defaultValue={p.landAreaSqm ?? ""} />)}
+          {f(say("Year built", "Anul construcției"), <input type="text" name="yearBuilt" inputMode="numeric" defaultValue={p.yearBuilt ?? ""} placeholder="2008" />)}
         </div>
+        <h2 id="location">{say("Place on the map", "Locul pe hartă")}</h2>
+        <p className="muted" style={{ marginTop: 0 }}>{say("Click the map where the building stands, or paste its position: two numbers, or a Google Maps link. Left empty, the pin stands at the centre of the city.", "Dă click pe hartă acolo unde se află clădirea sau lipește poziția: două numere ori un link Google Maps. Dacă rămâne gol, reperul stă în centrul orașului.")}</p>
+        <div className="form-grid">
+          {f(say("Position", "Poziție"), <input type="text" name="coordinates" defaultValue={p.latitude && p.longitude ? `${Number(p.latitude)}, ${Number(p.longitude)}` : ""} placeholder="44.4268, 26.1025" />)}
+        </div>
+        <PropertyMap
+          height={320} streets={mapStyleUrl()} pickField="coordinates"
+          points={spot ? [{ id, name: p.name, lat: spot.lat, lng: spot.lng, approximate: spot.approximate, state: "none", lines: [] }] : []}
+          labels={{ open: "", approximate: "", mapOf: say("Map: click to place the property", "Hartă: click pentru a așeza proprietatea"), failed: say("The map could not be drawn here. Paste the position instead.", "Harta nu a putut fi desenată aici. Lipește poziția."), outlineOnly: say("Street map unavailable: showing county outlines only.", "Harta străzilor nu este disponibilă: se văd doar contururile județelor.") }}
+        />
         <h2>{say("Purchase", "Achiziție")}</h2>
         <div className="form-grid">
           {f(say("Purchase price", "Preț de achiziție"), <input type="text" name="acquisitionCost" inputMode="decimal" defaultValue={p.acquisitionCost ?? ""} placeholder="12.500.000" />, say("Used for yield on cost", "Folosit la randamentul pe cost"))}

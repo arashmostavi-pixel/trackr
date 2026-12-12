@@ -63,6 +63,18 @@ const officeFloors = (n: number, per: number) =>
 const resiFloors = (n: number, per: number) =>
   Array.from({ length: n }, (_, i) => ({ label: `Floor ${i + 1}`, level: i + 1, units: per, use: "apartment" as const }));
 
+/** Where the fictional buildings stand: a spot in the named neighbourhood, not a real building. */
+const PLACES: Record<string, { latitude: string; longitude: string; yearBuilt?: number }> = {
+  "Aviatorilor Office Center": { latitude: "44.466800", longitude: "26.086900", yearBuilt: 2009 },
+  "Floreasca Business Park": { latitude: "44.476500", longitude: "26.103200", yearBuilt: 2012 },
+  "Dorobanti Residence": { latitude: "44.459300", longitude: "26.093800", yearBuilt: 2006 },
+  "Herastrau Apartments": { latitude: "44.479900", longitude: "26.080500", yearBuilt: 2015 },
+  "Obor Retail Gallery": { latitude: "44.450600", longitude: "26.126400", yearBuilt: 2003 },
+  "Militari Logistics Hub": { latitude: "44.434700", longitude: "25.983600", yearBuilt: 2017 },
+  "Unirii Mixed-Use": { latitude: "44.426300", longitude: "26.103900", yearBuilt: 1998 },
+  // Pipera Gardens has no position on purpose: it shows the "city centre" fallback.
+};
+
 const PROPERTIES: PropertySpec[] = [
   { name: "Aviatorilor Office Center", type: "office", entity: 0, city: "Bucharest", address: "Sector 1", floors: officeFloors(6, 4), area: [240, 420], erv: 18, serviceCharge: 3.6, capRate: 0.0725, opexPerSqmMonth: 3.9, occupancy: 0.92 },
   { name: "Floreasca Business Park", type: "office", entity: 0, city: "Bucharest", address: "Sector 2", floors: officeFloors(5, 5), area: [180, 360], erv: 16, serviceCharge: 3.4, capRate: 0.075, opexPerSqmMonth: 3.7, occupancy: 0.84 },
@@ -127,6 +139,11 @@ export async function seedDemo(db: Db, opts: { asOf?: string } = {}): Promise<Se
   return withOrg(db, ctx, async (tx) => {
     const existing = await tx.select().from(s.organization).where(eq(s.organization.id, org));
     if (existing.length > 0) {
+      // A demo organization made before the map existed gets its positions; nothing a person set is overwritten.
+      for (const p of await tx.select().from(s.property)) {
+        const place = PLACES[p.name];
+        if (place && p.latitude == null && p.longitude == null) await tx.update(s.property).set({ ...place, yearBuilt: p.yearBuilt ?? place.yearBuilt }).where(eq(s.property.id, p.id));
+      }
       return { created: false, properties: 0, units: 0, leases: 0, charges: 0, payments: 0, expenses: 0 };
     }
 
@@ -481,6 +498,7 @@ export async function seedDemo(db: Db, opts: { asOf?: string } = {}): Promise<Se
     }
 
     // ----- write everything, parents first -----
+    for (const p of properties) Object.assign(p, PLACES[p.name] ?? {});
     await insertMany(tx, s.property, properties);
     await insertMany(tx, s.portfolioProperty, portfolioLinks);
     await insertMany(tx, s.building, buildings);
