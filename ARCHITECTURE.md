@@ -189,10 +189,17 @@ set aside:
 
 ## Visual system
 
-- One stylesheet, `apps/web/src/app/globals.css`, with a light and a dark token set; charts (ECharts, SVG) read the same tokens at run time. DESIGN.md records the system.
-- Fonts: Source Serif 4 and Source Sans 3, self-hosted from `apps/web/public/fonts` (SIL OFL), so no request goes to a font service.
+- One stylesheet, `apps/web/src/app/globals.css`, with light and dark token sets; charts (ECharts, SVG) read the same tokens at run time. DESIGN.md records the system; docs/linear-analysis.md holds the measurements it was matched against.
+- Font: Inter Variable, self-hosted from `apps/web/public/fonts` (SIL OFL), so no request goes to a font service.
 - Search: `GET /api/search` returns the names the person may open (properties, tenants, loans, bank accounts, projects). Row-level security limits it to their organization; matching happens in the browser, so typing sends nothing.
-- The property list sorts and filters in the browser; the data is the same server-rendered page.
+- The property list sorts and filters in the browser.
+
+## Speed
+
+- **Dataset cache.** `apps/web/src/lib/data.ts` keeps each organization's dataset and dashboard in server memory, keyed by organization and date (at most 64 entries, 60 s at most). Before reuse it reads `app.data_version`, a counter that the audit trigger raises inside every write transaction, so a page is never built from data older than the last committed change. The counter is readable only under the organization's row-level security and cannot be set by the application role; `packages/db/test/isolation.test.ts` checks both.
+- **Instant feedback.** The sidebar marks the clicked tab at once and `app/(app)/loading.tsx` shows a placeholder while the page is prepared. All sidebar tabs are prefetched.
+- **Client cache.** `staleTimes.dynamic = 30` keeps visited tabs in the browser for 30 s; every save (a server action with `revalidatePath`) clears it, so a person's own edits always show at once. A colleague's edit can take up to 30 s to appear without a reload.
+- **Measured.** `scripts/perf/tab-timing.mjs` (run with the app started and DEMO_PASSWORD set) on the demo portfolio: warm tab switches went from 54-398 ms to 46-113 ms, first visits from 84-570 ms to 42-248 ms, and visible feedback from 58-405 ms to 29-76 ms.
 
 ## Loans and documents
 

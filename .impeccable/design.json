@@ -1,12 +1,11 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-12-12",
-  "title": "Trackr: the institutional report",
+  "title": "Trackr: quiet, dense, fast",
   "extensions": {
     "tokens": "apps/web/src/app/globals.css",
     "fonts": [
-      "Source Serif 4",
-      "Source Sans 3"
+      "Inter Variable"
     ]
   },
   "components": [
@@ -42,6 +41,6 @@
     }
   ],
   "narrative": {
-    "summary": "Portfolio reporting set like a private bank's reporting pack: white pages on a cool grey desk, deep navy rail, hairline rules, Source Serif 4 headline figures, Source Sans 3 body, colour for state only. See DESIGN.md."
+    "summary": "Measured against Linear: Inter 13 px interface, 244 px sidebar on the canvas, content in one inset panel, 28 px pill controls, one-hue neutrals in light and dark, colour only for state and the navy accent. See DESIGN.md and docs/linear-analysis.md."
   }
 }

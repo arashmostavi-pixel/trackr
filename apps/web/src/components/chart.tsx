@@ -9,7 +9,7 @@ import { onThemeChange } from "./theme-toggle";
 
 echarts.use([BarChart, LineChart, PieChart, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);
 
-const FONT = '"Source Sans 3", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+const FONT = '"Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
 
 /** Chart colours come from the stylesheet, so charts follow the light or dark theme. */
 function colours() {

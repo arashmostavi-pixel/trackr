@@ -207,3 +207,30 @@ describe("schema guard", () => {
     }
   });
 });
+
+describe("data version (the web app's cache check)", () => {
+  const version = (ctx: typeof A, org: string) =>
+    withOrg(db, ctx, async (tx) => (await tx.execute<{ v: string }>(sql`select version::text as v from app.data_version where org_id = ${org}`)).rows[0]?.v ?? "none");
+
+  it("rises with every write to the organization's data, in the same transaction", async () => {
+    const before = Number(await version(A, A.orgId));
+    await withOrg(db, A, (tx) => tx.update(property).set({ name: "Org A Tower renamed" }).where(eq(property.id, propA)));
+    expect(Number(await version(A, A.orgId))).toBe(before + 1);
+  });
+
+  it("is not raised by a write that rolls back", async () => {
+    const before = await version(A, A.orgId);
+    await expect(
+      withOrg(db, A, async (tx) => {
+        await tx.update(property).set({ name: "never kept" }).where(eq(property.id, propA));
+        throw new Error("roll back");
+      }),
+    ).rejects.toThrow("roll back");
+    expect(await version(A, A.orgId)).toBe(before);
+  });
+
+  it("is visible only to its own organization and cannot be set by the application", async () => {
+    expect(await version(B, A.orgId)).toBe("none");
+    await expect(withOrg(db, A, (tx) => tx.execute(sql`update app.data_version set version = 0 where org_id = ${A.orgId}`))).rejects.toThrow();
+  });
+});

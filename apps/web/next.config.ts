@@ -5,7 +5,12 @@ const config: NextConfig = {
   serverExternalPackages: ["pg", "exceljs", "xlsx"],
   poweredByHeader: false,
   agentRules: false,
-  experimental: { serverActions: { bodySizeLimit: "16mb" } },
+  experimental: {
+    serverActions: { bodySizeLimit: "16mb" },
+    // Keep visited tabs in the browser for 30 s, so going back to one is instant. Any save
+    // (server action with revalidatePath) clears this cache, so edits always show at once.
+    staleTimes: { dynamic: 30, static: 300 },
+  },
   async headers() {
     return [
       {

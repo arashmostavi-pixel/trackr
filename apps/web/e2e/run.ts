@@ -109,6 +109,19 @@ async function rentRollFile(): Promise<string> {
   return path;
 }
 
+/**
+ * Pages now show a loading placeholder the moment a link is clicked, so the address changes
+ * before the content arrives. Every waitForURL in this test also waits for the placeholder to go.
+ */
+function settled<P extends import("playwright-core").Page>(p: P): P {
+  const original = p.waitForURL.bind(p) as (url: unknown, opts?: unknown) => Promise<void>;
+  p.waitForURL = (async (url: unknown, opts?: unknown) => {
+    await original(url, opts);
+    await p.waitForFunction(() => !document.querySelector(".route-loading"), undefined, { timeout: 20_000 });
+  }) as P["waitForURL"];
+  return p;
+}
+
 async function main() {
   if (PASSWORD.length < 12) throw new Error("DEMO_PASSWORD is not set");
   mkdirSync(SHOTS, { recursive: true });
@@ -118,7 +131,7 @@ async function main() {
   let fileUrl = "";
   try {
     const ctx = await newContext(browser);
-    const page = await ctx.newPage();
+    const page = settled(await ctx.newPage());
     page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
     page.on("console", (m) => m.type() === "error" && !/favicon|Failed to load resource/.test(m.text()) && errors.push(`console: ${m.text()}`));
 
@@ -571,7 +584,7 @@ async function main() {
     await page.click('form:has(input[name="email"]) button[type="submit"]');
     await page.waitForSelector(`tr:has-text('${memberEmail}')`);
     const mctx = await newContext(browser);
-    const mp = await mctx.newPage();
+    const mp = settled(await mctx.newPage());
     await signInOk(mp, memberEmail, PASSWORD);
     await mp.waitForSelector("h1:has-text('Portfolio overview')");
     assert.equal(await mp.locator("nav a:has-text('Import')").count(), 1, "an accountant can import");
@@ -592,7 +605,7 @@ async function main() {
     await page.waitForSelector(".notice.ok pre");
     const shareUrl = (await page.locator(".notice.ok pre").innerText()).trim();
     const tenantName = await (async () => {
-      const p2 = await ctx.newPage();
+      const p2 = settled(await ctx.newPage());
       await p2.goto(`${BASE}/`);
       const name = await p2.locator(".barlist .name").first().innerText();
       await p2.close();
@@ -646,7 +659,7 @@ async function main() {
 
     console.log("roles and isolation");
     const vctx = await newContext(browser);
-    const v = await vctx.newPage();
+    const v = settled(await vctx.newPage());
     await signInOk(v, users.viewer.email, PASSWORD);
     await v.waitForSelector("h1:has-text('Portfolio overview')");
     assert.equal(await v.locator("nav a:has-text('Import')").count(), 0);
@@ -659,7 +672,7 @@ async function main() {
     await vctx.close();
 
     const octx = await newContext(browser);
-    const o = await octx.newPage();
+    const o = settled(await octx.newPage());
     await signInOk(o, users.other.email, PASSWORD);
     await o.waitForSelector("text=No properties yet");
     const demoProperty = /properties\/([0-9a-f-]{36})/.exec(shareUrl)?.[1];

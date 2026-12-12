@@ -37,6 +37,28 @@ BEGIN
   RETURN NEW;
 END $$;
 
+-- One counter per organization, raised by every audited write in the same transaction.
+-- The web app compares it before reusing a cached dataset, so a cached page is never older
+-- than the last committed change. Kept in the app schema so the loop below leaves it alone.
+CREATE TABLE IF NOT EXISTS app.data_version (
+  org_id uuid PRIMARY KEY,
+  version bigint NOT NULL DEFAULT 0
+);
+ALTER TABLE app.data_version ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.data_version FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_isolation ON app.data_version;
+CREATE POLICY org_isolation ON app.data_version FOR SELECT USING (org_id = app.current_org_id());
+GRANT SELECT ON app.data_version TO trackr_app;
+
+-- Runs with the owner's rights so the application role can read the counter but never set it.
+CREATE OR REPLACE FUNCTION app.bump_version(org uuid) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = app, pg_temp AS $$
+  INSERT INTO app.data_version (org_id, version) VALUES (org, 1)
+  ON CONFLICT (org_id) DO UPDATE SET version = app.data_version.version + 1;
+$$;
+REVOKE ALL ON FUNCTION app.bump_version(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.bump_version(uuid) TO trackr_app;
+
 -- Writes one audit_log row per insert or update, in the same transaction.
 CREATE OR REPLACE FUNCTION app.audit() RETURNS trigger
 LANGUAGE plpgsql AS $$
@@ -55,6 +77,7 @@ BEGIN
     ELSE 'update' END;
   INSERT INTO public.audit_log (org_id, actor_id, entity_type, entity_id, action, before, after)
   VALUES (org, app.current_user_id(), TG_TABLE_NAME, (new_row->>'id')::uuid, act, old_row, new_row);
+  PERFORM app.bump_version(org);
   RETURN NULL;
 END $$;
 
