@@ -30,6 +30,13 @@ export interface KpiProps {
   emphasis?: boolean;
 }
 
+/** A figure with its unit set smaller: "109,85" + " mil. EUR", "88,3" + " %". The split is at the last digit. */
+function Fig({ text }: { text: string }) {
+  const m = /^(.*\d)(\D+)$/.exec(text);
+  if (!m) return <>{text}</>;
+  return <>{m[1]}<span className="unit">{m[2]}</span></>;
+}
+
 /** One KPI tile. The definition shown in the tooltip is the single documented one. */
 export function Kpi(p: KpiProps) {
   const def = METRIC[p.metricKey];
@@ -47,7 +54,7 @@ export function Kpi(p: KpiProps) {
           </span>
         </th>
         <td className="sch-val">
-          {metric(p.value, format, p.currency, p.locale)}
+          <Fig text={metric(p.value, format, p.currency, p.locale)} />
           {p.unit && p.value != null && <small>{p.unit}</small>}
         </td>
         <td className="sch-sub">
@@ -71,7 +78,7 @@ export function Kpi(p: KpiProps) {
         {def && <Tip text={def.definition[p.locale]} />}
       </div>
       <div className="val">
-        {metric(p.value, format, p.currency, p.locale)}
+        <Fig text={metric(p.value, format, p.currency, p.locale)} />
         {p.unit && p.value != null && <small>{p.unit}</small>}
       </div>
       <div className="sub">

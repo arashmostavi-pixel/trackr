@@ -7,7 +7,7 @@ const DASH = "–";
 /** 81,700,000 -> "€81.7M"; 5,324 -> "€5,324". Compact above 100k so tiles stay readable. */
 export function money(v: number | null | undefined, cur: string, locale: Locale, opts: { compact?: boolean; digits?: number } = {}) {
   if (v == null || !Number.isFinite(v)) return DASH;
-  const compact = opts.compact ?? Math.abs(v) >= 100_000;
+  const compact = opts.compact ?? Math.abs(v) >= 1_000_000;
   return new Intl.NumberFormat(tag(locale), {
     style: "currency", currency: cur, notation: compact ? "compact" : "standard",
     maximumFractionDigits: opts.digits ?? (compact ? 2 : 0), minimumFractionDigits: compact ? 1 : 0,
@@ -55,5 +55,5 @@ export function delta(cur: number | null, prev: number | null, format: MetricFor
   if (format === "years" || format === "ratio") return { text: `${plus}${num(d, locale, 2)}`, sign };
   if (format === "days") return { text: `${plus}${num(d, locale, 0)}`, sign };
   if (prev === 0) return null;
-  return { text: `${plus}${num((d / Math.abs(prev)) * 100, locale, 1)}%`, sign };
+  return { text: `${plus}${pct(d / Math.abs(prev), locale, 1)}`, sign };
 }

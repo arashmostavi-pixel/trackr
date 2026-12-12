@@ -1,11 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 
 export default function SignInPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The page speaks the browser's language: Romanian for Romanian browsers, English otherwise.
+  const [lang, setLang] = useState<"en" | "ro">("en");
+  useEffect(() => setLang(navigator.language.toLowerCase().startsWith("ro") ? "ro" : "en"), []);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -22,25 +25,26 @@ export default function SignInPage() {
     if (!(res.data as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect) window.location.href = "/";
   }
 
+  const ro = lang === "ro";
   return (
     <div className="center">
       <div className="authbox">
-        <div className="brand" style={{ color: "var(--ink)", paddingLeft: 0 }}>
+        <div className="brand" style={{ color: "var(--ink)", paddingLeft: 0, paddingBottom: 14 }}>
           <i aria-hidden /> Trackr
         </div>
         <form className="card" onSubmit={onSubmit}>
-          <h1>Sign in · Autentificare</h1>
+          <h1>{ro ? "Autentificare" : "Sign in"}</h1>
           {error && <div className="notice err" role="alert">{error}</div>}
           <label className="field">
             <span>Email</span>
             <input type="email" name="email" autoComplete="username" required autoFocus />
           </label>
           <label className="field">
-            <span>Password · Parolă</span>
+            <span>{ro ? "Parolă" : "Password"}</span>
             <input type="password" name="password" autoComplete="current-password" required />
           </label>
           <button className="btn primary" type="submit" disabled={busy} style={{ width: "100%", justifyContent: "center" }}>
-            {busy ? "…" : "Sign in"}
+            {busy ? "…" : ro ? "Intră în cont" : "Sign in"}
           </button>
         </form>
       </div>

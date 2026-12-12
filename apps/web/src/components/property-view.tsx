@@ -181,10 +181,10 @@ export function PropertyView({ ds, prevDs, propertyId, portfolio, compareLabel, 
                       <td className="muted">{t("col.leaseEnd")}</td>
                       <td>
                         {date(sel.lease.start, locale)} → {date(sel.lease.end, locale)}
-                        {sel.lease.breakDate && <span className="muted"> · break {date(sel.lease.breakDate, locale)}</span>}
+                        {sel.lease.breakDate && <span className="muted">, break {date(sel.lease.breakDate, locale)}</span>}
                       </td>
-                      <td className="muted">Renewal</td>
-                      <td>{(sel.lease.renewalStage ?? "none").replace(/_/g, " ")}</td>
+                      <td className="muted">{locale === "ro" ? "Reînnoire" : "Renewal"}</td>
+                      <td>{sel.lease.renewalStage ? sel.lease.renewalStage.replace(/_/g, " ") : "–"}</td>
                     </tr>
                   </tbody>
                 </table>

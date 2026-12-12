@@ -13,8 +13,8 @@ export function describeFinding(f: Pick<Finding, "ruleKey"> & { evidence: Ev }, 
   switch (f.ruleKey) {
     case "lease_expiring":
       return en
-        ? `${e.isBreak ? "Break option" : "Lease"} on ${date(s(e.endsOn), locale)}, ${num(n(e.areaSqm), locale)} sqm. Renewal stage: ${s(e.renewalStage).replace(/_/g, " ")}.`
-        : `${e.isBreak ? "Opțiune de reziliere" : "Contractul se încheie"} la ${date(s(e.endsOn), locale)}, ${num(n(e.areaSqm), locale)} mp. Stadiu reînnoire: ${s(e.renewalStage).replace(/_/g, " ")}.`;
+        ? `${e.isBreak ? "Break option" : "Lease"} on ${date(s(e.endsOn), locale)}, ${num(n(e.areaSqm), locale)} sqm. ${s(e.renewalStage) === "none" ? "Renewal not started" : `Renewal stage: ${s(e.renewalStage).replace(/_/g, " ")}`}.`
+        : `${e.isBreak ? "Opțiune de reziliere" : "Contractul se încheie"} la ${date(s(e.endsOn), locale)}, ${num(n(e.areaSqm), locale)} mp. ${s(e.renewalStage) === "none" ? "Reînnoirea nu a început" : `Stadiu reînnoire: ${s(e.renewalStage).replace(/_/g, " ")}`}.`;
     case "under_rented":
       return en
         ? `Pays ${money(n(e.rentPerSqm), cur, locale, { compact: false, digits: 2 })}/sqm against a market rent of ${money(n(e.ervPerSqm), cur, locale, { compact: false, digits: 2 })}/sqm (${pct(n(e.gapPct), locale, 0)}), on ${num(n(e.areaSqm), locale)} sqm. Can be captured from ${date(s(e.capturableFrom), locale)}.`

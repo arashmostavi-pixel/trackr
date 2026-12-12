@@ -55,6 +55,15 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
 
   return (
     <>
+      <nav className="tabs noprint" aria-label={locale === "ro" ? "Secțiunile paginii" : "Sections of this page"}>
+        {risk && risk.length > 0 && <a href="#risk">{locale === "ro" ? "Riscuri" : "Risk"}</a>}
+        <a href="#value">{t("overview.value")}</a>
+        <a href="#leasing">{t("overview.occupancy")}</a>
+        <a href="#collections">{t("overview.collection")}</a>
+        <a href="#costs">{t("overview.costs")}</a>
+        <a href="#covenants">{t("overview.debt")}</a>
+        <a href="#properties">{t("overview.properties")}</a>
+      </nav>
       <div className="lead">
         <div className="lead-main">
         <section className="sheet">
@@ -128,7 +137,7 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
         </>
       )}
 
-      <h2>{t("overview.value")}</h2>
+      <h2 id="value">{t("overview.value")}</h2>
       <div className="kpis">
         <Kpi
           {...base} metricKey="noiTtm" value={k.noiTtm}
@@ -142,7 +151,7 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
         <Kpi {...base} metricKey="yieldOnCost" value={k.yieldOnCost} previous={cmp((x) => x.yieldOnCost)} />
       </div>
 
-      <h2>{t("overview.occupancy")}</h2>
+      <h2 id="leasing">{t("overview.occupancy")}</h2>
       <div className="kpis">
         <Kpi {...base} metricKey="occEconomic" value={k.occEconomic} previous={cmp((x) => x.occEconomic)} />
         <Kpi {...base} metricKey="vacancyCostMonth" value={k.vacancyCostMonth} previous={cmp((x) => x.vacancyCostMonth)} notes={[{ label: `${k.vacantUnits} / ${k.units}`, value: t("status.vacant").toLowerCase() }]} />
@@ -170,7 +179,7 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
         </div>
       )}
 
-      <h2>{t("overview.collection")}</h2>
+      <h2 id="collections">{t("overview.collection")}</h2>
       {!tracksPayments && <div className="notice warn">{t("overview.noPayments")}</div>}
       <div className="grid g3">
         <div className="kpis c1">
@@ -224,7 +233,7 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
         </section>
       </div>
 
-      <h2>{t("overview.costs")}</h2>
+      <h2 id="costs">{t("overview.costs")}</h2>
       <div className="grid g23">
         <div className="kpis">
           <Kpi {...base} metricKey="opexPerSqm" value={k.opexPerSqm} previous={cmp((x) => x.opexPerSqm)} unit={t("label.perYear")} />
@@ -369,7 +378,7 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
         </div>
       </section>
 
-      <h2>{t("overview.properties")}</h2>
+      <h2 id="properties">{t("overview.properties")}</h2>
       <section className="card">
         <div className="scroll">
           <table className="tbl">
@@ -405,7 +414,7 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
                   <td className="num">{money(x.kpis.noiTtm || null, cur, locale)}</td>
                   <td className="num">{pct(x.kpis.netYield, locale, 2)}</td>
                   <td className="num">{x.kpis.waultExpiry == null ? "–" : num(x.kpis.waultExpiry, locale, 1)}</td>
-                  <td className={`num ${x.kpis.arrears.total > 0 ? "neg" : ""}`}>{money(x.kpis.arrears.total || null, cur, locale, { compact: false })}</td>
+                  <td className={`num ${x.kpis.arrears.total > 0.02 * x.kpis.passingRent ? "neg" : ""}`}>{money(x.kpis.arrears.total || null, cur, locale, { compact: false })}</td>
                 </tr>
               ))}
             </tbody>

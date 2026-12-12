@@ -45,6 +45,6 @@ export function MapLegendText(locale: Locale) {
     warn: ro ? "De urmărit" : "Watch",
     bad: ro ? "Problemă" : "Problem",
     none: ro ? "Dezvoltare sau teren" : "Development or land",
-    approx: ro ? "Contur întrerupt: așezat în centrul orașului" : "Dashed outline: placed at the city centre",
+    approx: ro ? "Poziție aproximativă (centrul orașului)" : "Approximate position (city centre)",
   };
 }

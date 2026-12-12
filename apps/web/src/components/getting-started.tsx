@@ -28,8 +28,8 @@ export async function GettingStarted({ ctx }: { ctx: Ctx }) {
   if (steps.every((s) => s.done)) return null;
   const left = steps.filter((s) => !s.done).length;
   return (
-    <section className="card" style={{ margin: "6px 0 16px" }} aria-label={say("Getting started", "Primii pași")}>
-      <header><h3>{say("Getting started", "Primii pași")}</h3><span className="sub">{say(`${left} of ${steps.length} left`, `${left} din ${steps.length} rămași`)}</span></header>
+    <details className="card setup noprint" style={{ margin: "0 0 14px" }} open={steps.every((s) => !s.done)}>
+      <summary><b>{say("Finish setting up", "Finalizează configurarea")}</b> <span className="muted">{say(`${left} of ${steps.length} steps left`, `${left} din ${steps.length} pași rămași`)}</span></summary>
       <ol className="steps">
         {steps.map((s) => (
           <li key={s.what} className={s.done ? "done" : undefined}>
@@ -38,6 +38,6 @@ export async function GettingStarted({ ctx }: { ctx: Ctx }) {
           </li>
         ))}
       </ol>
-    </section>
+    </details>
   );
 }

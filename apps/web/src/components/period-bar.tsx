@@ -3,26 +3,15 @@ import { type Locale, tr } from "@/lib/i18n";
 import { PrintButton } from "./client-bits";
 
 /**
- * The page's title block (cartuș): who the sheet belongs to, what it shows, the date it is drawn at
- * and what it is compared with. A plain GET form, so every view is a shareable URL.
+ * The page's reporting controls: the date the figures are stated at and what they are compared
+ * with. A plain GET form, so every view is a shareable URL. (`org` and `sheet` are accepted for
+ * older callers and not shown: the sidebar and the page title already say both.)
  */
-export function PeriodBar({ period, locale, excelHref, action, org, sheet }: { period: Period; locale: Locale; excelHref?: string; action: string; org?: string; sheet?: string }) {
+export function PeriodBar({ period, locale, excelHref, action }: { period: Period; locale: Locale; excelHref?: string; action: string; org?: string; sheet?: string }) {
   const t = tr(locale);
   const ro = locale === "ro";
   return (
     <form className="titleblock noprint" method="get" action={action} aria-label={ro ? "Data și comparația paginii" : "Page date and comparison"}>
-      {org && (
-        <div className="tb-cell tb-wide">
-          <span className="tb-lab">{ro ? "Proprietar" : "Owner"}</span>
-          <span className="tb-val">{org}</span>
-        </div>
-      )}
-      {sheet && (
-        <div className="tb-cell tb-wide">
-          <span className="tb-lab">{ro ? "Planșa" : "Sheet"}</span>
-          <span className="tb-val">{sheet}</span>
-        </div>
-      )}
       <label className="tb-cell" htmlFor="asOf">
         <span className="tb-lab">{t("period.asOf")}</span>
         <input id="asOf" type="date" name="asOf" defaultValue={period.asOf} max={new Date().toISOString().slice(0, 10)} />

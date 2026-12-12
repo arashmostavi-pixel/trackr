@@ -120,7 +120,6 @@ function pin(p: MapPoint): HTMLElement {
   el.type = "button";
   el.className = `map-pin ${p.state}${p.approximate ? " approx" : ""}`;
   el.setAttribute("aria-label", p.name);
-  el.textContent = p.state === "bad" || p.state === "warn" ? "!" : "";
   return el;
 }
 

@@ -1,6 +1,7 @@
 import { riskMatrix } from "@trackr/domain";
 import Link from "next/link";
 import { PeriodBar } from "@/components/period-bar";
+import { PropertiesTable } from "@/components/properties-table";
 import { PropertyMap } from "@/components/property-map";
 import { readPeriod, requireCtx } from "@/lib/context";
 import { getDashboard, getDataset } from "@/lib/data";
@@ -42,8 +43,8 @@ export default async function PropertiesPage({ searchParams }: { searchParams: P
             <PropertyMap points={points} height={400} streets={mapStyleUrl()} labels={mapLabels(ctx.locale)} />
             <div className="legend" style={{ marginTop: 10 }}>
               <span><span className="map-pin good key" />{legend.good}</span>
-              <span><span className="map-pin warn key">!</span>{legend.warn}</span>
-              <span><span className="map-pin bad key">!</span>{legend.bad}</span>
+              <span><span className="map-pin warn key" />{legend.warn}</span>
+              <span><span className="map-pin bad key" />{legend.bad}</span>
               <span><span className="map-pin none key" />{legend.none}</span>
               {points.some((p) => p.approximate) && <span><span className="map-pin none approx key" />{legend.approx}</span>}
             </div>
@@ -61,48 +62,35 @@ export default async function PropertiesPage({ searchParams }: { searchParams: P
             <h2 style={{ margin: 0 }}>{say("All properties", "Toate proprietățile")}</h2>
             {ctx.canWrite && <Link className="btn noprint" href="/data/property/new">{t("action.new")}</Link>}
           </div>
-          <section className="card" style={{ marginTop: 10 }}>
-            <div className="scroll">
-              <table className="tbl">
-                <thead>
-                  <tr>
-                    <th>{say("Property", "Proprietate")}</th>
-                    <th className="num">{t("col.value")}</th>
-                    <th className="num">{t("col.occupancy")}</th>
-                    <th className="num">{say("Rent a year", "Chirie pe an")}</th>
-                    <th className="num">{t("col.netYield")}</th>
-                    <th className="num">{t("col.wault")}</th>
-                    <th className="num">{t("col.arrears")}</th>
-                    <th>{say("State", "Stare")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {dash.properties.map((p) => {
-                    const pl = placeById.get(p.id);
-                    const s = state(p.id);
-                    const rental = s != null;
-                    return (
-                      <tr key={p.id}>
-                        <td>
-                          <Link href={href(p.id)} className="prop-cell">
-                            {pl?.coverId ? <img src={`/api/files/${pl.coverId}`} alt="" loading="lazy" /> : <span className="ph" aria-hidden="true" />}
-                            <span><b>{p.name}</b><small>{[typeLabel(ctx.locale, p.type), pl?.city].filter(Boolean).join(", ")}</small></span>
-                          </Link>
-                        </td>
-                        <td className="num">{money(p.kpis.gav, cur, ctx.locale)}</td>
-                        <td className="num">{rental ? pct(p.kpis.occPhysical, ctx.locale) : "–"}</td>
-                        <td className="num">{rental ? money(p.kpis.passingRent || null, cur, ctx.locale) : "–"}</td>
-                        <td className="num">{rental ? pct(p.kpis.netYield, ctx.locale, 2) : "–"}</td>
-                        <td className="num">{p.kpis.waultExpiry == null ? "–" : num(p.kpis.waultExpiry, ctx.locale, 1)}</td>
-                        <td className={`num ${p.kpis.arrears.total > 0 ? "neg" : ""}`}>{money(p.kpis.arrears.total || null, cur, ctx.locale, { compact: false })}</td>
-                        <td>{s ? <span className={`badge ${s}`}>{legend[s]}</span> : <span className="muted">–</span>}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </section>
+          <PropertiesTable
+            rows={dash.properties.map((p) => {
+              const pl = placeById.get(p.id);
+              const s = state(p.id);
+              const rental = s != null;
+              const k = p.kpis;
+              return {
+                id: p.id, href: href(p.id), name: p.name, type: p.type, typeLabel: typeLabel(ctx.locale, p.type), city: pl?.city ?? "",
+                photo: pl?.coverId ? `/api/files/${pl.coverId}` : null, state: s,
+                cols: [
+                  { text: money(k.gav, cur, ctx.locale), sort: k.gav },
+                  { text: rental ? pct(k.occPhysical, ctx.locale) : "–", sort: rental ? k.occPhysical : null },
+                  { text: rental ? money(k.passingRent || null, cur, ctx.locale) : "–", sort: rental ? k.passingRent : null },
+                  { text: rental ? pct(k.netYield, ctx.locale, 2) : "–", sort: rental ? k.netYield : null },
+                  { text: k.waultExpiry == null ? "–" : num(k.waultExpiry, ctx.locale, 1), sort: k.waultExpiry },
+                  { text: money(k.arrears.total || null, cur, ctx.locale, { compact: false }), sort: k.arrears.total || null, neg: k.arrears.total > 0.02 * k.passingRent },
+                ],
+              };
+            })}
+            labels={{
+              property: say("Property", "Proprietate"), state: say("State", "Stare"),
+              cols: [t("col.value"), t("col.occupancy"), say("Rent a year", "Chirie pe an"), t("col.netYield"), t("col.wault"), t("col.arrears")],
+              filter: say("Filter by name or city", "Filtrează după nume sau oraș"), allTypes: say("All types", "Toate tipurile"), allCities: say("All cities", "Toate orașele"), allStates: say("Any state", "Orice stare"),
+              states: { good: legend.good, warn: legend.warn, bad: legend.bad },
+              count: say("{n} of {total} shown", "{n} din {total} afișate"),
+              none: say("No property matches these filters.", "Nicio proprietate nu corespunde filtrelor."), clear: say("Clear filters", "Șterge filtrele"),
+              sortBy: say("Sort by {col}", "Sortează după {col}"),
+            }}
+          />
         </>
       )}
     </>

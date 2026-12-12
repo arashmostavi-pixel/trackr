@@ -189,13 +189,10 @@ set aside:
 
 ## Visual system
 
-The visual world is recorded in `DESIGN.md` (tokens in `.impeccable/design.json`); product truth in
-`PRODUCT.md`. Both were produced with the Impeccable design skill, installed for this project under
-`.claude/skills/impeccable` with its agents and hooks (`.claude/settings.json`; its engine binary is
-downloaded per machine and git-ignored). Every colour is a token in `apps/web/src/app/globals.css`
-with a light and a dark set; charts read the same tokens. Archivo (SIL OFL) is self-hosted from
-`public/fonts`. Floors followed: colour only for state, right-aligned tabular figures, WCAG 2.2 AA
-contrast, 24 px targets and a visible focus ring.
+- One stylesheet, `apps/web/src/app/globals.css`, with a light and a dark token set; charts (ECharts, SVG) read the same tokens at run time. DESIGN.md records the system.
+- Fonts: Source Serif 4 and Source Sans 3, self-hosted from `apps/web/public/fonts` (SIL OFL), so no request goes to a font service.
+- Search: `GET /api/search` returns the names the person may open (properties, tenants, loans, bank accounts, projects). Row-level security limits it to their organization; matching happens in the browser, so typing sends nothing.
+- The property list sorts and filters in the browser; the data is the same server-rendered page.
 
 ## Loans and documents
 

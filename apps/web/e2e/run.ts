@@ -204,6 +204,24 @@ async function main() {
     assert.ok((await page.locator("#risk + section td.hm.bad, #risk + section td.hm.warn, #risk + section td.hm.good").count()) >= 20, "risk cells are graded");
     assert.ok((await page.locator("#expiries td.hm").count()) >= 30, "lease-ending heatmap cells");
     step("both heatmaps render with graded cells");
+
+    console.log("search and table tools");
+    await page.keyboard.press("Control+k");
+    await page.waitForSelector("dialog.search[open]");
+    await page.keyboard.type("aviat");
+    await page.waitForSelector("#search-results li.on .sr-label:has-text('Aviatorilor')");
+    await page.keyboard.press("Enter");
+    await page.waitForURL(/\/properties\/[0-9a-f-]{36}/);
+    step("Ctrl+K search finds a property and opens it");
+    await page.goto(`${BASE}/properties`);
+    await page.fill(".filters input[type=text]", "militari");
+    assert.equal(await page.locator("a.prop-cell").count(), 1, "the filter narrows the list");
+    await page.click("button:has-text('Clear filters')");
+    await page.click("th button.th-sort:has-text('Value')");
+    assert.equal(await page.locator("th[aria-sort='descending']").count(), 1, "a click on a heading sorts by it");
+    const firstRow = await page.locator("table.tbl tbody tr").first().innerText();
+    assert.match(firstRow, /Aviatorilor/, "the most valuable property comes first");
+    step("the property list filters and sorts");
     step("portfolio → property → floor → unit → lease drill-down works");
 
     console.log("insights");
@@ -587,7 +605,7 @@ async function main() {
     const sharedText = await shared.locator("body").innerText();
     assert.match(sharedText, /Read-only view shared by/);
     assert.ok(!sharedText.includes(tenantName), "tenant names are masked");
-    assert.equal(await shared.locator("nav a").count(), 0, "no navigation");
+    assert.equal(await shared.locator(".side, nav[aria-label=\"Main\"], .search-open").count(), 0, "no app navigation or search");
     await shared.goto(`${BASE}/`);
     await shared.waitForURL(/\/sign-in/);
     step("a share link opens read-only without sign-in, with tenant names hidden");

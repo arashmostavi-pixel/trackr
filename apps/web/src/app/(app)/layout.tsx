@@ -1,3 +1,4 @@
+import { CommandSearch } from "@/components/command-search";
 import { type NavItem, NavLinks } from "@/components/nav-links";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cookies } from "next/headers";
@@ -11,13 +12,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const ctx = await requireCtx();
   const t = tr(ctx.locale);
   const say = sayer(ctx.locale);
+  const assets = say("Portfolio", "Portofoliu");
   const money = say("Money", "Bani");
   const records = say("Records", "Evidență");
   const items: NavItem[] = [
-    { href: "/", label: t("nav.overview"), icon: "overview" },
-    { href: "/properties", label: t("nav.properties"), icon: "properties" },
-    { href: "/development", label: say("Development", "Dezvoltare"), icon: "development" },
-    { href: "/insights", label: t("nav.insights"), icon: "insights" },
+    { href: "/", label: t("nav.overview"), icon: "overview", group: assets },
+    { href: "/properties", label: t("nav.properties"), icon: "properties", group: assets },
+    { href: "/development", label: say("Development", "Dezvoltare"), icon: "development", group: assets },
+    { href: "/insights", label: t("nav.insights"), icon: "insights", group: assets },
     ...(ctx.canWrite ? [{ href: "/collections", label: t("nav.collections"), icon: "collections", group: money }] : []),
     { href: "/debt", label: say("Loans", "Credite"), icon: "debt", group: money },
     { href: "/bank", label: say("Bank accounts", "Conturi bancare"), icon: "bank", group: money },
@@ -36,6 +38,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </svg>
           Trackr
         </div>
+        <CommandSearch
+          pages={items.map((i) => ({ label: i.label, href: i.href }))}
+          labels={{
+            open: say("Search", "Caută"),
+            placeholder: say("Property, tenant, loan, account or page", "Proprietate, chiriaș, credit, cont sau pagină"),
+            empty: say("Nothing found. Try fewer letters.", "Nimic găsit. Încearcă mai puține litere."),
+            loading: say("Loading…", "Se încarcă…"),
+            hint: say("Arrow keys to move, Enter to open, Esc to close", "Săgeți pentru a te muta, Enter pentru a deschide, Esc pentru a închide"),
+            kinds: { page: say("Page", "Pagină"), property: say("Property", "Proprietate"), tenant: say("Tenant", "Chiriaș"), loan: say("Loan", "Credit"), account: say("Bank account", "Cont bancar"), project: say("Project", "Proiect") },
+          }}
+        />
         <NavLinks items={items} />
         <div className="foot">
           <div className="org">{ctx.orgName}</div>
