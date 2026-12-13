@@ -6,8 +6,8 @@ export const underRented: Rule<{ thresholdPct: number }> = {
   impactClass: "opportunity",
   title: { en: "Unit let below market rent", ro: "Unitate închiriată sub chiria de piață" },
   why: {
-    en: "The gap to market rent is income the property could earn at the next break, expiry or renegotiation.",
-    ro: "Diferența față de chiria de piață este venit ce poate fi obținut la următorul break, expirare sau renegociere.",
+    en: "The gap to market rent is income the property can earn at the next break, expiry or renegotiation.",
+    ro: "Diferența față de chiria de piață este venit ce poate fi obținut la următoarea opțiune de reziliere, expirare sau renegociere.",
   },
   params: {
     thresholdPct: { default: 15, min: 1, max: 80, label: { en: "Below ERV by more than (%)", ro: "Sub ERV cu mai mult de (%)" } },

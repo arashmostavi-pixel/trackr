@@ -49,7 +49,7 @@ export async function GET(req: Request) {
     ws.columns = [
       { header: "Property", width: 30 }, { header: "Type", width: 14 }, { header: "Value", width: 16, style: { numFmt: MONEY } }, { header: "Lettable sqm", width: 13, style: { numFmt: "#,##0" } },
       { header: "Occupancy", width: 12, style: { numFmt: PCT } }, { header: "Passing rent", width: 16, style: { numFmt: MONEY } }, { header: "NOI 12m", width: 16, style: { numFmt: MONEY } },
-      { header: "Net yield", width: 11, style: { numFmt: "0.00%" } }, { header: "WAULT (yrs)", width: 12, style: { numFmt: "0.0" } }, { header: "Arrears", width: 14, style: { numFmt: MONEY } },
+      { header: "Net yield", width: 11, style: { numFmt: "0.00%" } }, { header: "WAULT, years", width: 12, style: { numFmt: "0.0" } }, { header: "Arrears", width: 14, style: { numFmt: MONEY } },
     ];
     header(ws);
     for (const p of dash.properties) ws.addRow([p.name, p.type, p.kpis.gav, p.kpis.lettableGla, p.kpis.occPhysical, p.kpis.passingRent, p.kpis.noiTtm, p.kpis.netYield, p.kpis.waultExpiry, p.kpis.arrears.total]);

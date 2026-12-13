@@ -21,8 +21,8 @@ export function describeFinding(f: Pick<Finding, "ruleKey"> & { evidence: Ev }, 
         : `Plătește ${money(n(e.rentPerSqm), cur, locale, { compact: false, digits: 2 })}/mp față de o chirie de piață de ${money(n(e.ervPerSqm), cur, locale, { compact: false, digits: 2 })}/mp (${pct(n(e.gapPct), locale, 0)}), pe ${num(n(e.areaSqm), locale)} mp. Poate fi recuperat din ${date(s(e.capturableFrom), locale)}.`;
     case "long_vacant":
       return en
-        ? `Vacant for ${num(n(e.vacantDays), locale)} days (since ${date(s(e.vacantSince), locale)}), ${num(n(e.areaSqm), locale)} sqm. Rent lost so far: ${money(n(e.lostToDate), cur, locale)}.`
-        : `Liberă de ${num(n(e.vacantDays), locale)} zile (din ${date(s(e.vacantSince), locale)}), ${num(n(e.areaSqm), locale)} mp. Chirie pierdută până acum: ${money(n(e.lostToDate), cur, locale)}.`;
+        ? `Vacant for ${num(n(e.vacantDays), locale)} days, since ${date(s(e.vacantSince), locale)}, ${num(n(e.areaSqm), locale)} sqm. Rent lost so far: ${money(n(e.lostToDate), cur, locale)}.`
+        : `Liberă de ${num(n(e.vacantDays), locale)} zile, din ${date(s(e.vacantSince), locale)}, ${num(n(e.areaSqm), locale)} mp. Chirie pierdută până acum: ${money(n(e.lostToDate), cur, locale)}.`;
     case "payment_worsening": {
       const slow = n(e.daysToPayRecent) != null && n(e.daysToPayBefore) != null;
       const a = en

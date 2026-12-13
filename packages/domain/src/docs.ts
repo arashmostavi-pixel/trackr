@@ -34,7 +34,7 @@ const lines = [
   "",
   "## Insight rules",
   "",
-  "Each rule is one file in `packages/domain/src/insights/rules`. Thresholds are per organization (Insights → Rules and thresholds).",
+  "Each rule is one file in `packages/domain/src/insights/rules`. Thresholds are per organization under Insights, in Rules and thresholds.",
   "",
   "| Rule | Class | Thresholds (default) | Why it matters |",
   "| --- | --- | --- | --- |",

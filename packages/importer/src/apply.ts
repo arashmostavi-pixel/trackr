@@ -208,7 +208,7 @@ export async function applyRentRoll(
       result.failed.push({
         rowNo: row.rowNo,
         message: /lease_unit_no_overlap/.test(msg + cause)
-          ? "This unit is already let for an overlapping period. End the current lease first (property → unit → Change lease), or split the unit."
+          ? "This unit is already let for an overlapping period. End the current lease first: open the property, then the unit, then Change lease. You can also split the unit."
           : cause || msg,
       });
     }
@@ -442,7 +442,7 @@ export async function splitUnit(
 /** Removes a unit that was never let. A unit with lease history is kept: mark it as not lettable instead. */
 export async function removeUnit(tx: Tx, unitId: string) {
   const [used] = await tx.execute<{ n: number }>(sql`select count(*)::int as n from lease_unit where unit_id = ${unitId}::uuid and deleted_at is null`).then((r) => r.rows);
-  if ((used?.n ?? 0) > 0) throw new Error("This unit has lease history, so it is kept. Untick “Can be let” to take it out of occupancy instead.");
+  if ((used?.n ?? 0) > 0) throw new Error('This unit has lease history, so it is kept. Untick "Can be let" to take it out of occupancy instead.');
   const now = new Date();
   await tx.update(s.unitArea).set({ deletedAt: now }).where(eq(s.unitArea.unitId, unitId));
   await tx.update(s.marketRent).set({ deletedAt: now }).where(eq(s.marketRent.unitId, unitId));

@@ -6,14 +6,23 @@ import { PasswordPanel } from "@/components/password-panel";
 import { TwoFactorPanel } from "@/components/two-factor-panel";
 import { inOrg, requireCtx } from "@/lib/context";
 import { date } from "@/lib/format";
-import { tr } from "@/lib/i18n";
+import { sayer, tr } from "@/lib/i18n";
 import { anonymiseTenantAction, createShareLinkAction, revokeShareLinkAction } from "./actions";
 import { addMemberAction, changeMemberAction, saveOrganizationAction } from "./member-actions";
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const ctx = await requireCtx();
   const t = tr(ctx.locale);
+  const say = sayer(ctx.locale);
   const sp = await searchParams;
+  const roleName = (r: string) =>
+    ({
+      owner: say("Owner", "Proprietar"),
+      asset_manager: say("Asset manager", "Administrator de active"),
+      property_manager: say("Property manager", "Administrator de proprietăți"),
+      accountant: say("Accountant", "Contabil"),
+      viewer: say("Viewer", "Vizualizare"),
+    })[r] ?? r;
   const flash = (await cookies()).get("trackr_flash_share")?.value;
   const h = await headers();
   const origin = process.env.BETTER_AUTH_URL ?? process.env.RENDER_EXTERNAL_URL ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
@@ -43,25 +52,25 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <section className="card">
         <header>
           <h3>{t("settings.twoFactor")}</h3>
-          <span className={`badge ${ctx.twoFactorEnabled ? "let" : "expiring"}`}>{ctx.twoFactorEnabled ? "ON" : "OFF"}</span>
+          <span className={`badge ${ctx.twoFactorEnabled ? "let" : "expiring"}`}>{ctx.twoFactorEnabled ? say("On", "Activă") : say("Off", "Inactivă")}</span>
         </header>
         <p className="muted" style={{ marginTop: 0 }}>{t(ctx.twoFactorEnabled ? "settings.twoFactor.on" : "settings.twoFactor.off")}</p>
         <TwoFactorPanel enabled={ctx.twoFactorEnabled} />
-        <p className="muted small" style={{ marginBottom: 0 }}>{ctx.email} · {ctx.role.replace(/_/g, " ")}</p>
+        <p className="muted small" style={{ marginBottom: 0 }}>{ctx.email}, {roleName(ctx.role)}</p>
       </section>
       <section className="card" style={{ marginTop: 12 }}>
-        <header><h3>Password</h3></header>
+        <header><h3>{say("Password", "Parolă")}</h3></header>
         <PasswordPanel />
       </section>
 
       {ctx.canAdmin && (
         <>
-          <h2>Organization</h2>
+          <h2>{say("Organization", "Organizație")}</h2>
           <section className="card">
-            {sp.orgSaved === "1" && <div className="notice ok" role="status">✓</div>}
-            {sp.orgError === "vat" && <div className="notice err" role="alert">VAT must be a percentage between 0 and 100.</div>}
+            {sp.orgSaved === "1" && <div className="notice ok" role="status">{say("Organization saved.", "Organizația a fost salvată.")}</div>}
+            {sp.orgError === "vat" && <div className="notice err" role="alert">{say("Enter VAT as a percentage between 0 and 100.", "Introdu TVA ca procent între 0 și 100.")}</div>}
             <form className="bar" action={saveOrganizationAction}>
-              <input type="text" name="name" defaultValue={ctx.orgName} maxLength={120} required aria-label="Organization name" style={{ minWidth: 260 }} />
+              <input type="text" name="name" defaultValue={ctx.orgName} maxLength={120} required aria-label={say("Organization name", "Numele organizației")} style={{ minWidth: 260 }} />
               <label htmlFor="orgLocale">{t("settings.language")}</label>
               <select id="orgLocale" name="locale" defaultValue={ctx.locale}>
                 <option value="ro">Română</option>
@@ -73,19 +82,19 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </form>
             <p className="muted small" style={{ marginBottom: 0 }}>
               {ctx.locale === "ro"
-                ? "Se aplică facturilor lunare generate pentru contractele comerciale fără cotă proprie. Rezidențialul are 0%. Cota unui contract se schimbă la Date → Contracte sau prin coloana „Cota TVA” din situația chiriilor."
-                : "Applies to the monthly charges generated for commercial leases without their own rate. Residential is 0%. A lease's own rate is set under Data → Leases, or with a VAT % column in the rent roll."}
+                ? "Se aplică facturilor lunare ale contractelor comerciale care nu au cotă proprie. Contractele rezidențiale au 0%. Cota unui contract se schimbă în Date, la Contracte, sau din coloana Cota TVA a situației chiriilor."
+                : "Applies to the monthly charges of commercial leases that have no rate of their own. Residential leases have 0%. Change a lease's own rate in Data, under Leases, or with a VAT % column in the rent roll."}
             </p>
           </section>
 
-          <h2 id="members">Members</h2>
+          <h2 id="members">{say("Members", "Membri")}</h2>
           <section className="card">
             {str(sp.memberError) && <div className="notice err" role="alert">{str(sp.memberError)}</div>}
-            {sp.memberAdded === "new" && <div className="notice ok" role="status">Account created and added. Give them the initial password and ask them to change it under Settings.</div>}
-            {sp.memberAdded === "existing" && <div className="notice ok" role="status">This person already had an account and was added with their existing password.</div>}
-            {sp.memberSaved === "1" && <div className="notice ok" role="status">✓</div>}
+            {sp.memberAdded === "new" && <div className="notice ok" role="status">{say("Account created. Give the person the initial password and ask them to change it in Settings.", "Cont creat. Dă-i persoanei parola inițială și roag-o să o schimbe în Setări.")}</div>}
+            {sp.memberAdded === "existing" && <div className="notice ok" role="status">{say("This person already had an account. They sign in with their existing password.", "Persoana avea deja un cont. Se autentifică cu parola existentă.")}</div>}
+            {sp.memberSaved === "1" && <div className="notice ok" role="status">{say("Member saved.", "Membru salvat.")}</div>}
             <table className="tbl">
-              <thead><tr><th>Name</th><th>Email</th><th>Two-factor</th><th>Role</th><th /></tr></thead>
+              <thead><tr><th>{say("Name", "Nume")}</th><th>Email</th><th>{say("Two-step sign-in", "Doi pași")}</th><th>{say("Role", "Rol")}</th><th /></tr></thead>
               <tbody>
                 {data.memberships.map((m) => {
                   const u = userById.get(m.userId);
@@ -93,17 +102,17 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   const locked = self || (m.role === "owner" && ctx.role !== "owner");
                   return (
                     <tr key={m.id}>
-                      <td>{u?.name ?? "–"}{self && <span className="muted"> (you)</span>}</td>
+                      <td>{u?.name ?? "–"}{self && <span className="badge" style={{ marginLeft: 6 }}>{say("You", "Tu")}</span>}</td>
                       <td>{u?.email ?? "–"}</td>
-                      <td>{u?.twoFactor ? "on" : <span className="muted">off</span>}</td>
+                      <td>{u?.twoFactor ? say("On", "Activă") : <span className="muted">{say("Off", "Inactivă")}</span>}</td>
                       <td>
                         {locked ? (
-                          m.role.replace(/_/g, " ")
+                          roleName(m.role)
                         ) : (
                           <form className="bar" action={changeMemberAction}>
                             <input type="hidden" name="membershipId" value={m.id} />
-                            <select name="role" defaultValue={m.role} aria-label="Role">
-                              {schema.memberRole.enumValues.filter((r) => r !== "owner" || ctx.role === "owner").map((r) => <option key={r} value={r}>{r.replace(/_/g, " ")}</option>)}
+                            <select name="role" defaultValue={m.role} aria-label={say("Role", "Rol")}>
+                              {roles.map((r) => <option key={r} value={r}>{roleName(r)}</option>)}
                             </select>
                             <button className="btn sm" type="submit" name="intent" value="role">{t("action.save")}</button>
                           </form>
@@ -114,7 +123,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                           <form action={changeMemberAction}>
                             <input type="hidden" name="membershipId" value={m.id} />
                             <input type="hidden" name="intent" value="remove" />
-                            <ConfirmButton label="Remove" message="Remove this person from the organization? They lose access immediately." />
+                            <ConfirmButton label={say("Remove", "Elimină")} message={say("Remove this person from the organization? They lose access at once.", "Elimini persoana din organizație? Pierde accesul imediat.")} />
                           </form>
                         )}
                       </td>
@@ -123,18 +132,21 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 })}
               </tbody>
             </table>
-            <h3 style={{ marginTop: 16 }}>Add a member</h3>
+            <h3 style={{ marginTop: 16 }}>{say("Add a member", "Adaugă un membru")}</h3>
             <form className="bar" action={addMemberAction} style={{ marginTop: 8 }}>
-              <input type="text" name="name" placeholder="Name" aria-label="Name" maxLength={120} />
+              <input type="text" name="name" placeholder={say("Name", "Nume")} aria-label={say("Name", "Nume")} maxLength={120} />
               <input type="email" name="email" placeholder="Email" aria-label="Email" required />
-              <select name="role" defaultValue="viewer" aria-label="Role">
-                {roles.map((r) => <option key={r} value={r}>{r.replace(/_/g, " ")}</option>)}
+              <select name="role" defaultValue="viewer" aria-label={say("Role", "Rol")}>
+                {roles.map((r) => <option key={r} value={r}>{roleName(r)}</option>)}
               </select>
-              <input type="password" name="password" placeholder="Initial password (12+), new accounts only" aria-label="Initial password" autoComplete="new-password" style={{ minWidth: 280 }} />
+              <input type="password" name="password" placeholder={say("Initial password, 12 characters or more", "Parolă inițială, minimum 12 caractere")} aria-label={say("Initial password", "Parolă inițială")} autoComplete="new-password" style={{ minWidth: 280 }} />
               <button className="btn primary" type="submit">{t("action.new")}</button>
             </form>
             <p className="muted small" style={{ marginBottom: 0 }}>
-              Owner and asset manager administer the organization. Property manager and accountant enter and import data. Viewer is read-only (investors, banks).
+              {say(
+                "Owners and asset managers run the organization. Property managers and accountants enter and import data. Viewers can only read; give this role to investors and banks. A password is needed only for a new account.",
+                "Proprietarii și administratorii de active conduc organizația. Administratorii de proprietăți și contabilii introduc și importă date. Rolul Vizualizare doar citește; dă-l investitorilor și băncilor. Parola este necesară doar pentru un cont nou.",
+              )}
             </p>
           </section>
         </>
@@ -147,13 +159,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <p className="muted" style={{ marginTop: 0 }}>{t("settings.share.intro")}</p>
             {flash && (
               <div className="notice ok" role="status">
-                Copy this link now. It is shown only once:
+                {say("Copy this link now. Trackr shows it only once.", "Copiază linkul acum. Trackr îl afișează o singură dată.")}
                 <pre style={{ fontFamily: "var(--mono)", whiteSpace: "pre-wrap", wordBreak: "break-all", margin: "6px 0 0" }}>{`${origin}/share/${flash}`}</pre>
               </div>
             )}
             <form className="bar" action={createShareLinkAction} style={{ marginBottom: 12 }}>
-              <input type="text" name="label" placeholder="Label, e.g. Bank Q4 review" maxLength={120} aria-label="Label" />
-              <select name="propertyId" defaultValue="" aria-label="Scope">
+              <input type="text" name="label" placeholder={say("Label, for example Bank review Q4", "Etichetă, de exemplu Analiză bancă T4")} maxLength={120} aria-label={say("Label", "Etichetă")} />
+              <select name="propertyId" defaultValue="" aria-label={say("What the link shows", "Ce arată linkul")}>
                 <option value="">{t("label.portfolio")}</option>
                 {data.properties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
@@ -161,12 +173,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <input type="number" name="days" defaultValue={30} min={1} max={365} style={{ width: 70 }} /> {t("label.days")}
               </label>
               <label className="check">
-                <input type="checkbox" name="mask" defaultChecked /> Hide tenant names
+                <input type="checkbox" name="mask" defaultChecked /> {say("Hide tenant names", "Ascunde numele chiriașilor")}
               </label>
               <button className="btn primary" type="submit">{t("action.new")}</button>
             </form>
             <table className="tbl">
-              <thead><tr><th>Label</th><th>Scope</th><th>Tenant names</th><th>{t("share.expires")}</th><th>{t("col.status")}</th><th /></tr></thead>
+              <thead><tr><th>{say("Label", "Etichetă")}</th><th>{say("Shows", "Arată")}</th><th>{say("Tenant names", "Numele chiriașilor")}</th><th>{t("share.expires")}</th><th>{t("col.status")}</th><th /></tr></thead>
               <tbody>
                 {data.links.map((l) => {
                   const state = l.revokedAt ? "revoked" : l.expiresAt.getTime() < now ? "expired" : "active";
@@ -174,14 +186,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                     <tr key={l.id}>
                       <td>{l.label ?? "–"}</td>
                       <td>{l.scopeType === "property" ? propertyName.get(l.scopeId) ?? "–" : t("label.portfolio")}</td>
-                      <td>{l.maskTenantNames ? "hidden" : "shown"}</td>
+                      <td>{l.maskTenantNames ? say("Hidden", "Ascunse") : say("Shown", "Afișate")}</td>
                       <td>{date(l.expiresAt.toISOString(), ctx.locale)}</td>
-                      <td><span className={`badge ${state === "active" ? "let" : "vacant"}`}>{state}</span></td>
+                      <td><span className={`badge ${state === "active" ? "let" : "vacant"}`}>{{ active: say("Active", "Activ"), expired: say("Expired", "Expirat"), revoked: say("Revoked", "Revocat") }[state]}</span></td>
                       <td className="num">
                         {state === "active" && (
                           <form action={revokeShareLinkAction}>
                             <input type="hidden" name="id" value={l.id} />
-                            <ConfirmButton label="Revoke" message="Revoke this link? Anyone using it loses access immediately." />
+                            <ConfirmButton label={say("Revoke", "Revocă")} message={say("Revoke this link? Anyone using it loses access at once.", "Revoci linkul? Cine îl folosește pierde accesul imediat.")} />
                           </form>
                         )}
                       </td>
@@ -199,13 +211,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </p>
             <h3>{t("settings.anonymise")}</h3>
             <p className="muted">{t("settings.anonymise.intro")}</p>
-            {sp.anonymised === "1" && <div className="notice ok" role="status">✓</div>}
+            {sp.anonymised === "1" && <div className="notice ok" role="status">{say("The person's name and contact details were removed.", "Numele și datele de contact ale persoanei au fost șterse.")}</div>}
             <form className="bar" action={anonymiseTenantAction}>
               <select name="tenantId" required defaultValue="" aria-label={t("col.tenant")}>
                 <option value="" disabled>–</option>
                 {data.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
-              <ConfirmButton label={t("settings.anonymise")} message="Remove this person's name and contact details permanently? This cannot be undone." className="btn danger" />
+              <ConfirmButton label={t("settings.anonymise")} message={say("Remove this person's name and contact details for good? This cannot be undone.", "Ștergi definitiv numele și datele de contact ale persoanei? Acțiunea nu poate fi anulată.")} className="btn danger" />
             </form>
           </section>
 
@@ -213,13 +225,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <section className="card">
             <div className="scroll">
               <table className="tbl">
-                <thead><tr><th>When (UTC)</th><th>Who</th><th>Action</th><th>Record</th></tr></thead>
+                <thead><tr><th>{say("When, UTC", "Când, UTC")}</th><th>{say("Who", "Cine")}</th><th>{say("Action", "Acțiune")}</th><th>{say("Record", "Înregistrare")}</th></tr></thead>
                 <tbody>
                   {data.audit.map((a) => (
                     <tr key={a.id}>
                       <td className="muted">{a.at.toISOString().slice(0, 16).replace("T", " ")}</td>
-                      <td>{a.actorId ? memberName.get(a.actorId) ?? a.actorId.slice(0, 8) : "system"}</td>
-                      <td>{a.action.replace(/_/g, " ")}</td>
+                      <td>{a.actorId ? memberName.get(a.actorId) ?? a.actorId.slice(0, 8) : say("System", "Sistem")}</td>
+                      <td>{{ insert: say("Added", "Adăugat"), update: say("Changed", "Modificat"), soft_delete: say("Deleted", "Șters") }[a.action as string] ?? a.action.replace(/_/g, " ")}</td>
                       <td className="muted">{a.entityType} {a.entityId.slice(0, 8)}</td>
                     </tr>
                   ))}

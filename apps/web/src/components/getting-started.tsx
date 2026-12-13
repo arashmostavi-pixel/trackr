@@ -19,7 +19,7 @@ export async function GettingStarted({ ctx }: { ctx: Ctx }) {
   );
   if (!c) return null;
   const steps = [
-    { done: c.properties > 0 && c.leases > 0, what: say("Import a rent roll (creates the building, units, tenants and leases)", "Importă situația chiriilor (creează clădirea, spațiile, chiriașii și contractele)"), href: "/import", cta: say("Import", "Importă") },
+    { done: c.properties > 0 && c.leases > 0, what: say("Import a rent roll. It creates the building, units, tenants and leases", "Importă situația chiriilor. Creează clădirea, spațiile, chiriașii și contractele"), href: "/import", cta: say("Import", "Importă") },
     { done: c.loans > 0, what: say("Add your bank loans", "Adaugă creditele bancare"), href: "/debt/new", cta: say("Add loan", "Adaugă credit") },
     { done: c.contracts > 0, what: say("Upload the signed loan contracts", "Încarcă contractele de credit semnate"), href: "/debt", cta: say("Open loans", "Deschide creditele") },
     { done: c.accounts > 0 && c.lines > 0, what: say("Add the rent bank account and upload a statement", "Adaugă contul de chirii și încarcă un extras"), href: "/bank", cta: say("Bank accounts", "Conturi bancare") },

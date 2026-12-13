@@ -14,7 +14,7 @@ export const FIELDS: FieldDef[] = [
   { key: "area", required: true, label: { en: "Let area (sqm)", ro: "Suprafață închiriată (mp)" }, synonyms: ["suprafata inchiriata", "suprafata", "let area", "area", "gla", "sqm", "mp"] },
   { key: "rent", required: true, label: { en: "Monthly rent, net of VAT", ro: "Chirie lunară, fără TVA" }, synonyms: ["valoare lunara chirie", "chirie lunara", "monthly rent", "chirie", "rent"] },
   { key: "serviceCharge", required: false, label: { en: "Monthly service charge", ro: "Mentenanță lunară" }, synonyms: ["valoare lunara mentenanta", "mentenanta", "service charge", "taxa servicii"] },
-  { key: "period", required: false, label: { en: "Lease period (start-end, or end)", ro: "Perioada contractuală" }, synonyms: ["perioada contractuala", "perioada", "lease period", "period"] },
+  { key: "period", required: false, label: { en: "Lease period: start and end, or end only", ro: "Perioada contractuală" }, synonyms: ["perioada contractuala", "perioada", "lease period", "period"] },
   { key: "start", required: false, label: { en: "Lease start", ro: "Data început" }, synonyms: ["data inceput", "inceput", "lease start", "start date", "start"] },
   { key: "end", required: false, label: { en: "Lease end", ro: "Data sfârșit" }, synonyms: ["data sfarsit", "data expirare", "expirare", "lease end", "end date", "end", "sfarsit"] },
   { key: "currency", required: false, label: { en: "Currency", ro: "Valută" }, synonyms: ["valuta", "moneda", "currency"] },

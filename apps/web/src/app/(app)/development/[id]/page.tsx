@@ -56,9 +56,9 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
 
       {(s.reservationsLapsed.length > 0 || s.reservationsExpiring.length > 0 || s.depositAboveCap.length > 0) && (
         <div className="notice warn">
-          {s.reservationsLapsed.length > 0 && <div><b>{say("Reservation ended:", "Rezervare expirată:")}</b> {s.reservationsLapsed.map((r) => r.unitLabel).join(", ")} — {say("sign a pre-contract or put the unit back on sale.", "semnează antecontractul sau repune unitatea la vânzare.")}</div>}
-          {s.reservationsExpiring.length > 0 && <div><b>{say("Reservation ends within 7 days:", "Rezervare care expiră în 7 zile:")}</b> {s.reservationsExpiring.map((r) => `${r.unitLabel} (${date(r.reservedUntil, ctx.locale)})`).join(", ")}</div>}
-          {s.depositAboveCap.length > 0 && <div><b>{say("Reservation deposit above 5% of the price:", "Avans de rezervare peste 5% din preț:")}</b> {s.depositAboveCap.map((r) => r.unitLabel).join(", ")} — {say("the 2025 law caps it at 5% and the reservation at 60 days.", "legea din 2025 îl limitează la 5% și rezervarea la 60 de zile.")}</div>}
+          {s.reservationsLapsed.length > 0 && <div><b>{say("Reservation ended:", "Rezervare expirată:")}</b> {s.reservationsLapsed.map((r) => r.unitLabel).join(", ")}. {say("Sign a pre-contract or put the unit back on sale.", "Semnează antecontractul sau repune unitatea la vânzare.")}</div>}
+          {s.reservationsExpiring.length > 0 && <div><b>{say("Reservation ends within 7 days:", "Rezervare care expiră în 7 zile:")}</b> {s.reservationsExpiring.map((r) => `${r.unitLabel}, ${say("until", "până la")} ${date(r.reservedUntil, ctx.locale)}`).join(", ")}</div>}
+          {s.depositAboveCap.length > 0 && <div><b>{say("Reservation deposit above 5% of the price:", "Avans de rezervare peste 5% din preț:")}</b> {s.depositAboveCap.map((r) => r.unitLabel).join(", ")}. {say("The 2025 law caps the deposit at 5% and the reservation at 60 days.", "Legea din 2025 limitează avansul la 5% și rezervarea la 60 de zile.")}</div>}
         </div>
       )}
 

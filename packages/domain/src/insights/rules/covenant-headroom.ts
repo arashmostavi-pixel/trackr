@@ -6,8 +6,8 @@ export const covenantHeadroom: Rule<{ minHeadroomPct: number }> = {
   impactClass: "risk",
   title: { en: "Loan covenant headroom is thin", ro: "Marjă redusă față de covenant" },
   why: {
-    en: "A breach can trigger cash sweeps, higher margins or early repayment; it is far cheaper to act before the test date.",
-    ro: "O încălcare poate declanșa reținerea cash-ului, marje mai mari sau rambursare anticipată; e mult mai ieftin să acționezi înainte de test.",
+    en: "A breach can let the bank hold back cash, raise the margin or ask for early repayment. Acting before the test date costs less.",
+    ro: "O încălcare îi permite băncii să rețină numerar, să mărească marja sau să ceară rambursarea anticipată. Costă mai puțin să acționezi înainte de data testului.",
   },
   params: {
     minHeadroomPct: { default: 15, min: 1, max: 100, label: { en: "Headroom below (%)", ro: "Marjă sub (%)" } },

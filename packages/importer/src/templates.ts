@@ -449,9 +449,9 @@ const LOAN_FIELDS: FieldDef[] = [
   { key: "fixedRatePct", required: false, kind: "pct", label: L("Fixed rate", "Dobândă fixă"), synonyms: ["dobanda fixa", "rata fixa", "fixed rate", "interest rate", "dobanda"], example: "" },
   { key: "amortisation", required: false, kind: "enum", label: L("Repayment", "Rambursare"), synonyms: ["rambursare", "amortizare", "amortisation", "amortization", "repayment"], options: { linear: ["liniara", "linear", "rate egale de principal"], annuity: ["anuitati", "anuitate", "annuity", "rate egale"], bullet: ["bullet", "la scadenta", "integral la scadenta", "balloon"], custom: ["custom", "personalizat", "grafic"] }, example: "liniară" },
   { key: "properties", required: false, label: L("Secured properties", "Proprietăți ipotecate"), synonyms: ["proprietati ipotecate", "garantii", "ipoteca", "proprietati", "secured properties", "security", "properties"], example: "Clădirea A; Clădirea B", hint: L("Property names separated by ; or ,", "Nume de proprietăți separate prin ; sau ,") },
-  { key: "ltvMax", required: false, kind: "pct", label: L("LTV covenant (maximum)", "Covenant LTV (maxim)"), synonyms: ["ltv maxim", "covenant ltv", "ltv max", "ltv"], example: "60%" },
-  { key: "dscrMin", required: false, kind: "number", label: L("DSCR covenant (minimum)", "Covenant DSCR (minim)"), synonyms: ["dscr minim", "covenant dscr", "dscr min", "dscr"], example: 1.25 },
-  { key: "icrMin", required: false, kind: "number", label: L("ICR covenant (minimum)", "Covenant ICR (minim)"), synonyms: ["icr minim", "covenant icr", "icr min", "icr"], example: "" },
+  { key: "ltvMax", required: false, kind: "pct", label: L("Maximum LTV covenant", "Covenant LTV maxim"), synonyms: ["ltv maxim", "covenant ltv", "ltv max", "ltv"], example: "60%" },
+  { key: "dscrMin", required: false, kind: "number", label: L("Minimum DSCR covenant", "Covenant DSCR minim"), synonyms: ["dscr minim", "covenant dscr", "dscr min", "dscr"], example: 1.25 },
+  { key: "icrMin", required: false, kind: "number", label: L("Minimum ICR covenant", "Covenant ICR minim"), synonyms: ["icr minim", "covenant icr", "icr min", "icr"], example: "" },
 ];
 
 const loans: Template = {
@@ -638,8 +638,8 @@ const rentRoll: Template = {
 const STATEMENT_FIELDS: FieldDef[] = [
   { key: "bookedOn", required: true, kind: "date", label: L("Date", "Data"), synonyms: ["data tranzactie", "data tranzactiei", "data inregistrare", "data operatiunii", "data contabila", "booking date", "transaction date", "data", "date"], example: "12.12.2026" },
   { key: "amount", required: false, kind: "money", label: L("Amount (+ in, - out)", "Sumă (+ încasare, - plată)"), synonyms: ["suma tranzactie", "suma", "valoare", "amount"], example: "", hint: L("One signed column, or use Money in and Money out.", "O singură coloană cu semn, sau Încasări și Plăți.") },
-  { key: "credit", required: false, kind: "money", label: L("Money in", "Încasări (credit)"), synonyms: ["suma credit", "credit", "incasari", "intrari", "money in", "paid in"], example: 11900 },
-  { key: "debit", required: false, kind: "money", label: L("Money out", "Plăți (debit)"), synonyms: ["suma debit", "debit", "plati", "iesiri", "money out", "paid out"], example: "" },
+  { key: "credit", required: false, kind: "money", label: L("Money in", "Încasări, credit"), synonyms: ["suma credit", "credit", "incasari", "intrari", "money in", "paid in"], example: 11900 },
+  { key: "debit", required: false, kind: "money", label: L("Money out", "Plăți, debit"), synonyms: ["suma debit", "debit", "plati", "iesiri", "money out", "paid out"], example: "" },
   CURRENCY_FIELD,
   { key: "counterpartyName", required: false, label: L("From / to", "Ordonator / beneficiar"), synonyms: ["nume ordonator", "ordonator", "beneficiar", "nume partener", "partener", "contrapartida", "counterparty", "payer", "name"], example: "ALFA FARM SRL" },
   { key: "counterpartyIban", required: false, label: L("Their IBAN", "Cont ordonator / beneficiar"), synonyms: ["cont ordonator", "cont beneficiar", "cont partener", "iban partener", "counterparty iban", "counterparty account"], example: "RO49AAAA1B31007593840000" },
@@ -730,7 +730,7 @@ const INVENTORY_FIELDS: FieldDef[] = [
   { key: "areaSqm", required: false, kind: "number", label: L("Usable area (sqm)", "Suprafață utilă (mp)"), synonyms: ["suprafata utila", "sup utila", "su", "mp utili", "suprafata", "suprafata mp", "usable area", "area", "sqm", "net area"], example: 58.4 },
   { key: "outdoorSqm", required: false, kind: "number", label: L("Balcony / terrace (sqm)", "Balcon / terasă (mp)"), synonyms: ["balcon", "balcoane", "terasa", "gradina", "suprafata balcon", "suprafata terasa", "outdoor", "balcony", "terrace"], example: 6.2 },
   { key: "agreedPrice", required: false, kind: "money", label: L("Sale price", "Preț vânzare"), synonyms: ["pret vanzare", "pret agreat", "pret negociat", "pret contract", "pret final", "sale price", "agreed price", "sold price"], example: "", hint: L("Excluding VAT. For reserved or sold units; empty means the list price.", "Fără TVA. Pentru unitățile rezervate sau vândute; gol înseamnă prețul de listă.") },
-  { key: "listPrice", required: true, kind: "money", label: L("List price (excl. VAT)", "Preț listă (fără TVA)"), synonyms: ["pret lista", "pret de lista", "pret fara tva", "pret", "list price", "asking price", "price"], example: 145000 },
+  { key: "listPrice", required: true, kind: "money", label: L("List price without VAT", "Preț listă fără TVA"), synonyms: ["pret lista", "pret de lista", "pret fara tva", "pret", "list price", "asking price", "price"], example: 145000 },
   CURRENCY_FIELD,
   { key: "vatPct", required: false, kind: "pct", label: L("VAT %", "Cotă TVA %"), synonyms: ["cota tva", "tva", "vat", "vat rate"], example: 21, hint: L("Empty: the organization's default (21%).", "Gol: cota implicită a organizației (21%).") },
   { key: "status", required: false, kind: "enum", options: SALE_STAGE_WORDS, label: L("Status", "Status"), synonyms: ["status", "stare", "disponibilitate", "situatie", "availability"], example: "disponibil", hint: L("available, reserved, pre-contract or sold. Empty: kept as it is in Trackr (new units: available).", "disponibil, rezervat, antecontract sau vândut. Gol: rămâne cum e în Trackr (unități noi: disponibil).") },

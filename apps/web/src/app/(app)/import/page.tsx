@@ -69,7 +69,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
           </div>
           {accounts.length > 0 && (
             <label className="field">
-              <span>{L === "ro" ? "Cont bancar (pentru extrase de cont)" : "Bank account (for bank statements)"}</span>
+              <span>{L === "ro" ? "Cont bancar, pentru extrase de cont" : "Bank account, for bank statements"}</span>
               <select name="bankAccountId" defaultValue={typeof sp.account === "string" ? sp.account : ""}>
                 <option value="">–</option>
                 {accounts.map((a) => <option key={a.id} value={a.id}>{a.name ?? a.iban} · {a.iban}</option>)}
@@ -78,8 +78,8 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
           )}
           <p className="muted small" style={{ marginTop: 0 }}>
             {L === "ro"
-              ? "Situația chiriilor are nevoie de o proprietate. Pentru celelalte importuri proprietatea vine din coloana „Proprietate”; cea aleasă aici se folosește doar dacă fișierul nu are această coloană."
-              : "A rent roll needs a property. Other imports take the property from a Property column; the one chosen here is used only when the file has none."}
+              ? "Situația chiriilor are nevoie de o proprietate. Celelalte importuri iau proprietatea din coloana Proprietate. Proprietatea aleasă aici se folosește doar dacă fișierul nu are această coloană."
+              : "A rent roll needs a property. Other imports take the property from a Property column. Trackr uses the property chosen here only when the file has no such column."}
           </p>
           <button className="btn primary" type="submit">{t("import.upload")}</button>
         </form>

@@ -9,8 +9,8 @@ export const paymentWorsening: Rule<{ daysWorse: number; unpaidMonths: number }>
   impactClass: "risk",
   title: { en: "Tenant paying later or not at all", ro: "Chiriaș care plătește mai târziu sau deloc" },
   why: {
-    en: "Slipping payment is the earliest warning of a default; acting early protects the deposit and the rent.",
-    ro: "Întârzierea plăților este primul semn al unui default; acțiunea timpurie protejează garanția și chiria.",
+    en: "Later payments are the first sign of a default. Acting early protects the deposit and the rent.",
+    ro: "Plățile tot mai târzii sunt primul semn al unei neplăți. Dacă acționezi devreme, protejezi garanția și chiria.",
   },
   params: {
     daysWorse: { default: 10, min: 1, max: 90, label: { en: "Days slower than before", ro: "Zile de întârziere în plus" } },

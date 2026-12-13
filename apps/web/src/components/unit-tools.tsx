@@ -64,7 +64,7 @@ export async function UnitTools({ ctx, propertyId, unitId, open = false }: { ctx
             <Field label={say("Market rent per sqm / month", "Chirie de piață pe mp / lună")}><input type="text" name="erv" inputMode="decimal" placeholder={erv ? String(Number(erv.ervPerSqmMonth)) : ""} /></Field>
           </div>
           <input type="hidden" name="currency" value={erv?.currency ?? "EUR"} />
-          <label className="bar" style={{ marginBottom: 10 }}><input type="checkbox" name="lettable" defaultChecked={u.lettable} /> {say("Can be let (untick for common areas, technical rooms, own use)", "Se poate închiria (debifează pentru spații comune, tehnice, uz propriu)")}</label>
+          <label className="bar" style={{ marginBottom: 10 }}><input type="checkbox" name="lettable" defaultChecked={u.lettable} /> {say("Can be let. Untick for common areas, technical rooms and own use", "Se poate închiria. Debifează pentru spații comune, tehnice și uz propriu")}</label>
           <div className="bar">
             <button className="btn primary" type="submit">{say("Save unit", "Salvează spațiul")}</button>
           </div>
@@ -79,7 +79,7 @@ export async function UnitTools({ ctx, propertyId, unitId, open = false }: { ctx
               <Field label={`${say("New monthly rent", "Chirie lunară nouă")} (${lease.currency ?? "EUR"})`}><input type="text" name="rent" inputMode="decimal" placeholder={lease.rent == null ? "" : String(lease.rent)} /></Field>
               <Field label={say("Applies from", "Se aplică de la")}><input type="date" name="from" defaultValue={asOf} /></Field>
             </div>
-            <p className="muted small">{say("A later end date extends the lease; an earlier one ends it early (the tenant leaves). The old terms stay in the history.", "O dată mai târzie prelungește contractul; una mai devreme îl încheie mai repede (chiriașul pleacă). Condițiile vechi rămân în istoric.")}</p>
+            <p className="muted small">{say("A later end date extends the lease. An earlier one ends it early, and the tenant leaves. The old terms stay in the history.", "O dată mai târzie prelungește contractul. O dată mai devreme îl încheie mai repede, iar chiriașul pleacă. Condițiile vechi rămân în istoric.")}</p>
             <button className="btn primary" type="submit">{say("Change lease", "Modifică contractul")}</button>
           </form>
         ) : (
@@ -144,7 +144,7 @@ export async function AddUnit({ ctx, propertyId, open = false }: { ctx: Ctx; pro
   );
   return (
     <details className="more" id="add-unit" open={open} style={{ marginTop: 16 }}>
-      <summary>+ {say("Add a unit (space missing from the Excel, new space)", "Adaugă un spațiu (lipsă din Excel, spațiu nou)")}</summary>
+      <summary>+ {say("Add a unit that is missing from the import or newly built", "Adaugă un spațiu care lipsește din import sau este nou")}</summary>
       <form action={addUnitAction} className="card" style={{ marginTop: 8, maxWidth: 940 }}>
         <input type="hidden" name="propertyId" value={propertyId} />
         <div className="form-grid">
@@ -157,7 +157,7 @@ export async function AddUnit({ ctx, propertyId, open = false }: { ctx: Ctx; pro
               <option value="">{say("New floor…", "Etaj nou…")}</option>
             </select>
           </Field>
-          <Field label={say("New floor name", "Denumire etaj nou")} hint={say("Only if you chose New floor", "Doar dacă ai ales Etaj nou")}><input type="text" name="floorLabel" placeholder={say("e.g. Floor 2", "ex. Etaj 2")} /></Field>
+          <Field label={say("New floor name", "Denumire etaj nou")} hint={say("Only if you chose New floor", "Doar dacă ai ales Etaj nou")}><input type="text" name="floorLabel" placeholder={say("For example Floor 2", "De exemplu Etaj 2")} /></Field>
           <Field label={say("New floor level", "Nivel etaj nou")} hint={say("0 ground, 1, 2… or -1 basement", "0 parter, 1, 2… sau -1 subsol")}><input type="text" name="floorLevel" inputMode="numeric" /></Field>
           <Field label={say("Market rent per sqm / month (optional)", "Chirie de piață pe mp / lună (opțional)")}><input type="text" name="erv" inputMode="decimal" /></Field>
           <Field label={say("Currency", "Valuta")}><select name="currency" defaultValue="EUR"><option>EUR</option><option>RON</option></select></Field>

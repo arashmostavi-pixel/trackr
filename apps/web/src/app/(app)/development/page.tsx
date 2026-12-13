@@ -20,14 +20,14 @@ export default async function DevelopmentPage({ searchParams }: { searchParams: 
           <p>{say("Units built to sell: what is available, reserved, under pre-contract or sold, how fast it sells and what is left to collect. Prices exclude VAT.", "Unități construite pentru vânzare: ce e disponibil, rezervat, cu antecontract sau vândut, cât de repede se vinde și ce mai e de încasat. Prețurile sunt fără TVA.")}</p>
         </div>
         <SheetBlock org={ctx.orgName} sheet={say("Development", "Dezvoltare")} locale={ctx.locale} />
-        {ctx.canWrite && <Link className="btn" href="/import?template=sales_inventory">{say("Import price list (Excel)", "Importă lista de prețuri (Excel)")}</Link>}
+        {ctx.canWrite && <Link className="btn" href="/import?template=sales_inventory">{say("Import price list from Excel", "Importă lista de prețuri din Excel")}</Link>}
       </div>
       {typeof sp.error === "string" && <div className="notice err" role="alert">{sp.error}</div>}
 
       {projects.length === 0 && (
         <div className="empty">
           <h3>{say("No developments yet", "Niciun proiect încă")}</h3>
-          <p>{say("Add a development below, or import its price list from Excel (one row per unit: number, type, floor, rooms, sqm, price, status).", "Adaugă un proiect mai jos sau importă lista de prețuri din Excel (un rând pe unitate: număr, tip, etaj, camere, mp, preț, status).")}</p>
+          <p>{say("Add a development below, or import its price list from Excel. Use one row per unit with its number, type, floor, rooms, area, price and status.", "Adaugă un proiect mai jos sau importă lista de prețuri din Excel. Folosește un rând pe unitate, cu număr, tip, etaj, camere, suprafață, preț și status.")}</p>
         </div>
       )}
 
@@ -59,7 +59,7 @@ export default async function DevelopmentPage({ searchParams }: { searchParams: 
         <summary>{say("Add a development", "Adaugă un proiect")}</summary>
         <form action={addProjectAction} className="card" style={{ marginTop: 8 }}>
           <div className="form-grid">
-            <label className="field"><span>{say("Name", "Denumire")}</span><input type="text" name="name" required placeholder={say("e.g. Residence Nord", "ex. Rezidențial Nord")} /></label>
+            <label className="field"><span>{say("Name", "Denumire")}</span><input type="text" name="name" required placeholder={say("For example Residence Nord", "De exemplu Rezidențial Nord")} /></label>
             <label className="field"><span>{say("City", "Oraș")}</span><input type="text" name="city" placeholder="București" /></label>
             <label className="field"><span>{say("Address", "Adresă")}</span><input type="text" name="address" /></label>
             <label className="field"><span>{say("Ready on", "Data finalizării")}</span><input type="date" name="plannedCompletion" /></label>

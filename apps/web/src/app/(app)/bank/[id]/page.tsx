@@ -23,7 +23,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
   const sure = proposals.filter((p) => p.confidence >= SURE);
   const money2 = (v: number, cur: string) => money(v, cur, ctx.locale, { compact: false, digits: 2 });
   const why = (how: string, fit: string) => {
-    const who = { iban: say("paid from the same account as before", "a plătit din același cont ca înainte"), tax_id: say("tax ID (CUI) in the details", "CUI-ul apare în detalii"), name: say("name matches the tenant", "numele se potrivește cu chiriașul") }[how];
+    const who = { iban: say("paid from the same account as before", "a plătit din același cont ca înainte"), tax_id: say("tax ID in the details", "CUI-ul apare în detalii"), name: say("name matches the tenant", "numele se potrivește cu chiriașul") }[how];
     const amt = { exact: say("exact amount of one invoice", "suma exactă a unei facturi"), month: say("exact amount of a month's invoices", "suma exactă a facturilor unei luni"), oldest_first: say("covers the oldest invoices exactly", "acoperă exact cele mai vechi facturi"), partial: say("pays part of the rent", "plătește o parte din chirie"), overpaid: say("more than is owed", "mai mult decât datorează") }[fit];
     return `${who} · ${amt}`;
   };
@@ -62,7 +62,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
           {transactions.length === 0 && (
             <div className="empty">
               <h3>{say("Upload your first statement", "Încarcă primul extras")}</h3>
-              <p>{say("In internet banking, export the account statement as Excel or CSV and upload it here (button above). Re-uploading the same file does not create duplicates.", "Din internet banking, exportă extrasul de cont ca Excel sau CSV și încarcă-l aici (butonul de sus). Reîncărcarea aceluiași fișier nu creează dubluri.")}</p>
+              <p>{say("In internet banking, export the account statement as Excel or CSV. Upload it here with the button above. Uploading the same file again creates no duplicates.", "Din internet banking, exportă extrasul de cont ca Excel sau CSV. Încarcă-l aici cu butonul de sus. Reîncărcarea aceluiași fișier nu creează dubluri.")}</p>
             </div>
           )}
           {transactions.length > 0 && waiting.length === 0 && <div className="notice ok">{say("Everything received is matched or marked as not rent.", "Toate încasările sunt potrivite sau marcate ca nefiind chirie.")}</div>}

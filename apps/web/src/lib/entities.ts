@@ -44,8 +44,8 @@ export const ENTITIES: EntityDef[] = [
   e("lease_security", "Leasing", "Deposits and guarantees", schema.leaseSecurity, ["kind", "amount"], { leaseId: "lease" }),
   e("leasing_activity", "Leasing", "Leasing activity", schema.leasingActivity, ["kind", "stage"], { leaseId: "lease", unitId: "unit" }),
 
-  e("charge", "Income and costs", "Charges (expected)", schema.charge, ["type", "periodFrom", "netAmount"], { leaseId: "lease", unitId: "unit" }),
-  e("payment", "Income and costs", "Payments (actual)", schema.payment, ["receivedOn", "amount"], { tenantId: "tenant", legalEntityId: "legal_entity" }),
+  e("charge", "Income and costs", "Charges billed", schema.charge, ["type", "periodFrom", "netAmount"], { leaseId: "lease", unitId: "unit" }),
+  e("payment", "Income and costs", "Payments received", schema.payment, ["receivedOn", "amount"], { tenantId: "tenant", legalEntityId: "legal_entity" }),
   e("payment_allocation", "Income and costs", "Payment allocations", schema.paymentAllocation, ["amount"], { paymentId: "payment", chargeId: "charge" }),
   e("supplier", "Income and costs", "Suppliers", schema.supplier, ["name"]),
   e("expense_category", "Income and costs", "Expense categories", schema.expenseCategory, ["code", "nameEn"]),

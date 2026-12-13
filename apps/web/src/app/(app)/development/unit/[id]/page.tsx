@@ -89,7 +89,7 @@ export default async function SaleUnitPage({ params, searchParams }: { params: P
             {f(say("VAT %", "TVA %"), <input type="text" name="vatPct" inputMode="decimal" defaultValue={sale.vatPct ?? ""} placeholder={String(ctx.commercialVatPct)} />, say("New homes: 21% since 1 Oct 2026", "Locuințe noi: 21% din 1 oct. 2026"))}
           </div>
           {f(say("Notes", "Note"), <textarea name="notes" rows={2} defaultValue={sale.notes ?? ""} />)}
-          {!ro && f(say("Attach a document (reservation, pre-contract, contract)", "Atașează un document (rezervare, antecontract, contract)"), <input type="file" name="file" accept={ACCEPT} />)}
+          {!ro && f(say("Attach a reservation, pre-contract or contract", "Atașează rezervarea, antecontractul sau contractul"), <input type="file" name="file" accept={ACCEPT} />)}
           {!ro && <button className="btn primary" type="submit">{say("Save", "Salvează")}</button>}
         </fieldset>
       </form>

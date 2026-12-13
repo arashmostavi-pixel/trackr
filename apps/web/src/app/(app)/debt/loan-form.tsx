@@ -21,7 +21,7 @@ export function LoanForm({ loan, properties, locale, error }: { loan?: LoanSumma
       {loan && <input type="hidden" name="id" value={loan.id} />}
       <h2 style={{ marginTop: 0 }}>{say("The basics", "Datele de bază")}</h2>
       <div className="form-grid">
-        {field(say("Name", "Denumire"), <input type="text" name="name" required defaultValue={loan?.name} placeholder={say("e.g. BT loan – Office Tower", "ex. Credit BT – Office Tower")} />)}
+        {field(say("Name", "Denumire"), <input type="text" name="name" required defaultValue={loan?.name} placeholder={say("For example BT loan, Office Tower", "De exemplu Credit BT, Office Tower")} />)}
         {field(say("Bank", "Banca"), <input type="text" name="lender" required defaultValue={loan?.lender} placeholder="Banca Transilvania" />)}
         {field(say("Amount borrowed", "Suma împrumutată"), <input type="text" name="facilityAmount" required inputMode="decimal" defaultValue={loan?.facility} placeholder="1.000.000" />)}
         {field(say("Currency", "Valuta"), (
@@ -35,7 +35,7 @@ export function LoanForm({ loan, properties, locale, error }: { loan?: LoanSumma
       <div className="form-grid">
         {field(say("Type of rate", "Tip de dobândă"), (
           <select name="rateType" defaultValue={loan?.rateType ?? "floating"}>
-            <option value="floating">{say("Variable (margin + EURIBOR / ROBOR)", "Variabilă (marjă + EURIBOR / ROBOR)")}</option>
+            <option value="floating">{say("Variable: margin plus EURIBOR or ROBOR", "Variabilă: marjă plus EURIBOR sau ROBOR")}</option>
             <option value="fixed">{say("Fixed", "Fixă")}</option>
           </select>
         ))}
@@ -53,7 +53,7 @@ export function LoanForm({ loan, properties, locale, error }: { loan?: LoanSumma
       <div className="form-grid">
         {field(say("How it is repaid", "Mod de rambursare"), (
           <select name="amortisationType" defaultValue={loan?.amortisation ?? "annuity"}>
-            <option value="annuity">{say("Equal payments (annuity)", "Rate egale (anuitate)")}</option>
+            <option value="annuity">{say("Equal payments, or annuity", "Rate egale, adică anuitate")}</option>
             <option value="linear">{say("Equal principal, falling payments", "Principal egal, rate descrescătoare")}</option>
             <option value="bullet">{say("Interest only, all principal at the end", "Doar dobândă, principalul la final")}</option>
             <option value="custom">{say("I will import the bank's schedule", "Import graficul băncii")}</option>
@@ -71,7 +71,7 @@ export function LoanForm({ loan, properties, locale, error }: { loan?: LoanSumma
       </div>
       <label className="bar" style={{ margin: "2px 0 12px" }}>
         <input type="checkbox" name="buildSchedule" defaultChecked={!loan || loan.schedule.length === 0} />
-        <span>{say("Build the repayment schedule from these terms (replaces the current planned payments)", "Construiește graficul de rambursare din aceste date (înlocuiește ratele planificate)")}</span>
+        <span>{say("Build the repayment schedule from these terms. This replaces the planned payments", "Construiește graficul de rambursare din aceste date. Ratele planificate se înlocuiesc")}</span>
       </label>
 
       <h2>{say("Security and contract", "Garanții și contract")}</h2>

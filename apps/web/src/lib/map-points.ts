@@ -49,6 +49,6 @@ export function MapLegendText(locale: Locale) {
     warn: ro ? "Atenție" : "Watch",
     bad: ro ? "Acționează" : "Act now",
     none: ro ? "Dezvoltare sau teren" : "Development or land",
-    approx: ro ? "Poziție aproximativă (centrul orașului)" : "Approximate position (city centre)",
+    approx: ro ? "Poziție aproximativă: centrul orașului" : "Approximate position: city centre",
   };
 }

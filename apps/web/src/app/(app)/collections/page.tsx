@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { TickAll } from "@/components/client-bits";
 import { inOrg, requireCtx } from "@/lib/context";
 import { date, money, num } from "@/lib/format";
-import { tr } from "@/lib/i18n";
+import { sayer, tr } from "@/lib/i18n";
 import { markPaidAction } from "./actions";
 
 interface Row {
@@ -27,6 +27,7 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
   const ctx = await requireCtx();
   if (!ctx.canWrite) redirect("/");
   const t = tr(ctx.locale);
+  const say = sayer(ctx.locale);
   const sp = await searchParams;
   const propertyId = typeof sp.property === "string" && /^[0-9a-f-]{36}$/i.test(sp.property) ? sp.property : null;
   const now = today();
@@ -74,28 +75,30 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
         </form>
       </div>
       <p className="muted" style={{ maxWidth: 780 }}>
-        Charges that are not fully paid. Tick the ones that were paid and record them: one payment per tenant is created on the date you give.
-        Collection rate, arrears and payment insights on the dashboard are built from this.
+        {say(
+          "Charges that are not fully paid. Tick the ones that were paid and record them. Trackr creates one payment per tenant on the date you give. The collection rate, arrears and payment insights on the dashboard use this list.",
+          "Facturi care nu sunt plătite integral. Bifează-le pe cele plătite și înregistrează-le. Trackr creează o plată pentru fiecare chiriaș la data pe care o dai. Rata de încasare, restanțele și analizele de plată din panou folosesc această listă.",
+        )}
       </p>
-      {typeof sp.paid === "string" && <div className="notice ok" role="status">{sp.paid} charges recorded as paid.</div>}
+      {typeof sp.paid === "string" && <div className="notice ok" role="status">{say(`${sp.paid} charges recorded as paid.`, `${sp.paid} facturi înregistrate ca plătite.`)}</div>}
       {typeof sp.error === "string" && <div className="notice err" role="alert">{sp.error}</div>}
 
       <div className="kpis c3">
-        <div className="kpi"><div className="lab">Unpaid charges</div><div className="val">{rows.length}{rows.length === 1000 && "+"}</div></div>
-        <div className="kpi"><div className="lab">Unpaid amount</div><div className="val">{money(total, cur, ctx.locale, { compact: false })}</div></div>
-        <div className="kpi"><div className="lab">Of which overdue</div><div className={`val ${overdue > 0 ? "neg" : ""}`}>{money(overdue, cur, ctx.locale, { compact: false })}</div></div>
+        <div className="kpi"><div className="lab">{say("Unpaid charges", "Facturi neplătite")}</div><div className="val">{rows.length}{rows.length === 1000 && "+"}</div></div>
+        <div className="kpi"><div className="lab">{say("Unpaid amount", "Sumă neplătită")}</div><div className="val">{money(total, cur, ctx.locale, { compact: false })}</div></div>
+        <div className="kpi"><div className="lab">{say("Of which overdue", "Din care restantă")}</div><div className={`val ${overdue > 0 ? "neg" : ""}`}>{money(overdue, cur, ctx.locale, { compact: false })}</div></div>
       </div>
 
       {rows.length === 0 ? (
-        <div className="notice ok" style={{ marginTop: 12 }}>Nothing is unpaid.</div>
+        <div className="notice ok" style={{ marginTop: 12 }}>{say("Every charge is paid.", "Toate facturile sunt plătite.")}</div>
       ) : (
         <form action={markPaidAction} className="card" style={{ marginTop: 12 }}>
           <input type="hidden" name="back" value={back} />
           <div className="bar" style={{ marginBottom: 10 }}>
-            <label htmlFor="paidOn">Paid on</label>
+            <label htmlFor="paidOn">{say("Paid on", "Plătit pe")}</label>
             <input id="paidOn" type="date" name="paidOn" defaultValue={now} max={now} required />
-            <button className="btn primary" type="submit">Record ticked charges as paid</button>
-            <TickAll name="chargeId" label="Tick all shown" />
+            <button className="btn primary" type="submit">{say("Record ticked charges as paid", "Înregistrează bifatele ca plătite")}</button>
+            <TickAll name="chargeId" label={say("Tick all shown", "Bifează tot ce se vede")} />
           </div>
           <div className="scroll">
             <table className="tbl">
@@ -105,11 +108,11 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
                   <th>{t("col.tenant")}</th>
                   <th>{t("col.property")}</th>
                   <th>{t("col.unit")}</th>
-                  <th>Charge</th>
+                  <th>{say("Charge", "Factură")}</th>
                   <th>{t("label.month")}</th>
-                  <th>Due</th>
-                  <th className="num">Amount</th>
-                  <th className="num">Unpaid</th>
+                  <th>{say("Due", "Scadență")}</th>
+                  <th className="num">{say("Amount", "Sumă")}</th>
+                  <th className="num">{say("Unpaid", "Neplătit")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -119,9 +122,9 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
                     <td>{r.tenant}</td>
                     <td className="muted">{r.property ?? "–"}</td>
                     <td className="muted">{r.unit ?? "–"}</td>
-                    <td>{r.type.replace(/_/g, " ")}</td>
+                    <td>{({ rent: say("Rent", "Chirie"), service_charge: say("Service charge", "Taxă de servicii"), utilities: say("Utilities", "Utilități"), parking: say("Parking", "Parcare"), penalty: say("Late fee", "Penalitate"), other: say("Other", "Altele") } as Record<string, string>)[r.type] ?? r.type}</td>
                     <td>{r.period}</td>
-                    <td className={r.due < now ? "neg" : ""}>{date(r.due, ctx.locale)}{r.due < now && <span className="urgent">{ctx.locale === "ro" ? "restant" : "overdue"}</span>}</td>
+                    <td className={r.due < now ? "neg" : ""}>{date(r.due, ctx.locale)}{r.due < now && <span className="urgent">{say("overdue", "restant")}</span>}</td>
                     <td className="num">{num(r.gross, ctx.locale, 2)}</td>
                     <td className="num">{num(r.open, ctx.locale, 2)}</td>
                   </tr>

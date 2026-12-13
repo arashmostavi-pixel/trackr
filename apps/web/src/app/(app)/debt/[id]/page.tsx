@@ -83,7 +83,7 @@ export default async function LoanPage({ params, searchParams }: { params: Promi
                 <div className="title">{condLabel[c.kind] ?? c.kind}</div>
                 <div className="why">{condExplain[c.kind]}</div>
                 <div className="what">{say("Limit", "Limită")} {c.operator === "max" ? "≤" : "≥"} {fmtCond(c.kind, c.threshold)} · {say("now", "acum")} <b>{fmtCond(c.kind, c.actual)}</b></div>
-                {c.actual == null && <div className="muted small">{c.kind === "ltv" ? say("Link the buildings used as security (Edit) and add their valuation to measure it.", "Leagă clădirile aduse în garanție (Editează) și adaugă evaluarea lor ca să se poată calcula.") : say("Needs the buildings used as security and a repayment schedule.", "Necesită clădirile aduse în garanție și graficul de rambursare.")}</div>}
+                {c.actual == null && <div className="muted small">{c.kind === "ltv" ? say("To measure it, choose Edit, link the buildings used as security and add their valuation.", "Pentru calcul, alege Editează, leagă clădirile aduse în garanție și adaugă evaluarea lor.") : say("Needs the buildings used as security and a repayment schedule.", "Necesită clădirile aduse în garanție și graficul de rambursare.")}</div>}
               </div>
               <div className="stack-v">
                 <HealthLabel h={c.health} locale={ctx.locale} />
@@ -133,7 +133,7 @@ export default async function LoanPage({ params, searchParams }: { params: Promi
             </select>
             <input type="text" name="note" placeholder={say("Note (optional)", "Notă (opțional)")} />
             <button className="btn primary" type="submit">{say("Upload", "Încarcă")}</button>
-            <span className="muted small">{say("PDF, Word, Excel or a scan · up to 15 MB", "PDF, Word, Excel sau scanare · până la 15 MB")}</span>
+            <span className="muted small">{say("PDF, Word, Excel or a scan, up to 15 MB", "PDF, Word, Excel sau scanare, până la 15 MB")}</span>
           </form>
         )}
       </div>
@@ -142,7 +142,7 @@ export default async function LoanPage({ params, searchParams }: { params: Promi
       {loan.schedule.length === 0 ? (
         <div className="empty">
           <h3>{say("No schedule yet", "Niciun grafic încă")}</h3>
-          <p>{say("Build one from the loan's terms, or import the schedule the bank sent you (Excel) for exact figures.", "Construiește-l din datele creditului sau importă graficul primit de la bancă (Excel) pentru cifre exacte.")}</p>
+          <p>{say("Build one from the loan's terms. For exact figures, import the Excel schedule the bank sent you.", "Construiește-l din datele creditului. Pentru cifre exacte, importă graficul Excel primit de la bancă.")}</p>
           {ctx.canWrite && (
             <div className="bar">
               {loan.amortisation !== "custom" && <form action={rebuildScheduleAction}><input type="hidden" name="id" value={id} /><button className="btn primary" type="submit">{say("Build from terms", "Construiește din date")}</button></form>}

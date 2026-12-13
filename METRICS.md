@@ -18,7 +18,7 @@ The same text is shown in the tooltip next to every figure, in English and Roman
 
 | Metric | Unit | Definition |
 | --- | --- | --- |
-| Gross Asset Value | currency | Sum of each property's latest valuation on or before the as-of date. Without a valuation: acquisition cost plus capitalised CAPEX (flagged). |
+| Gross Asset Value | currency | Sum of each property's latest valuation on or before the as-of date. Without a valuation, Trackr uses acquisition cost plus capitalised CAPEX and flags the figure. |
 | Passing rent | currency | Annualised base rent payable on the as-of date under current leases. Rent-free units count as 0. Excludes service charges and VAT. |
 | Contracted rent | currency | Annualised base rent under current leases, ignoring rent-free periods. |
 | ERV | currency | Estimated rental value: market rent per sqm per month x GLA x 12, over all lettable units. |
@@ -50,18 +50,18 @@ Worked examples for every formula are in `packages/domain/test/metrics.test.ts`.
 
 ## Insight rules
 
-Each rule is one file in `packages/domain/src/insights/rules`. Thresholds are per organization (Insights → Rules and thresholds).
+Each rule is one file in `packages/domain/src/insights/rules`. Thresholds are per organization under Insights, in Rules and thresholds.
 
 | Rule | Class | Thresholds (default) | Why it matters |
 | --- | --- | --- | --- |
 | Lease ending, no renewal action | risk | Months ahead: 12 | Rent that ends without a renewal or a new tenant in place turns into vacancy and re-letting cost. |
-| Unit let below market rent | opportunity | Below ERV by more than (%): 15 | The gap to market rent is income the property could earn at the next break, expiry or renegotiation. |
+| Unit let below market rent | opportunity | Below ERV by more than (%): 15 | The gap to market rent is income the property can earn at the next break, expiry or renegotiation. |
 | Long-vacant unit | opportunity | Vacant for more than (days): 180 | Every month a unit stays empty costs its market rent, plus service charges the owner cannot recover. |
-| Tenant paying later or not at all | risk | Days slower than before: 10; Unpaid months in a row: 2 | Slipping payment is the earliest warning of a default; acting early protects the deposit and the rent. |
+| Tenant paying later or not at all | risk | Days slower than before: 10; Unpaid months in a row: 2 | Later payments are the first sign of a default. Acting early protects the deposit and the rent. |
 | Yield below portfolio average | opportunity | Below average by more than (bps): 100 | A property earning less on its value than the rest of the portfolio is a candidate for re-letting, cost work or sale. |
 | Operating costs above peers | opportunity | Above peer median by more than (%): 20; Minimum properties of the same type: 3 | Costs per sqm well above similar buildings usually point to a contract to retender or consumption to fix. |
 | Service charges under-recovered | opportunity | Recovery below (%): 90 | Recoverable costs that are not billed on to tenants come straight out of NOI. |
-| Loan covenant headroom is thin | risk | Headroom below (%): 15 | A breach can trigger cash sweeps, higher margins or early repayment; it is far cheaper to act before the test date. |
+| Loan covenant headroom is thin | risk | Headroom below (%): 15 | A breach can let the bank hold back cash, raise the margin or ask for early repayment. Acting before the test date costs less. |
 
 ## Heatmaps
 

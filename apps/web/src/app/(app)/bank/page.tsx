@@ -36,7 +36,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
 
       <div className="preview" style={{ marginBottom: 14 }}>
         <Icon name="bank" size={22} />
-        <div><b>{say("Coming next: automatic bank connection", "În curând: conectare automată la bancă")}</b><div className="small">{say("With your approval (open banking, PSD2), statements will arrive every morning without uploading files. Until then, upload the statement exported from internet banking (Excel or CSV).", "Cu acordul tău (open banking, PSD2), extrasele vor veni în fiecare dimineață fără să încarci fișiere. Până atunci, încarcă extrasul exportat din internet banking (Excel sau CSV).")}</div></div>
+        <div><b>{say("Coming next: automatic bank connection", "În curând: conectare automată la bancă")}</b><div className="small">{say("With your approval through open banking, statements will arrive every morning with no files to upload. Until then, upload the Excel or CSV statement from internet banking.", "Cu acordul tău, prin open banking, extrasele vor veni în fiecare dimineață fără fișiere de încărcat. Până atunci, încarcă extrasul Excel sau CSV din internet banking.")}</div></div>
       </div>
 
       {accounts.length === 0 ? (
@@ -66,7 +66,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
           <header><h3>{say("Add a bank account", "Adaugă un cont bancar")}</h3></header>
           <div className="form-grid">
             <label className="field"><span>IBAN</span><input type="text" name="iban" required placeholder="RO49 AAAA 1B31 0075 9384 0000" /></label>
-            <label className="field"><span>{say("Name (optional)", "Denumire (opțional)")}</span><input type="text" name="name" placeholder={say("e.g. Rent account BT", "ex. Cont chirii BT")} /></label>
+            <label className="field"><span>{say("Name (optional)", "Denumire (opțional)")}</span><input type="text" name="name" placeholder={say("For example Rent account BT", "De exemplu Cont chirii BT")} /></label>
             <label className="field"><span>{say("Currency", "Valuta")}</span><select name="currency" defaultValue="RON"><option>RON</option><option>EUR</option></select></label>
           </div>
           <p className="muted small" style={{ marginTop: 0 }}>{say("The bank is recognised from the IBAN. Only the account details are stored, never card data or passwords.", "Banca este recunoscută din IBAN. Se păstrează doar datele contului, niciodată date de card sau parole.")}</p>
