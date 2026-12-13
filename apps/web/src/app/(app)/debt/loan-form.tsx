@@ -49,6 +49,22 @@ export function LoanForm({ loan, properties, locale, error }: { loan?: LoanSumma
         {field(say("Fixed rate %", "Dobândă fixă %"), <input type="text" name="fixedRatePct" inputMode="decimal" defaultValue={loan?.fixedRatePct ?? ""} placeholder="6,50" />, say("For a fixed rate", "Pentru dobândă fixă"))}
       </div>
 
+      <h2>{say("Interest-rate hedge", "Acoperirea dobânzii")}</h2>
+      <p className="muted small" style={{ marginTop: -4 }}>{say("For a variable rate. A swap fixes the rate; a cap limits how high it can go. Leave empty if there is none.", "Pentru dobânda variabilă. Un swap fixează dobânda; un cap limitează cât poate crește. Lasă gol dacă nu există.")}</p>
+      <div className="form-grid">
+        {field(say("Hedge", "Instrument"), (
+          <select name="hedgeKind" defaultValue={loan?.hedgeKind ?? ""}>
+            <option value="">{say("Not recorded", "Neînregistrat")}</option>
+            <option value="none">{say("None", "Niciunul")}</option>
+            <option value="swap">{say("Interest-rate swap", "Swap pe dobândă")}</option>
+            <option value="cap">{say("Interest-rate cap", "Cap pe dobândă")}</option>
+          </select>
+        ))}
+        {field(say("Share of the loan hedged %", "Procent acoperit %"), <input type="text" name="hedgedPct" inputMode="decimal" defaultValue={loan?.hedgedPct ?? ""} placeholder="75" />)}
+        {field(say("Hedge end date", "Data finală a acoperirii"), <input type="date" name="hedgeEndsOn" defaultValue={loan?.hedgeEndsOn ?? ""} />, say("Usually the same as the loan", "De obicei aceeași cu a creditului"))}
+        {field(say("Cap strike %", "Plafonul dobânzii %"), <input type="text" name="capStrikePct" inputMode="decimal" defaultValue={loan?.capStrikePct ?? ""} placeholder="3,50" />, say("For a cap only", "Doar pentru cap"))}
+      </div>
+
       <h2>{say("Repayments", "Rambursare")}</h2>
       <div className="form-grid">
         {field(say("How it is repaid", "Mod de rambursare"), (

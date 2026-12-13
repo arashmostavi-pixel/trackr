@@ -26,6 +26,12 @@ export const loan = pgTable(
     firstPaymentDate: date("first_payment_date"),
     /** Current value of the reference rate (for example EURIBOR), for floating loans. */
     baseRatePct: numeric("base_rate_pct", { precision: 7, scale: 4 }),
+    /** Interest-rate hedge on a floating loan: share of the balance hedged (0-100), type and end date. */
+    hedgedPct: numeric("hedged_pct", { precision: 6, scale: 2 }),
+    hedgeKind: text("hedge_kind").$type<"swap" | "cap" | "none">(),
+    hedgeEndsOn: date("hedge_ends_on"),
+    /** Strike of an interest-rate cap, as a reference-rate percentage. */
+    capStrikePct: numeric("cap_strike_pct", { precision: 7, scale: 4 }),
     notes: text("notes"),
   },
   (t) => [orgUnique(t), orgFk("loan_legal_entity_fk", t, t.legalEntityId, legalEntity)],

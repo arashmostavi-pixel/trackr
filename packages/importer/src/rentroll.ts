@@ -5,7 +5,8 @@ import { type Cell, cleanText, fold, normalizeTaxId, parseDate, parseNumber, par
 export type { FieldDef, Mapping };
 export type FieldKey =
   | "tenantName" | "taxId" | "unitCode" | "area" | "rent" | "serviceCharge"
-  | "period" | "start" | "end" | "currency" | "vatPct" | "comment";
+  | "period" | "start" | "end" | "currency" | "vatPct" | "comment"
+  | "breakDate" | "guarantee" | "deposit" | "creditGrade" | "sector";
 
 export const FIELDS: FieldDef[] = [
   { key: "tenantName", required: true, label: { en: "Tenant name", ro: "Nume chiriaș" }, synonyms: ["nume chirias", "chirias", "tenant name", "tenant", "locatar"] },
@@ -20,6 +21,11 @@ export const FIELDS: FieldDef[] = [
   { key: "currency", required: false, label: { en: "Currency", ro: "Valută" }, synonyms: ["valuta", "moneda", "currency"] },
   { key: "vatPct", required: false, label: { en: "VAT %", ro: "Cota TVA" }, synonyms: ["cota tva", "vat rate"], hint: { en: "Empty: 0% for residential, the organization default for commercial.", ro: "Gol: 0% la rezidențial, cota implicită a organizației la comercial." } },
   { key: "comment", required: false, label: { en: "Comment", ro: "Comentarii" }, synonyms: ["comentarii", "observatii", "comments", "comment", "notes"] },
+  { key: "breakDate", required: false, label: { en: "Tenant break date", ro: "Data opțiunii de reziliere" }, synonyms: ["data optiunii de reziliere", "optiune reziliere", "data reziliere", "break date", "break option", "break"], hint: { en: "The first date the tenant may end the lease early. Empty: no break.", ro: "Prima dată la care chiriașul poate rezilia mai devreme. Gol: fără opțiune." } },
+  { key: "guarantee", required: false, label: { en: "Bank guarantee", ro: "Scrisoare de garanție bancară" }, synonyms: ["scrisoare de garantie bancara", "scrisoare de garantie", "garantie bancara", "bank guarantee", "guarantee"], hint: { en: "Amount of the bank guarantee, in the lease currency.", ro: "Valoarea scrisorii de garanție, în valuta contractului." } },
+  { key: "deposit", required: false, label: { en: "Cash deposit", ro: "Garanție în numerar" }, synonyms: ["garantie in numerar", "depozit garantie", "garantie", "depozit", "cash deposit", "deposit"], hint: { en: "Deposit held, in the lease currency.", ro: "Garanția deținută, în valuta contractului." } },
+  { key: "creditGrade", required: false, label: { en: "Tenant credit grade (1-5)", ro: "Nota de credit a chiriașului (1-5)" }, synonyms: ["nota de credit", "nota credit", "rating chirias", "rating", "credit grade", "grade"], hint: { en: "1 very strong, 2 strong, 3 adequate, 4 weak, 5 distressed. From a credit bureau or your own review.", ro: "1 foarte solid, 2 solid, 3 adecvat, 4 slab, 5 în dificultate. De la un birou de credit sau din analiza proprie." } },
+  { key: "sector", required: false, label: { en: "Tenant sector", ro: "Domeniul chiriașului" }, synonyms: ["domeniul chiriasului", "domeniu", "cod caen", "caen", "sector", "industry"], hint: { en: "Free text or a CAEN code, for example Retail or 4711.", ro: "Text liber sau cod CAEN, de exemplu Retail sau 4711." } },
 ];
 
 /** Tenant-name cells that mean the space is empty. */
@@ -43,6 +49,11 @@ export interface RentRollRow {
   /** VAT % for this lease; null = the default for its type. */
   vatPct: number | null;
   comment: string | null;
+  breakDate?: string | null;
+  guarantee?: number | null;
+  deposit?: number | null;
+  creditGrade?: number | null;
+  sector?: string | null;
   /** A row that describes empty space: creates the unit, no tenant and no lease. */
   vacant?: boolean;
 }
@@ -146,6 +157,28 @@ export function validateRows(
     const vatPct = cleanText(vatCell) === "" ? null : parsePct(vatCell);
     if (cleanText(vatCell) !== "" && vatPct == null) issue("error", "vatPct", "bad_vat", `VAT rate "${cleanText(vatCell)}" is not a percentage`);
 
+    let breakDate: string | null = null;
+    if (mapping.breakDate != null && cleanText(get("breakDate")) !== "") {
+      breakDate = parseDate(get("breakDate"));
+      if (!breakDate) issue("error", "breakDate", "bad_date", `Break date "${cleanText(get("breakDate"))}" cannot be read`);
+      else if (end && breakDate >= end) issue("warning", "breakDate", "break_after_end", "The break date is not before the lease end, so it was ignored");
+    }
+    const amount = (k: "guarantee" | "deposit") => {
+      const raw = get(k);
+      if (cleanText(raw) === "") return null;
+      const n = parseNumber(raw);
+      if (n == null || n < 0) issue("error", k, "bad_amount", `"${cleanText(raw)}" is not an amount`);
+      return n;
+    };
+    const guarantee = amount("guarantee");
+    const deposit = amount("deposit");
+    let creditGrade: number | null = null;
+    if (cleanText(get("creditGrade")) !== "") {
+      const g = parseNumber(get("creditGrade"));
+      if (g == null || !Number.isInteger(g) || g < 1 || g > 5) issue("error", "creditGrade", "bad_grade", `Credit grade "${cleanText(get("creditGrade"))}" must be a whole number from 1 to 5`);
+      else creditGrade = g;
+    }
+
     if (errors.length) {
       issues.push(...errors);
       continue;
@@ -154,6 +187,7 @@ export function validateRows(
       rowNo: r.rowNo, tenantName: name, taxId: tax.taxId, naturalPerson: tax.personal,
       unitCode: cleanText(get("unitCode")) || null, area: area!, rent: rent!, serviceCharge: sc!, currency,
       start, end: end!, vatPct, comment: cleanText(get("comment")) || null,
+      breakDate: breakDate && breakDate < end! ? breakDate : null, guarantee, deposit, creditGrade, sector: cleanText(get("sector")) || null,
     });
   }
   return { rows, issues, skipped };

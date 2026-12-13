@@ -20,6 +20,10 @@ export interface LoanSummary {
   fixedRatePct: number | null;
   baseRatePct: number | null;
   ratePct: number | null;
+  hedgedPct: number | null;
+  hedgeKind: "swap" | "cap" | "none" | null;
+  hedgeEndsOn: string | null;
+  capStrikePct: number | null;
   amortisation: string;
   frequency: number;
   firstPaymentDate: string | null;
@@ -48,11 +52,12 @@ export async function loadLoans(ctx: Ctx, onlyId?: string): Promise<LoanSummary[
   const data = await inOrg(ctx, async (tx) => {
     const loans = await tx.execute<{
       id: string; name: string; lender: string; currency: string; facility: number; signed_on: string | null; maturity: string; rate_type: "fixed" | "floating";
-      reference_rate: string | null; margin: number | null; fixed: number | null; base: number | null; amort: string; freq: number; first: string | null; notes: string | null; files: number;
+      reference_rate: string | null; margin: number | null; fixed: number | null; base: number | null; amort: string;
+      hedged: number | null; hedge_kind: "swap" | "cap" | "none" | null; hedge_end: string | null; cap_strike: number | null; freq: number; first: string | null; notes: string | null; files: number;
     }>(sql`
       select l.id, l.name, l.lender, l.currency, l.facility_amount::float8 as facility, l.signed_on::text, l.maturity_date::text as maturity, l.rate_type,
              l.reference_rate, l.margin_pct::float8 as margin, l.fixed_rate_pct::float8 as fixed, l.base_rate_pct::float8 as base,
-             l.amortisation_type as amort, l.payment_frequency_months as freq, l.first_payment_date::text as first, l.notes,
+             l.amortisation_type as amort, l.hedged_pct::float8 as hedged, l.hedge_kind, l.hedge_ends_on::text as hedge_end, l.cap_strike_pct::float8 as cap_strike, l.payment_frequency_months as freq, l.first_payment_date::text as first, l.notes,
              (select count(*)::int from attachment a where a.entity_type = 'loan' and a.entity_id = l.id and a.deleted_at is null) as files
       from loan l where l.deleted_at is null and (${onlyId ?? null}::uuid is null or l.id = ${onlyId ?? null}::uuid) order by l.name`);
     const lines = await tx.execute<{ loan_id: string; date: string; principal: number; interest: number; balance: number }>(sql`
@@ -78,6 +83,7 @@ export async function loadLoans(ctx: Ctx, onlyId?: string): Promise<LoanSummary[
       balance: past.length ? past.at(-1)!.balance : l.facility,
       signedOn: l.signed_on, maturity: l.maturity, rateType: l.rate_type, referenceRate: l.reference_rate, marginPct: l.margin, fixedRatePct: l.fixed, baseRatePct: l.base,
       ratePct: allInRate({ rateType: l.rate_type, fixedRatePct: l.fixed, marginPct: l.margin, baseRatePct: l.base }),
+      hedgedPct: l.hedged, hedgeKind: l.hedge_kind, hedgeEndsOn: l.hedge_end, capStrikePct: l.cap_strike,
       amortisation: l.amort, frequency: l.freq, firstPaymentDate: l.first, notes: l.notes,
       next: n ? { date: n.date, amount: n.principal + n.interest, principal: n.principal, interest: n.interest } : null,
       next12: future.filter((x) => x.date <= horizon).reduce((a, x) => a + x.principal + x.interest, 0),

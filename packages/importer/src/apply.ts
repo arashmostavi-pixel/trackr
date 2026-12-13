@@ -152,6 +152,7 @@ export async function applyRentRoll(
           if (row.serviceCharge > 0) {
             await sp.insert(s.serviceChargeTerm).values({ orgId, leaseVersionId: v!.id, method: "fixed", amountPerMonth: money(row.serviceCharge), currency: row.currency });
           }
+          await leaseExtras(sp, orgId, l!.id, tenantId, row, asOf);
           result.created += 1;
           return;
         }
@@ -164,9 +165,11 @@ export async function applyRentRoll(
         const termsSame = same(Number(step?.amountPerMonth ?? 0), row.rent) && same(Number(lu?.areaSqm ?? 0), row.area) && same(Number(sc?.amountPerMonth ?? 0), row.serviceCharge);
         const vatWanted = row.vatPct == null ? null : row.vatPct.toFixed(2);
         const vatSame = row.vatPct == null || Number(lease.vatPct ?? Number.NaN) === row.vatPct;
+        const extrasChanged = await leaseExtras(sp, orgId, lease.id, tenantId, row, asOf);
         if (endSame && termsSame) {
           if (vatSame) {
-            result.unchanged += 1;
+            if (extrasChanged) result.updated += 1;
+            else result.unchanged += 1;
           } else {
             // A VAT change is a billing setting, not a new lease version.
             await sp.update(s.lease).set({ vatPct: vatWanted }).where(eq(s.lease.id, lease.id));
@@ -214,6 +217,52 @@ export async function applyRentRoll(
     }
   }
   return result;
+}
+
+/**
+ * The risk columns of a rent-roll row: the tenant's credit grade and sector, the tenant's break
+ * date and the deposit or guarantee held. Only filled cells change anything. Returns whether
+ * anything changed.
+ */
+async function leaseExtras(sp: Tx, orgId: string, leaseId: string, tenantId: string, row: RentRollRow, asOf: string): Promise<boolean> {
+  let changed = false;
+  if (row.creditGrade != null || row.sector) {
+    const [t] = await sp.select().from(s.tenant).where(eq(s.tenant.id, tenantId));
+    const set: Partial<typeof s.tenant.$inferInsert> = {};
+    if (row.creditGrade != null && t!.creditGrade !== row.creditGrade) Object.assign(set, { creditGrade: row.creditGrade, creditGradeOn: asOf, creditSource: t!.creditSource ?? "rent roll" });
+    if (row.sector && t!.sectorCode !== row.sector) set.sectorCode = row.sector;
+    if (Object.keys(set).length) {
+      await sp.update(s.tenant).set(set).where(eq(s.tenant.id, tenantId));
+      changed = true;
+    }
+  }
+  if (row.breakDate) {
+    const opts = await sp.select({ id: s.leaseOption.id, date: s.leaseOption.exerciseDate, status: s.leaseOption.status })
+      .from(s.leaseOption).innerJoin(s.leaseVersion, eq(s.leaseVersion.id, s.leaseOption.leaseVersionId))
+      .where(and(eq(s.leaseVersion.leaseId, leaseId), eq(s.leaseOption.kind, "break"), isNull(s.leaseOption.deletedAt)));
+    if (!opts.some((o) => o.date === row.breakDate)) {
+      const open = opts.find((o) => o.status === "open");
+      if (open) await sp.update(s.leaseOption).set({ exerciseDate: row.breakDate }).where(eq(s.leaseOption.id, open.id));
+      else {
+        const [v] = await sp.select().from(s.leaseVersion).where(and(eq(s.leaseVersion.leaseId, leaseId), isNull(s.leaseVersion.deletedAt))).orderBy(sql`${s.leaseVersion.versionNo} desc`).limit(1);
+        await sp.insert(s.leaseOption).values({ orgId, leaseVersionId: v!.id, kind: "break", party: "tenant", exerciseDate: row.breakDate });
+      }
+      changed = true;
+    }
+  }
+  for (const [kind, amount] of [["cash_deposit", row.deposit], ["bank_guarantee", row.guarantee]] as const) {
+    if (amount == null) continue;
+    const [hit] = await sp.select().from(s.leaseSecurity).where(and(eq(s.leaseSecurity.leaseId, leaseId), eq(s.leaseSecurity.kind, kind), isNull(s.leaseSecurity.deletedAt)));
+    if (!hit) {
+      if (amount <= 0) continue;
+      await sp.insert(s.leaseSecurity).values({ orgId, leaseId, kind, amount: money(amount), currency: row.currency });
+      changed = true;
+    } else if (!same(Number(hit.amount), amount) || hit.currency !== row.currency) {
+      await sp.update(s.leaseSecurity).set({ amount: money(amount), currency: row.currency }).where(eq(s.leaseSecurity.id, hit.id));
+      changed = true;
+    }
+  }
+  return changed;
 }
 
 /**

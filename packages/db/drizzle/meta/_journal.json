@@ -50,6 +50,13 @@
       "when": 1797069059123,
       "tag": "0006_magenta_synch",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797177816522,
+      "tag": "0007_risk_profile",
+      "breakpoints": true
     }
   ]
 }

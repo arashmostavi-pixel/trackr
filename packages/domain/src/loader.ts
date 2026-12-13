@@ -6,6 +6,7 @@
 import { sql } from "drizzle-orm";
 import type { Tx } from "@trackr/db";
 import { addDays, addMonths, daysBetween, monthEnd, monthKey, monthStart } from "./dates";
+import { allInRate } from "./loan-schedule";
 import type {
   BudgetRow,
   CapexRow,
@@ -18,6 +19,7 @@ import type {
   OpenCharge,
   PnlLine,
   PropertyRow,
+  PropertyRisk,
   TenantPayStat,
   UnitRow,
 } from "./types";
@@ -49,9 +51,13 @@ export async function loadDataset(tx: Tx, asOf: string): Promise<Dataset> {
   const properties = (
     await rows<{
       id: string; name: string; type: string; status: string; city: string | null;
-      cost: number | null; value: number | null; vdate: string | null; capex: number;
+      cost: number | null; value: number | null; vdate: string | null; capex: number; cap_rate: number | null; year_built: number | null;
+      epc: string | null; energy: number | null; seismic: string | null; flood: boolean | null; insured: number | null; ins_end: string | null; fire: boolean | null;
     }>(tx, sql`
-      select p.id, p.name, p.type::text, p.status, p.city,
+      select p.id, p.name, p.type::text, p.status, p.city, v.cap_rate::float8 as cap_rate, p.year_built,
+             p.epc_class as epc, p.energy_kwh_sqm_year::float8 as energy, p.seismic_class as seismic, p.flood_zone as flood,
+             app.convert(p.sum_insured, coalesce(p.sum_insured_currency, ${cur}), ${cur}, ${asOf}::date)::float8 as insured,
+             p.insurance_ends_on::text as ins_end, p.fire_safety_permit as fire,
              app.convert(p.acquisition_cost, coalesce(p.acquisition_currency, ${cur}), ${cur}, ${asOf}::date)::float8 as cost,
              app.convert(v.value, v.currency, ${cur}, ${asOf}::date)::float8 as value,
              v.valuation_date::text as vdate,
@@ -61,7 +67,7 @@ export async function loadDataset(tx: Tx, asOf: string): Promise<Dataset> {
                          and e.invoice_date <= ${asOf}::date and e.deleted_at is null), 0)::float8 as capex
       from property p
       left join lateral (
-        select value, currency, valuation_date from valuation v
+        select value, currency, valuation_date, cap_rate from valuation v
         where v.property_id = p.id and v.valuation_date <= ${asOf}::date and v.deleted_at is null
         order by v.valuation_date desc limit 1) v on true
       where p.deleted_at is null
@@ -71,6 +77,11 @@ export async function loadDataset(tx: Tx, asOf: string): Promise<Dataset> {
     return {
       id: p.id, name: p.name, type: p.type, status: p.status, city: p.city,
       value: p.value ?? totalCost, valueDate: p.vdate, valueIsFallback: p.value == null && totalCost != null, totalCost,
+      capRate: p.cap_rate, yearBuilt: p.year_built,
+      risk: {
+        epc: (p.epc as PropertyRisk["epc"]) ?? null, energyKwhSqmYear: p.energy, seismic: (p.seismic as PropertyRisk["seismic"]) ?? null,
+        floodZone: p.flood, sumInsured: p.insured, insuranceEndsOn: p.ins_end, fireSafetyPermit: p.fire,
+      },
     };
   });
 
@@ -107,10 +118,13 @@ export async function loadDataset(tx: Tx, asOf: string): Promise<Dataset> {
       lease_id: string; reference: string | null; unit_id: string; property_id: string; tenant_id: string; tenant_name: string;
       grp: string; kind: string; sector_code: string | null; type: string; start_date: string | null; end_date: string;
       area: number; share: number; passing: number | null; contracted: number | null; sc: number | null;
-      break_date: string | null; stage: string | null; ccy: string;
+      break_date: string | null; stage: string | null; ccy: string; grade: number | null; security: number | null;
     }>(tx, sql`
       select l.id as lease_id, l.reference, lu.unit_id, u.property_id, l.tenant_id, t.name as tenant_name,
-             coalesce(t.parent_tenant_id, t.id) as grp, t.kind::text, t.sector_code, l.type::text,
+             coalesce(t.parent_tenant_id, t.id) as grp, t.kind::text, t.sector_code, l.type::text, coalesce(t.credit_grade, (select pt.credit_grade from tenant pt where pt.id = t.parent_tenant_id and pt.deleted_at is null)) as grade,
+             (select sum(app.convert(ls.amount, ls.currency, ${cur}, ${asOf}::date)) from lease_security ls
+               where ls.lease_id = l.id and ls.deleted_at is null
+                 and (ls.expires_on is null or ls.expires_on >= ${asOf}::date))::float8 as security,
              l.start_date::text, l.end_date::text, lu.area_sqm::float8 as area, l.contract_currency as ccy,
              (lu.area_sqm / nullif(sum(lu.area_sqm) over (partition by lu.lease_version_id), 0))::float8 as share,
              (select rs.amount_per_month from rent_step rs
@@ -153,6 +167,7 @@ export async function loadDataset(tx: Tx, asOf: string): Promise<Dataset> {
       leaseType: l.type, start: l.start_date, end: l.end_date, breakDate: l.break_date, area: l.area,
       passingRent: (l.passing ?? 0) * k, contractedRent: (l.contracted ?? l.passing ?? 0) * k,
       serviceCharge: (l.sc ?? 0) * k, renewalStage: l.stage,
+      contractCurrency: l.ccy, tenantKind: l.kind, creditGrade: l.grade, security: (l.security ?? 0) * (l.share ?? 1),
     };
   });
 
@@ -241,8 +256,13 @@ export async function loadDataset(tx: Tx, asOf: string): Promise<Dataset> {
                            and b2.status = 'approved' and b2.deleted_at is null)`)
   ).map<BudgetRow>((r) => ({ propertyId: r.property_id, month: `${r.year}-${String(r.month).padStart(2, "0")}`, line: r.line, amount: r.amount }));
 
-  const loanRows = await rows<{ id: string; name: string; lender: string; maturity: string; facility: number; ccy: string }>(tx, sql`
-    select id, name, lender, maturity_date::text as maturity, currency as ccy,
+  const loanRows = await rows<{
+    id: string; name: string; lender: string; maturity: string; facility: number; ccy: string; rate_type: "fixed" | "floating";
+    fixed: number | null; margin: number | null; base: number | null; hedged: number | null; hedge_kind: "swap" | "cap" | "none" | null; hedge_end: string | null; amort: string;
+  }>(tx, sql`
+    select id, name, lender, maturity_date::text as maturity, currency as ccy, rate_type, fixed_rate_pct::float8 as fixed,
+           margin_pct::float8 as margin, base_rate_pct::float8 as base, hedged_pct::float8 as hedged, hedge_kind,
+           hedge_ends_on::text as hedge_end, amortisation_type as amort,
            app.convert(facility_amount, currency, ${cur}, ${asOf}::date)::float8 as facility
     from loan where deleted_at is null order by name`);
   const loanProps = await rows<{ loan_id: string; property_id: string }>(tx, sql`select loan_id, property_id from loan_property where deleted_at is null`);
@@ -260,6 +280,10 @@ export async function loadDataset(tx: Tx, asOf: string): Promise<Dataset> {
     propertyIds: loanProps.filter((p) => p.loan_id === l.id).map((p) => p.property_id),
     schedule: schedule.filter((s) => s.loan_id === l.id).map(({ date, principal, interest, balance }) => ({ date, principal, interest, balance })),
     covenants: covenants.filter((c) => c.loan_id === l.id).map(({ id, kind, operator, threshold }) => ({ id, kind, operator, threshold })),
+    currency: l.ccy, rateType: l.rate_type, amortisation: l.amort,
+    rate: (() => { const r = allInRate({ rateType: l.rate_type, fixedRatePct: l.fixed, marginPct: l.margin, baseRatePct: l.base }); return r == null ? null : r / 100; })(),
+    hedgedShare: l.rate_type === "fixed" ? 1 : l.hedged == null ? null : l.hedged / 100,
+    hedgeKind: l.hedge_kind, hedgeEndsOn: l.hedge_end,
   }));
 
   const capex = (

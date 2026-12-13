@@ -32,6 +32,13 @@ export const tenant = pgTable(
     taxId: text("tax_id"),
     sectorCode: text("sector_code"),
     parentTenantId: uuid("parent_tenant_id"),
+    /**
+     * Credit grade from 1 (very strong) to 5 (distressed), from a credit bureau report or the
+     * owner's own review. Empty means not graded.
+     */
+    creditGrade: integer("credit_grade"),
+    creditGradeOn: date("credit_grade_on"),
+    creditSource: text("credit_source"),
   },
   (t) => [
     unique().on(t.orgId, t.id),

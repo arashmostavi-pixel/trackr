@@ -74,6 +74,20 @@ export const property = pgTable(
     yearBuilt: integer("year_built"),
     /** The photo (an attachment of kind "photo") shown at the top of the property page. */
     coverPhotoId: uuid("cover_photo_id"),
+    // Risk profile. Empty means "not known yet"; the Risks tab counts how much is filled in.
+    /** Energy performance certificate class: A+, A, B, C, D, E, F or G. */
+    epcClass: text("epc_class").$type<"A+" | "A" | "B" | "C" | "D" | "E" | "F" | "G">(),
+    /** Energy use from the certificate, kWh per sqm per year. */
+    energyKwhSqmYear: numeric("energy_kwh_sqm_year", { precision: 8, scale: 1 }),
+    /** Seismic risk class under Law 212/2022, or "not_assessed" when no technical survey exists. */
+    seismicClass: text("seismic_class").$type<"RsI" | "RsII" | "RsIII" | "RsIV" | "not_assessed">(),
+    /** In a flood risk zone on the official flood maps. */
+    floodZone: boolean("flood_zone"),
+    sumInsured: money("sum_insured"),
+    sumInsuredCurrency: text("sum_insured_currency"),
+    insuranceEndsOn: date("insurance_ends_on"),
+    /** Fire safety permit (autorizație ISU) in force, where the building needs one. */
+    fireSafetyPermit: boolean("fire_safety_permit"),
   },
   (t) => [
     unique().on(t.orgId, t.id),

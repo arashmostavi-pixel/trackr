@@ -27,6 +27,25 @@ export interface PropertyRow {
   valueIsFallback: boolean;
   /** Acquisition cost plus capitalised CAPEX. */
   totalCost: number | null;
+  /** Yield of the latest valuation, as a fraction (0.075), when the valuer gave one. */
+  capRate?: number | null;
+  yearBuilt?: number | null;
+  /** The risk profile. Every field is optional: null means not known. */
+  risk?: PropertyRisk;
+}
+
+export type EpcClass = "A+" | "A" | "B" | "C" | "D" | "E" | "F" | "G";
+export type SeismicClass = "RsI" | "RsII" | "RsIII" | "RsIV" | "not_assessed";
+
+export interface PropertyRisk {
+  epc: EpcClass | null;
+  energyKwhSqmYear: number | null;
+  seismic: SeismicClass | null;
+  floodZone: boolean | null;
+  /** In the reporting currency. */
+  sumInsured: number | null;
+  insuranceEndsOn: string | null;
+  fireSafetyPermit: boolean | null;
 }
 
 export interface UnitRow {
@@ -67,6 +86,14 @@ export interface LeaseRow {
   contractedRent: number;
   serviceCharge: number;
   renewalStage: string | null;
+  /** Currency the rent is agreed in. */
+  contractCurrency?: string;
+  /** "company" or "natural_person". Private individuals are never credit-graded. */
+  tenantKind?: string;
+  /** Tenant credit grade 1 (very strong) to 5 (distressed); null when not graded. */
+  creditGrade?: number | null;
+  /** Deposits and guarantees held for the lease, this unit's share by area, in the reporting currency. */
+  security?: number;
 }
 
 export interface OpenCharge {
@@ -127,6 +154,15 @@ export interface LoanRow {
   propertyIds: string[];
   schedule: { date: string; principal: number; interest: number; balance: number }[];
   covenants: { id: string; kind: string; operator: "max" | "min"; threshold: number }[];
+  currency?: string;
+  rateType?: "fixed" | "floating";
+  /** All-in interest rate today, as a fraction (0.065). */
+  rate?: number | null;
+  /** Share of the balance hedged, 0 to 1; null when not recorded. */
+  hedgedShare?: number | null;
+  hedgeKind?: "swap" | "cap" | "none" | null;
+  hedgeEndsOn?: string | null;
+  amortisation?: string;
 }
 
 export interface CapexRow {

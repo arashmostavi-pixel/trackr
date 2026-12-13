@@ -68,6 +68,9 @@ export default async function LoanPage({ params, searchParams }: { params: Promi
             <div><dt>{say("Due in 12 months", "De plată în 12 luni")}</dt><dd>{m(loan.next12)}</dd></div>
             <div><dt>{say("Interest rate today", "Dobânda azi")}</dt><dd>{loan.ratePct == null ? "–" : pct(loan.ratePct / 100, ctx.locale, 2)} <span className="muted small">{loan.rateType === "fixed" ? say("fixed", "fixă") : `${loan.referenceRate ?? ""} ${loan.baseRatePct ?? "?"}% + ${loan.marginPct ?? "?"}%`}</span></dd></div>
             <div><dt>{say("Final repayment", "Ultima rată")}</dt><dd>{date(loan.maturity, ctx.locale)}</dd></div>
+            {loan.rateType === "floating" && (
+              <div><dt>{say("Interest-rate hedge", "Acoperirea dobânzii")}</dt><dd>{loan.hedgeKind == null ? <span className="muted">{say("Not recorded", "Neînregistrată")}</span> : loan.hedgeKind === "none" ? say("None", "Niciuna") : <>{loan.hedgeKind === "swap" ? "Swap" : "Cap"}, {pct((loan.hedgedPct ?? 0) / 100, ctx.locale, 0)} <span className="muted small">{say("until", "până la")} {date(loan.hedgeEndsOn, ctx.locale)}</span>{loan.hedgeEndsOn != null && loan.hedgeEndsOn < loan.maturity && <span className="urgent warn">{say("ends before the loan", "se termină înaintea creditului")}</span>}</>}</dd></div>
+            )}
             <div><dt>{say("Signed", "Semnat")}</dt><dd>{date(loan.signedOn, ctx.locale)}</dd></div>
             <div><dt>{say("Repaid", "Rambursare")}</dt><dd>{{ annuity: say("Equal payments", "Rate egale"), linear: say("Equal principal", "Principal egal"), bullet: say("All at the end", "La final"), custom: say("Bank's schedule", "Graficul băncii") }[loan.amortisation] ?? loan.amortisation} · {{ 1: say("monthly", "lunar"), 3: say("quarterly", "trimestrial"), 6: say("6-monthly", "semestrial"), 12: say("yearly", "anual") }[loan.frequency] ?? ""}</dd></div>
           </dl>

@@ -16,6 +16,7 @@ const TOTAL: Record<string, { key: string; en: string; ro: string }> = {
   loan_schedule: { key: "principal", en: "Total principal", ro: "Total principal" },
   bank_statement: { key: "amount", en: "Net movement", ro: "Mișcare netă" },
   sales_inventory: { key: "listPrice", en: "List value", ro: "Valoare listă" },
+  property_risk: { key: "sumInsured", en: "Total sum insured", ro: "Total sumă asigurată" },
 };
 
 const EXTRAS: Record<string, { en: string; ro: string }> = {
@@ -51,7 +52,7 @@ export default async function ImportBatchPage({ params, searchParams }: { params
   const errors = v.issues.filter((i) => i.severity === "error");
   const warnings = v.issues.filter((i) => i.severity === "warning");
   const counts = (batch.rowCounts ?? {}) as Record<string, number>;
-  const total = TOTAL[template.key]!;
+  const total = TOTAL[template.key];
   const isRentRoll = template.key === "rent_roll";
   const label = (k: string) => template.fields.find((f) => f.key === k)?.label[L] ?? k;
   const cell = (key: string, value: unknown) => {
@@ -69,6 +70,8 @@ export default async function ImportBatchPage({ params, searchParams }: { params
         ? { href: "/debt", text: L === "ro" ? "Credite" : "Loans" }
         : template.key === "sales_inventory"
           ? { href: "/development", text: L === "ro" ? "Dezvoltare" : "Development" }
+        : template.key === "property_risk" || template.key === "tenant_grades"
+          ? { href: "/risk", text: L === "ro" ? "Riscuri" : "Risks" }
         : template.key === "bank_statement" && state.bankAccountId
           ? { href: `/bank/${state.bankAccountId}`, text: L === "ro" ? "Potrivește încasările cu chiriile" : "Match receipts to rent" }
           : { href: "/", text: t("nav.overview") };
@@ -138,13 +141,15 @@ export default async function ImportBatchPage({ params, searchParams }: { params
       <h2>{t("import.validate")}</h2>
       <div className="kpis">
         <div className="kpi"><div className="lab">{t("import.valid")}</div><div className="val pos">{v.rows.length}</div></div>
-        <div className="kpi"><div className="lab">{t("import.issues")}</div><div className={`val ${errors.length ? "neg" : ""}`}>{new Set(errors.map((e) => e.rowNo)).size}</div><div className="sub">{warnings.length} warnings</div></div>
+        <div className="kpi"><div className="lab">{t("import.issues")}</div><div className={`val ${errors.length ? "neg" : ""}`}>{new Set(errors.map((e) => e.rowNo)).size}</div><div className="sub">{warnings.length} {L === "ro" ? "avertismente" : "warnings"}</div></div>
         <div className="kpi"><div className="lab">{t("import.skipped")}</div><div className="val">{v.skipped}</div></div>
-        <div className="kpi">
-          <div className="lab">{total[L]}</div>
-          <div className="val">{num(v.rows.reduce((a, r) => a + Number(r[total.key] ?? 0), 0), L)}</div>
-          {isRentRoll && <div className="sub">{num(v.rows.reduce((a, r) => a + Number(r.area ?? 0), 0), L)} mp</div>}
-        </div>
+        {total && (
+          <div className="kpi">
+            <div className="lab">{total[L]}</div>
+            <div className="val">{num(v.rows.reduce((a, r) => a + Number(r[total.key] ?? 0), 0), L)}</div>
+            {isRentRoll && <div className="sub">{num(v.rows.reduce((a, r) => a + Number(r.area ?? 0), 0), L)} mp</div>}
+          </div>
+        )}
       </div>
 
       {v.issues.length > 0 && (

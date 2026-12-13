@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { METRICS } from "./definitions";
 import { RULES } from "./insights/index";
 import { RISK_INDICATORS } from "./risk";
+import { DEFAULT_REFI, INSURANCE_WARN_DAYS, RISK_FAMILIES, RISK_TAB_INDICATORS, SEISMIC_CODE_YEAR, STRESS_PRESETS } from "./risk-profile";
 
 const UNIT: Record<string, string> = { money: "currency", pct: "%", years: "years", ratio: "x", days: "days", moneyPerSqm: "currency / sqm / year", sqm: "sqm", count: "count" };
 
@@ -58,6 +59,37 @@ const lines = [
   "### Lease endings by property and year",
   "",
   "For each property, the share of its contracted rent whose lease ends in each of the next five 12-month periods, and later. Shading steps: under 10%, 10-25%, 25-50%, over 50%. The last row is the whole portfolio.",
+  "",
+  "## Risks tab",
+  "",
+  "Generated from `packages/domain/src/risk-profile.ts`. Research and sources: `docs/risk-research.md`. Worked examples: `packages/domain/test/risk-profile.test.ts`.",
+  "Every signal is measured for the whole portfolio, for one property and, where it applies, for one unit. A missing input is \"no data\", never fine.",
+  "A signal that does not apply is fine: no debt carries no debt risk, and residential leases are left out of lease-term signals because one-year leases are normal.",
+  "",
+  ...RISK_FAMILIES.flatMap((f) => [
+    `### ${f.name.en}`,
+    "",
+    `${f.question.en}`,
+    "",
+    "| Signal | Rule |",
+    "| --- | --- |",
+    ...RISK_TAB_INDICATORS.filter((i) => i.family === f.key).map((i) => `| ${i.name.en} | ${i.rule.en} |`),
+    "",
+  ]),
+  "### Refinancing test",
+  "",
+  `For each loan, the balance still owed just before the final repayment is compared with the largest new loan its security would raise today: the lowest of value x maximum LTV (default ${DEFAULT_REFI.maxLtv * 100}%), NOI / (minimum ICR (default ${DEFAULT_REFI.minIcr}x) x test rate) and NOI / minimum debt yield (default ${DEFAULT_REFI.minDebtYield * 100}%). The test rate is the loan's rate today plus ${DEFAULT_REFI.rateUp * 100} percentage points. Values are held at today's level. The defaults can be changed on the page.`,
+  "",
+  "### Stress test",
+  "",
+  `Applied loan by loan to each loan's security: NOI falls by the rent fall x 12-month rent plus the cost rise x 12-month costs, value falls by the value fall, and interest rises by the rate rise on floating debt without a swap or cap. Presets: moderate (rent -${STRESS_PRESETS.moderate.rentFall * 100}%, value -${STRESS_PRESETS.moderate.valueFall * 100}%, rates +${STRESS_PRESETS.moderate.rateRise * 100} point, costs +${STRESS_PRESETS.moderate.costRise * 100}%), severe (rent -${STRESS_PRESETS.severe.rentFall * 100}%, value -${STRESS_PRESETS.severe.valueFall * 100}%, rates +${STRESS_PRESETS.severe.rateRise * 100} points, costs +${STRESS_PRESETS.severe.costRise * 100}%).`,
+  "",
+  "### Other conventions",
+  "",
+  `- Seismic: a building from before ${SEISMIC_CODE_YEAR} with no technical survey counts as exposed.`,
+  `- Insurance: a policy ending within ${INSURANCE_WARN_DAYS} days needs attention.`,
+  "- Tenant credit grade: 1 very strong, 2 strong, 3 adequate, 4 weak, 5 distressed. Private individuals are not graded.",
+  "- Rent agreed in EUR and invoiced in RON at the BNR rate counts as EUR for currency mismatch.",
   "",
 ];
 

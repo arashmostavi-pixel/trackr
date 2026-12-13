@@ -6,7 +6,7 @@
  * and metric worked examples can rely on it. No real company, person or rate
  * is represented; FX rates are synthetic and marked source = 'demo'.
  */
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { type Db, type Tx, withOrg } from "../client";
 import * as s from "../schema/index";
 import type { PnlLine } from "../schema/finance";
@@ -144,6 +144,7 @@ export async function seedDemo(db: Db, opts: { asOf?: string } = {}): Promise<Se
         const place = PLACES[p.name];
         if (place && p.latitude == null && p.longitude == null) await tx.update(s.property).set({ ...place, yearBuilt: p.yearBuilt ?? place.yearBuilt }).where(eq(s.property.id, p.id));
       }
+      await seedRiskProfile(tx, asOf);
       return { created: false, properties: 0, units: 0, leases: 0, charges: 0, payments: 0, expenses: 0 };
     }
 
@@ -606,9 +607,54 @@ export async function seedDemo(db: Db, opts: { asOf?: string } = {}): Promise<Se
     }
     await tx.insert(s.developmentSale).values(sales);
 
+    await seedRiskProfile(tx, asOf);
     return {
       created: true, properties: properties.length, units: units.length, leases: leases.length,
       charges: charges.length, payments: payments.length, expenses: expenses.length,
     };
   });
+}
+
+/**
+ * The demo's risk profile: energy and seismic classes, insurance, tenant credit grades and loan
+ * hedges, all fictional. Fills only empty fields, so it also completes a demo made before the
+ * Risks tab existed and never overwrites what a person entered.
+ */
+const RISK: Record<string, { epc: "A" | "B" | "C" | "D" | "E" | "F"; kwh: string; seismic: "RsII" | "RsIII" | "RsIV" | "not_assessed"; flood: boolean; insuredShare: number; insuredMonths: number; fire: boolean }> = {
+  "Aviatorilor Office Center": { epc: "B", kwh: "98.0", seismic: "RsIV", flood: false, insuredShare: 0.75, insuredMonths: 9, fire: true },
+  "Floreasca Business Park": { epc: "A", kwh: "82.0", seismic: "not_assessed", flood: false, insuredShare: 0.8, insuredMonths: 7, fire: true },
+  "Dorobanti Residence": { epc: "C", kwh: "138.0", seismic: "RsIII", flood: false, insuredShare: 0.7, insuredMonths: 11, fire: true },
+  "Herastrau Apartments": { epc: "B", kwh: "112.0", seismic: "not_assessed", flood: true, insuredShare: 0.7, insuredMonths: 5, fire: true },
+  "Obor Retail Gallery": { epc: "E", kwh: "232.0", seismic: "RsIII", flood: false, insuredShare: 0.65, insuredMonths: 1, fire: true },
+  "Militari Logistics Hub": { epc: "D", kwh: "161.0", seismic: "not_assessed", flood: false, insuredShare: 0.8, insuredMonths: 8, fire: true },
+  "Unirii Mixed-Use": { epc: "F", kwh: "288.0", seismic: "RsII", flood: false, insuredShare: 0.6, insuredMonths: 10, fire: false },
+};
+
+async function seedRiskProfile(tx: Tx, asOf: string) {
+  for (const p of await tx.select().from(s.property)) {
+    const r = RISK[p.name];
+    if (!r || p.epcClass != null || p.seismicClass != null) continue;
+    const latest = await tx.execute<{ value: number }>(sql`select value::float8 as value from valuation where property_id = ${p.id} and deleted_at is null order by valuation_date desc limit 1`);
+    const value = latest.rows[0]?.value ?? 0;
+    await tx.update(s.property).set({
+      epcClass: r.epc, energyKwhSqmYear: r.kwh, seismicClass: r.seismic, floodZone: r.flood, fireSafetyPermit: r.fire,
+      sumInsured: value > 0 ? (Math.round((value * r.insuredShare) / 10_000) * 10_000).toFixed(2) : null, sumInsuredCurrency: "EUR",
+      insuranceEndsOn: addMonths(asOf, r.insuredMonths).slice(0, 8) + "28",
+    }).where(eq(s.property.id, p.id));
+  }
+  // Credit grades for companies only, spread 1 to 5 by a fixed rule on the tenant id: mostly 2 and 3.
+  const GRADES = [1, 2, 2, 2, 3, 3, 3, 2, 3, 4, 2, 3, 1, 2, 3, 5];
+  for (const t of await tx.select().from(s.tenant)) {
+    if (t.kind !== "company" || t.creditGrade != null) continue;
+    const h = [...t.id.replace(/-/g, "")].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7);
+    await tx.update(s.tenant).set({ creditGrade: GRADES[h % GRADES.length]!, creditGradeOn: addMonths(asOf, -2), creditSource: "Demo credit bureau report" }).where(eq(s.tenant.id, t.id));
+  }
+  // One loan fully swapped to maturity, one half capped with a cap ending early.
+  for (const l of await tx.select().from(s.loan)) {
+    if (l.hedgeKind != null || (l.name !== "Office facility" && l.name !== "Retail and logistics facility")) continue;
+    const office = l.name === "Office facility";
+    await tx.update(s.loan).set(office
+      ? { hedgeKind: "swap", hedgedPct: "100.00", hedgeEndsOn: l.maturityDate }
+      : { hedgeKind: "cap", hedgedPct: "50.00", hedgeEndsOn: addMonths(l.maturityDate, -24), capStrikePct: "3.5000" }).where(eq(s.loan.id, l.id));
+  }
 }

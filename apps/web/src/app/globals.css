@@ -639,3 +639,38 @@ mark, .hl {
 .stack-v { display: grid; gap: 6px; justify-items: end; }
 .top-aligned { align-items: start; }
 .map-pin.approx.key { background: transparent; border: 1.5px dashed var(--ink-3); }
+
+/* ---------- Risks tab ---------- */
+.risk-fams { margin-bottom: 16px; }
+.risk-fam { display: grid; gap: 6px; align-content: start; color: inherit; text-decoration: none !important; border-top: 3px solid var(--line-2); transition: background-color 120ms ease-out, border-color 120ms ease-out; }
+.risk-fam:hover { background: var(--hover); }
+.risk-fam.warn { border-top-color: var(--warn); }
+.risk-fam.bad { border-top-color: var(--bad); }
+.risk-fam h3 { font-size: 13px; margin: 0; }
+.risk-fam p { margin: 0; }
+.risk-fam ul { list-style: none; margin: 2px 0; padding: 0; display: grid; gap: 4px; }
+.risk-fam li { display: flex; align-items: center; gap: 2px; font-size: 12px; color: var(--ink-2); }
+.risk-fam li .grow { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.risk-fam li b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.lab-tip { display: inline-flex; align-items: center; gap: 6px; }
+.risk-ind td:first-child { width: 58%; }
+.risk-heat .fam-row th { text-align: center; font-size: 11px; font-weight: 600; color: var(--ink-2); border-bottom: 0; padding-bottom: 0; }
+.risk-heat thead tr:last-child th { min-width: 72px; }
+.barlist .track i.t-good { background: var(--good); }
+.barlist .track i.t-warn { background: var(--warn); }
+.barlist .track i.t-bad { background: var(--bad); }
+.barlist .track i.t-na { background: var(--line-3); }
+.watchlist { list-style: none; margin: 0; padding: 0; }
+.watch { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line-2); }
+.watch:first-child { border-top: 0; }
+.watch > .badge { justify-self: start; }
+.risk-section { scroll-margin-top: 64px; margin-top: 26px; }
+.risk-section > h2 { margin-bottom: 4px; }
+.risk-section > .lede { margin: 0 0 12px; color: var(--ink-2); max-width: 78ch; }
+.assume { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
+.assume .field { margin: 0; min-width: 120px; flex: 0 1 150px; }
+.assume input { width: 100%; }
+.risk-form .form-grid { margin-bottom: 12px; }
+@media (max-width: 860px) {
+  .watch { grid-template-columns: 1fr; gap: 4px; }
+}

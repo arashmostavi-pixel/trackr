@@ -179,6 +179,17 @@ set aside:
 - `removeUnit` only removes units without any lease history; others are marked not lettable.
 - Unit names are unique per property, ignoring case and spaces.
 
+## Risks tab
+
+`packages/domain/src/risk-profile.ts` turns a Dataset into a risk profile for any set of properties: the portfolio, one property, and a separate function for one unit. It is pure like the rest of the domain package and reuses `computeKpis`, `pnl` and the loan schedules, so a figure on the Risks tab agrees with the same figure elsewhere.
+
+- Signals are listed once in `RISK_TAB_INDICATORS`, each with its family, format, limits and the rule text shown in the tooltip and in METRICS.md. Seismic, energy and insurance levels add rules that are not a single threshold; they sit next to the threshold levels in `riskProfile`.
+- Not applicable is fine, missing is "no data": a property without debt is fine on debt signals; residential leases are left out of lease-term signals.
+- Loans are measured on their own security pool. The refinancing test and the stress test run loan by loan and are then added up.
+- Refinancing assumptions and the stress scenario live in the page address (`lib/risk-params.ts`), so a scenario can be bookmarked or sent.
+- New inputs: the property risk profile (EPC class and energy use, seismic class, flood zone, sum insured and end date, fire safety permit), the tenant credit grade (1 to 5, with date and source; a child tenant inherits its parent's grade) and the loan hedge (share, type, end date, cap strike). Check constraints in migration 0007 keep the classes, grades and shares valid. The rent roll and two new import templates fill them from Excel.
+- Pages: `/risk`, `/risk/[id]`, `/risk/[id]/[unitId]`. The property page holds the forms for the risk profile and the tenant grades.
+
 ## Map, photos and heatmaps
 
 - **Position.** `property.latitude/longitude` (WGS84). A person sets it on the edit page by clicking the map or pasting two numbers or a Google Maps link (`parseCoordinates`, unit-tested). No geocoding service is called. Without a position the pin stands at the city centre from a built-in table (`cityCentre`) and is drawn dashed.

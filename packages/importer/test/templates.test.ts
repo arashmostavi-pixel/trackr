@@ -285,3 +285,47 @@ describe("units for sale", () => {
     expect(res.failed[0]!.message).toMatch(/rental property/);
   });
 });
+
+describe("property risk profile", () => {
+  const t = templateOf("property_risk")!;
+  const grid = [
+    ["Proprietate", "Clasa energetică", "Consum energie", "Clasa de risc seismic", "Anul construcției", "Zonă inundabilă", "Sumă asigurată", "Data expirării asigurării", "Autorizație ISU"],
+    ["Clădirea A", "c", 145, "RsII", 1975, "nu", "9.000.000", "31.12.2027", "da"],
+    ["Clădirea B", "H", null, null, null, null, null, null, null],
+    ["Clădirea B", null, null, "bulina rosie", null, "da", null, null, null],
+  ];
+  it("reads classes the way people write them and refuses an unknown energy class", () => {
+    const sheet = sheetOf(grid);
+    const mapping = t.guess(sheet.headers);
+    expect(mapping).toMatchObject({ property: 0, epcClass: 1, energy: 2, seismicClass: 3, yearBuilt: 4, floodZone: 5, sumInsured: 6, insuranceEndsOn: 7, fireSafetyPermit: 8 });
+    const v = t.validate(sheet, mapping, ictx);
+    expect(v.rows).toHaveLength(2);
+    expect(v.rows[0]).toMatchObject({ propertyId: propA, epcClass: "C", energy: 145, seismicClass: "RsII", yearBuilt: 1975, floodZone: false, sumInsured: 9_000_000, insuranceEndsOn: "2027-12-31", fireSafetyPermit: true });
+    expect(v.rows[1]).toMatchObject({ propertyId: propB, seismicClass: "RsI", floodZone: true, epcClass: null });
+    expect(v.issues[0]!.message).toMatch(/Energy class "H"/);
+  });
+  it("updates, then changes nothing; empty cells keep what is there", async () => {
+    const sheet = sheetOf(grid);
+    const rows = t.validate(sheet, t.guess(sheet.headers), ictx).rows;
+    expect(await run((tx) => t.apply(tx, { orgId: ctx0.orgId, rows, asOf: "2027-01-10", ctx: ictx }))).toMatchObject({ updated: 2, failed: [] });
+    expect(await run((tx) => t.apply(tx, { orgId: ctx0.orgId, rows, asOf: "2027-01-10", ctx: ictx }))).toMatchObject({ updated: 0, unchanged: 2 });
+    const [a] = await run((tx) => tx.select().from(schema.property).where(sql`id = ${propA}`));
+    expect(a).toMatchObject({ epcClass: "C", seismicClass: "RsII", floodZone: false, fireSafetyPermit: true, yearBuilt: 1975 });
+  });
+});
+
+describe("rent roll risk columns", () => {
+  it("reads break date, deposit, guarantee, credit grade and sector", () => {
+    const sheet = sheetOf([
+      ["Chiriaș", "CUI", "Suprafață", "Chirie lunară", "Data sfârșit", "Data reziliere", "Garanție bancară", "Garanție", "Nota de credit", "Domeniu"],
+      ["Alfa SRL", "RO123", 100, 2000, "31.12.2030", "30.06.2028", 6000, null, 2, "Retail"],
+      ["Beta SRL", null, 80, 1500, "31.12.2029", "31.12.2031", null, 3000, 7, null],
+    ]);
+    const mapping = guessMapping(sheet.headers);
+    expect(mapping).toMatchObject({ breakDate: 5, guarantee: 6, deposit: 7, creditGrade: 8, sector: 9 });
+    const v = validateRows(sheet, mapping);
+    expect(v.rows[0]).toMatchObject({ breakDate: "2028-06-30", guarantee: 6000, deposit: null, creditGrade: 2, sector: "Retail" });
+    expect(v.issues.some((i) => i.code === "bad_grade")).toBe(true);
+    expect(v.issues.some((i) => i.code === "break_after_end")).toBe(true);
+  });
+});

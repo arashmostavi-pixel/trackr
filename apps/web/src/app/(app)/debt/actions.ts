@@ -48,6 +48,10 @@ export async function saveLoanAction(formData: FormData) {
   const margin = numOf(str(formData, "marginPct"));
   const baseRate = numOf(str(formData, "baseRatePct"));
   const refRate = str(formData, "referenceRate") || null;
+  const hedgeKind = (["swap", "cap", "none"] as const).find((k) => k === str(formData, "hedgeKind")) ?? null;
+  const hedgedPct = numOf(str(formData, "hedgedPct"));
+  const hedgeEndsOn = str(formData, "hedgeEndsOn");
+  const capStrike = numOf(str(formData, "capStrikePct"));
   const amort = (["linear", "annuity", "bullet", "custom"] as const).find((a) => a === str(formData, "amortisationType")) ?? "annuity";
   const freq = [1, 3, 6, 12].find((n) => String(n) === str(formData, "paymentFrequencyMonths")) ?? 3;
   const notes = str(formData, "notes") || null;
@@ -63,6 +67,8 @@ export async function saveLoanAction(formData: FormData) {
   if (firstPay && (!DATE.test(firstPay) || firstPay > maturity)) fail(back, "The first payment date must be before the final repayment date.");
   if (rateType === "fixed" && (fixedRate == null || fixedRate < 0 || fixedRate > 50)) fail(back, "Enter the fixed interest rate in %, for example 6.5.");
   if (rateType === "floating" && (margin == null || margin < 0 || margin > 50)) fail(back, "Enter the bank's margin in %, for example 2.75.");
+  if (hedgedPct != null && (hedgedPct < 0 || hedgedPct > 100)) fail(back, "The share hedged is a percentage from 0 to 100.");
+  if (hedgeEndsOn && !DATE.test(hedgeEndsOn)) fail(back, "The hedge end date is not a date.");
 
   const values = {
     name, lender, currency, maturityDate: maturity, rateType, amortisationType: amort, paymentFrequencyMonths: freq, notes,
@@ -71,6 +77,10 @@ export async function saveLoanAction(formData: FormData) {
     marginPct: rateType === "floating" ? String(margin) : null,
     baseRatePct: rateType === "floating" && baseRate != null ? String(baseRate) : null,
     referenceRate: rateType === "floating" ? refRate : null,
+    hedgeKind: rateType === "floating" ? hedgeKind : null,
+    hedgedPct: rateType === "floating" && hedgeKind !== "none" && hedgedPct != null ? hedgedPct.toFixed(2) : rateType === "floating" && hedgeKind === "none" ? "0.00" : null,
+    hedgeEndsOn: rateType === "floating" && hedgeKind !== "none" && hedgeEndsOn ? hedgeEndsOn : null,
+    capStrikePct: rateType === "floating" && hedgeKind === "cap" && capStrike != null ? String(capStrike) : null,
   } as const;
 
   const loanId = await inOrg(ctx, async (tx) => {

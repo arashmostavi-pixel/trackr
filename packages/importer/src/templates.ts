@@ -14,7 +14,7 @@ import { FIELDS as RENT_ROLL_FIELDS, type RowIssue, validateRows } from "./rentr
 
 const s = schema;
 
-export type TemplateKey = "rent_roll" | "expenses" | "valuations" | "budgets" | "loans" | "loan_schedule" | "bank_statement" | "sales_inventory";
+export type TemplateKey = "rent_roll" | "expenses" | "valuations" | "budgets" | "loans" | "loan_schedule" | "bank_statement" | "sales_inventory" | "property_risk" | "tenant_grades";
 
 export interface ImportContext {
   defaultCurrency: string;
@@ -452,6 +452,9 @@ const LOAN_FIELDS: FieldDef[] = [
   { key: "ltvMax", required: false, kind: "pct", label: L("Maximum LTV covenant", "Covenant LTV maxim"), synonyms: ["ltv maxim", "covenant ltv", "ltv max", "ltv"], example: "60%" },
   { key: "dscrMin", required: false, kind: "number", label: L("Minimum DSCR covenant", "Covenant DSCR minim"), synonyms: ["dscr minim", "covenant dscr", "dscr min", "dscr"], example: 1.25 },
   { key: "icrMin", required: false, kind: "number", label: L("Minimum ICR covenant", "Covenant ICR minim"), synonyms: ["icr minim", "covenant icr", "icr min", "icr"], example: "" },
+  { key: "hedgedPct", required: false, kind: "pct", label: L("Share hedged", "Procent acoperit"), synonyms: ["procent acoperit", "acoperire dobanda", "hedged", "hedge %", "hedged share"], example: "75%", hint: L("Share of a floating loan covered by a swap or cap.", "Partea dintr-un credit variabil acoperită printr-un swap sau cap.") },
+  { key: "hedgeKind", required: false, kind: "enum", label: L("Hedge type", "Tip acoperire"), synonyms: ["tip acoperire", "instrument acoperire", "hedge type", "hedge"], options: { swap: ["swap", "irs"], cap: ["cap", "plafon dobanda"], none: ["nu", "fara", "none", "no"] }, example: "swap" },
+  { key: "hedgeEndsOn", required: false, kind: "date", label: L("Hedge end date", "Data finală a acoperirii"), synonyms: ["data finala acoperire", "scadenta acoperire", "hedge end", "hedge maturity"], example: "15.03.2029" },
 ];
 
 const loans: Template = {
@@ -479,6 +482,7 @@ const loans: Template = {
         name: v.name, lender: v.lender, facility: v.facility, currency: v.currency ?? sheet.defaultCurrency ?? ctx.defaultCurrency, signedOn: v.signedOn, maturity: v.maturity,
         rateType, referenceRate: v.referenceRate, marginPct: v.marginPct, fixedRatePct: v.fixedRatePct, amortisation: v.amortisation ?? "linear",
         propertyIds: ids, propertyNames: names.join(", "), ltvMax: v.ltvMax, dscrMin: v.dscrMin, icrMin: v.icrMin, covenantText: cov,
+        hedgedPct: v.hedgedPct == null ? null : Math.min(100, Math.max(0, v.hedgedPct as number)), hedgeKind: v.hedgeKind ?? null, hedgeEndsOn: v.hedgeEndsOn ?? null,
       };
     });
   },
@@ -493,6 +497,9 @@ const loans: Template = {
             maturityDate: r.maturity as string, rateType: r.rateType as "fixed", referenceRate: (r.referenceRate as string | null) ?? null,
             marginPct: r.marginPct == null ? null : (r.marginPct as number).toFixed(4), fixedRatePct: r.fixedRatePct == null ? null : (r.fixedRatePct as number).toFixed(4),
             amortisationType: r.amortisation as "linear",
+            ...(r.hedgedPct != null ? { hedgedPct: (r.hedgedPct as number).toFixed(2) } : {}),
+            ...(r.hedgeKind != null ? { hedgeKind: r.hedgeKind as "swap" } : {}),
+            ...(r.hedgeEndsOn != null ? { hedgeEndsOn: r.hedgeEndsOn as string } : {}),
           };
           let loan = existing.find((l) => fold(l.name) === fold(r.name as string));
           let result: "created" | "updated" | "unchanged" = "unchanged";
@@ -503,7 +510,9 @@ const loans: Template = {
           } else {
             const same = loan.lender === values.lender && numEq(loan.facilityAmount, values.facilityAmount) && loan.currency === values.currency && loan.signedOn === values.signedOn
               && loan.maturityDate === values.maturityDate && loan.rateType === values.rateType && loan.referenceRate === values.referenceRate
-              && numEq(loan.marginPct, values.marginPct) && numEq(loan.fixedRatePct, values.fixedRatePct) && loan.amortisationType === values.amortisationType;
+              && numEq(loan.marginPct, values.marginPct) && numEq(loan.fixedRatePct, values.fixedRatePct) && loan.amortisationType === values.amortisationType
+              && (values.hedgedPct === undefined || numEq(loan.hedgedPct, values.hedgedPct)) && (values.hedgeKind === undefined || loan.hedgeKind === values.hedgeKind)
+              && (values.hedgeEndsOn === undefined || loan.hedgeEndsOn === values.hedgeEndsOn);
             if (!same) {
               await sp.update(s.loan).set(values).where(eq(s.loan.id, loan.id));
               result = "updated";
@@ -834,7 +843,134 @@ const salesInventory: Template = {
 
 const addDaysIso = (v: string, n: number) => new Date(Date.parse(`${v}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
-export const TEMPLATES: Template[] = [rentRoll, expenses, valuations, budgets, loans, loanSchedule, bankStatement, salesInventory];
+// ---------- property risk profile ----------
+
+const EPC = /^(A\+|[A-G])$/;
+const PROPERTY_RISK_FIELDS: FieldDef[] = [
+  { ...PROPERTY_FIELD, required: true, hint: L("Property name exactly as in Trackr.", "Numele proprietății exact ca în Trackr.") },
+  { key: "epcClass", required: false, label: L("Energy class (EPC)", "Clasa energetică"), synonyms: ["clasa energetica", "certificat energetic", "clasa cpe", "cpe", "epc class", "epc", "energy class"], example: "C", hint: L("A+, A, B, C, D, E, F or G, from the energy performance certificate.", "A+, A, B, C, D, E, F sau G, din certificatul de performanță energetică.") },
+  { key: "energy", required: false, kind: "number", label: L("Energy use, kWh per sqm a year", "Consum de energie, kWh pe mp pe an"), synonyms: ["consum energie", "consum specific", "kwh/mp", "kwh/m2", "energy use", "kwh"], example: 145 },
+  { key: "seismicClass", required: false, kind: "enum", label: L("Seismic class", "Clasa de risc seismic"), synonyms: ["clasa de risc seismic", "risc seismic", "clasa seismica", "seismic class", "seismic"], options: {
+    RsIV: ["rsiv", "rs iv", "rs4", "rs 4", "clasa iv", "clasa 4", "iv", "4"],
+    RsIII: ["rsiii", "rs iii", "rs3", "rs 3", "clasa iii", "clasa 3", "iii", "3"],
+    RsII: ["rsii", "rs ii", "rs2", "rs 2", "clasa ii", "clasa 2", "ii", "2"],
+    RsI: ["rsi", "rs i", "rs1", "rs 1", "clasa i", "clasa 1", "bulina rosie", "i", "1"],
+    not_assessed: ["neexpertizat", "neexpertizata", "fara expertiza", "not assessed", "nu"],
+  }, example: "RsIII", hint: L("RsI to RsIV under Law 212/2022, or 'not assessed' when there is no technical survey.", "RsI până la RsIV conform Legii 212/2022, sau „neexpertizat” când nu există expertiză tehnică.") },
+  { key: "yearBuilt", required: false, kind: "number", label: L("Year built", "Anul construcției"), synonyms: ["anul constructiei", "an constructie", "an pif", "year built", "built"], example: 2008 },
+  { key: "floodZone", required: false, kind: "bool", label: L("In a flood zone", "În zonă inundabilă"), synonyms: ["zona inundabila", "risc inundatie", "flood zone", "flood"], example: "nu" },
+  { key: "sumInsured", required: false, kind: "money", label: L("Sum insured", "Sumă asigurată"), synonyms: ["suma asigurata", "valoare asigurata", "sum insured", "insured value"], example: 9000000 },
+  CURRENCY_FIELD,
+  { key: "insuranceEndsOn", required: false, kind: "date", label: L("Insurance end date", "Data expirării asigurării"), synonyms: ["data expirarii asigurarii", "expirare polita", "asigurare valabila pana la", "insurance end", "policy end"], example: "31.12.2027" },
+  { key: "fireSafetyPermit", required: false, kind: "bool", label: L("Fire safety permit (ISU) in force", "Autorizație ISU în vigoare"), synonyms: ["autorizatie isu", "aviz isu", "isu", "fire safety permit", "fire permit"], example: "da" },
+];
+
+const propertyRisk: Template = {
+  ...base("property_risk", L("Property risk profile", "Profil de risc al proprietăților"), L("One row per property: energy class, seismic class, flood zone, insurance and fire safety permit. Empty cells leave the current value unchanged.", "Un rând pentru fiecare proprietate: clasa energetică, clasa de risc seismic, zona inundabilă, asigurarea și autorizația ISU. Celulele goale nu schimbă valoarea existentă."), PROPERTY_RISK_FIELDS, [
+    { key: "propertyName", label: L("Property", "Proprietate") },
+    { key: "epcClass", label: L("Energy", "Energie") },
+    { key: "seismicClass", label: L("Seismic", "Seismic") },
+    { key: "floodText", label: L("Flood zone", "Zonă inundabilă") },
+    { key: "insuranceEndsOn", label: L("Insured until", "Asigurat până la") },
+  ]),
+  validate(sheet, mapping, ctx) {
+    return validateWith(sheet, mapping, PROPERTY_RISK_FIELDS, (v, fail) => {
+      const p = resolveProperty(v, ctx);
+      if (typeof p === "string") return fail("property", p), null;
+      let epc: string | null = null;
+      if (v.epcClass != null) {
+        epc = String(v.epcClass).toUpperCase().replace(/\s/g, "");
+        if (!EPC.test(epc)) return fail("epcClass", `Energy class "${v.epcClass}" must be A+, A, B, C, D, E, F or G`), null;
+      }
+      if (v.energy != null && (v.energy as number) < 0) return fail("energy", "Energy use cannot be negative"), null;
+      if (v.yearBuilt != null && (!Number.isInteger(v.yearBuilt) || (v.yearBuilt as number) < 1800 || (v.yearBuilt as number) > 2100)) return fail("yearBuilt", `Year built "${v.yearBuilt}" must be a year such as 1975`), null;
+      if (v.sumInsured != null && (v.sumInsured as number) < 0) return fail("sumInsured", "The sum insured cannot be negative"), null;
+      return {
+        propertyId: p.id, propertyName: p.name, epcClass: epc, energy: v.energy, seismicClass: v.seismicClass, yearBuilt: v.yearBuilt, floodZone: v.floodZone,
+        floodText: v.floodZone == null ? "" : v.floodZone ? "yes" : "no", sumInsured: v.sumInsured, currency: v.currency ?? sheet.defaultCurrency ?? ctx.defaultCurrency,
+        insuranceEndsOn: v.insuranceEndsOn, fireSafetyPermit: v.fireSafetyPermit,
+      };
+    });
+  },
+  async apply(tx, { rows }) {
+    const out = outcome();
+    for (const r of rows) {
+      try {
+        const res = await tx.transaction(async (sp) => {
+          const [hit] = await sp.select().from(s.property).where(eq(s.property.id, r.propertyId as string));
+          if (!hit) throw new Error("Property not found");
+          const set: Partial<typeof s.property.$inferInsert> = {};
+          if (r.epcClass != null && hit.epcClass !== r.epcClass) set.epcClass = r.epcClass as "A";
+          if (r.energy != null && !numEq(hit.energyKwhSqmYear, r.energy)) set.energyKwhSqmYear = (r.energy as number).toFixed(1);
+          if (r.seismicClass != null && hit.seismicClass !== r.seismicClass) set.seismicClass = r.seismicClass as "RsI";
+          if (r.yearBuilt != null && hit.yearBuilt !== r.yearBuilt) set.yearBuilt = r.yearBuilt as number;
+          if (r.floodZone != null && hit.floodZone !== r.floodZone) set.floodZone = r.floodZone as boolean;
+          if (r.sumInsured != null && (!numEq(hit.sumInsured, r.sumInsured) || hit.sumInsuredCurrency !== r.currency)) Object.assign(set, { sumInsured: money(r.sumInsured as number), sumInsuredCurrency: r.currency as string });
+          if (r.insuranceEndsOn != null && hit.insuranceEndsOn !== r.insuranceEndsOn) set.insuranceEndsOn = r.insuranceEndsOn as string;
+          if (r.fireSafetyPermit != null && hit.fireSafetyPermit !== r.fireSafetyPermit) set.fireSafetyPermit = r.fireSafetyPermit as boolean;
+          if (!Object.keys(set).length) return "unchanged" as const;
+          await sp.update(s.property).set(set).where(eq(s.property.id, hit.id));
+          return "updated" as const;
+        });
+        out[res] = (out[res] as number) + 1;
+      } catch (err) {
+        out.failed.push({ rowNo: r.rowNo, message: errorText(err) });
+      }
+    }
+    return out;
+  },
+};
+
+// ---------- tenant credit grades ----------
+
+const TENANT_GRADE_FIELDS: FieldDef[] = [
+  { key: "tenant", required: false, label: L("Tenant", "Chiriaș"), synonyms: ["nume chirias", "chirias", "denumire", "tenant name", "tenant", "client"], example: "Exemplu Retail SRL" },
+  { key: "taxId", required: false, kind: "taxId", label: L("Tax ID (CUI)", "CUI"), synonyms: ["cui", "cif", "cod fiscal", "tax id"], example: "RO123456", hint: L("Matched first. Without it the tenant is matched by name.", "Se potrivește primul. Fără el chiriașul se caută după nume.") },
+  { key: "grade", required: true, kind: "number", label: L("Credit grade (1-5)", "Nota de credit (1-5)"), synonyms: ["nota de credit", "nota credit", "rating", "scor", "credit grade", "grade"], example: 2, hint: L("1 very strong, 2 strong, 3 adequate, 4 weak, 5 distressed.", "1 foarte solid, 2 solid, 3 adecvat, 4 slab, 5 în dificultate.") },
+  { key: "gradedOn", required: false, kind: "date", label: L("Graded on", "Data notei"), synonyms: ["data notei", "data raport", "data", "graded on", "date"], example: "30.11.2026", hint: L("Empty: the import date.", "Gol: data importului.") },
+  { key: "source", required: false, label: L("Source", "Sursă"), synonyms: ["sursa", "birou de credit", "source", "bureau"], example: "Raport birou de credit" },
+];
+
+const tenantGrades: Template = {
+  ...base("tenant_grades", L("Tenant credit grades", "Note de credit ale chiriașilor"), L("One row per tenant with a credit grade from 1 (very strong) to 5 (distressed), for example after a credit bureau review.", "Un rând pentru fiecare chiriaș, cu o notă de credit de la 1 (foarte solid) la 5 (în dificultate), de exemplu după un raport de la biroul de credit."), TENANT_GRADE_FIELDS, [
+    { key: "tenant", label: L("Tenant", "Chiriaș") },
+    { key: "taxId", label: L("Tax ID", "CUI") },
+    { key: "grade", label: L("Grade", "Nota") },
+    { key: "source", label: L("Source", "Sursă") },
+  ]),
+  validate(sheet, mapping, _ctx) {
+    return validateWith(sheet, mapping, TENANT_GRADE_FIELDS, (v, fail) => {
+      if (v.tenant == null && v.taxId == null) return fail("tenant", "Give the tenant name or tax ID"), null;
+      const g = v.grade as number;
+      if (!Number.isInteger(g) || g < 1 || g > 5) return fail("grade", `Credit grade "${g}" must be a whole number from 1 to 5`), null;
+      return { tenant: v.tenant ?? "", taxId: v.taxId, grade: g, gradedOn: v.gradedOn, source: v.source };
+    });
+  },
+  async apply(tx, { rows, asOf }) {
+    const out = outcome();
+    const tenants = await tx.select().from(s.tenant).where(isNull(s.tenant.deletedAt));
+    for (const r of rows) {
+      try {
+        const hits = r.taxId ? tenants.filter((t) => t.taxId === r.taxId) : tenants.filter((t) => fold(t.name) === fold(r.tenant as string));
+        if (!hits.length) throw new Error(`Tenant "${r.tenant || r.taxId}" does not exist. Import the rent roll first, or check the spelling.`);
+        let changed = false;
+        for (const t of hits) {
+          const set = { creditGrade: r.grade as number, creditGradeOn: (r.gradedOn as string | null) ?? asOf, creditSource: (r.source as string | null) ?? t.creditSource };
+          if (t.creditGrade === set.creditGrade && t.creditGradeOn === set.creditGradeOn && t.creditSource === set.creditSource) continue;
+          await tx.update(s.tenant).set(set).where(eq(s.tenant.id, t.id));
+          changed = true;
+        }
+        if (changed) out.updated = (out.updated as number) + 1;
+        else out.unchanged = (out.unchanged as number) + 1;
+      } catch (err) {
+        out.failed.push({ rowNo: r.rowNo, message: errorText(err) });
+      }
+    }
+    return out;
+  },
+};
+
+export const TEMPLATES: Template[] = [rentRoll, expenses, valuations, budgets, loans, loanSchedule, bankStatement, salesInventory, propertyRisk, tenantGrades];
 export const templateOf = (key: unknown): Template | undefined => TEMPLATES.find((t) => t.key === key);
 /** Every column name any template knows: used to find the header row. */
 export const ALL_TEMPLATE_FIELDS: FieldDef[] = TEMPLATES.flatMap((t) => t.fields);
