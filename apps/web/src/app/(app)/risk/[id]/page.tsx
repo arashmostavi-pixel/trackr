@@ -1,12 +1,13 @@
 import { schema } from "@trackr/db";
-import { riskProfile, riskTabMatrix, stressTest, today, unitRiskList, watchlist } from "@trackr/domain";
+import { actionPlan, riskProfile, stressTest, today, unitRiskList } from "@trackr/domain";
 import { eq } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  EpcBars, FamilyCards, gradeLabel, points, IndicatorRows, IndicatorTable, InfoRow, Level, RateShock, RefiTable, seismicLabel, StressTable, TenantTable, Watchlist,
+  EpcBars, FamilyCards, gradeLabel, points, IndicatorRows, IndicatorTable, InfoRow, RateShock, RefiTable, seismicLabel, StatusBadge, StressTable, TenantTable, ActionPlanGroups,
 } from "@/components/risk-view";
-import { Method, RefiForm, RiskTabsNav, StressForm } from "@/components/risk-forms";
+import { Method, RefiForm, RiskTabsNav, StageForm, StressForm } from "@/components/risk-forms";
+import { getRiskSettings } from "@/lib/risk-store";
 import { inOrg, requireCtx } from "@/lib/context";
 import { getDashboard, getDataset } from "@/lib/data";
 import { date, money, num, pct } from "@/lib/format";
@@ -25,7 +26,7 @@ export default async function PropertyRiskPage({ params, searchParams }: { param
   const sp = await searchParams;
   const asOf = today();
   const rp = riskParams(sp);
-  const [ds, dash] = await Promise.all([getDataset(ctx.orgId, ctx.userId, asOf), getDashboard(ctx.orgId, ctx.userId, asOf)]);
+  const [ds, dash, settings] = await Promise.all([getDataset(ctx.orgId, ctx.userId, asOf), getDashboard(ctx.orgId, ctx.userId, asOf), getRiskSettings(ctx)]);
   const property = ds.properties.find((p) => p.id === id);
   if (!property) notFound();
   const [raw] = await inOrg(ctx, (tx) => tx.select().from(schema.property).where(eq(schema.property.id, id)));
@@ -33,11 +34,10 @@ export default async function PropertyRiskPage({ params, searchParams }: { param
 
   const scope = new Set([id]);
   const kpis = dash.properties.find((p) => p.id === id)?.kpis;
-  const profile = riskProfile(ds, scope, { refi: rp.refi, kpis });
-  const rows = riskTabMatrix(ds, dash, rp.refi, scope);
-  const items = watchlist(ds, profile, rows, scope);
+  const profile = riskProfile(ds, scope, { refi: rp.refi, kpis, settings });
+  const items = actionPlan(ds, profile, scope);
   const stress = stressTest(ds, scope, rp.stress);
-  const units = unitRiskList(ds, id);
+  const units = unitRiskList(ds, id, settings);
   const d = profile.debt;
   const inc = profile.income;
   const hasRent = property.type !== "land" && property.type !== "development";
@@ -59,19 +59,21 @@ export default async function PropertyRiskPage({ params, searchParams }: { param
             <span className="muted">{[typeLabel(L, property.type), property.city].filter(Boolean).join(", ")}</span>
             <span className="muted">{say("Value", "Valoare")} {money(property.value, cur, L)}{property.valueIsFallback ? say(" at cost", " la cost") : ""}</span>
             <Link className="btn sm" href={`/properties/${id}`}>{say("Open the property", "Deschide proprietatea")}</Link>
+            <a className="btn sm" href={`/api/export/risk${rp.query({ property: id })}`}>{say("Export to Excel", "Exportă în Excel")}</a>
           </div>
         </div>
       </div>
       {err && <div className="notice err" role="alert">{err}</div>}
       {sp.saved && <div className="notice ok" role="status">{say("Risk profile saved.", "Profilul de risc a fost salvat.")}</div>}
       {sp.graded && <div className="notice ok" role="status">{say("Credit grade saved.", "Nota de credit a fost salvată.")}</div>}
+      {sp.stage && <div className="notice ok" role="status">{say("Renewal stage saved.", "Stadiul reînnoirii a fost salvat.")}</div>}
 
       <RiskTabsNav locale={L} extra={[{ href: "#profile", label: say("Profile", "Profil") }, ...(hasRent ? [{ href: "#tenants", label: say("Tenants", "Chiriași") }, { href: "#units", label: say("Units", "Unități") }] : [])]} />
       <FamilyCards profile={profile} locale={L} />
 
-      <section id="watch" className="risk-section">
-        <h2>{say("Watchlist", "Lista de urmărit")}</h2>
-        <div className="card"><Watchlist items={items} locale={L} currency={cur} /></div>
+      <section id="plan" className="risk-section">
+        <h2>{say("Action plan", "Plan de acțiune")}</h2>
+        <div className="card"><ActionPlanGroups items={items} locale={L} currency={cur} stageForm={ctx.canWrite ? (w) => <StageForm item={w} locale={L} back={`/risk/${id}`} /> : undefined} /></div>
       </section>
 
       <section id="profile" className="risk-section">
@@ -165,9 +167,9 @@ export default async function PropertyRiskPage({ params, searchParams }: { param
           <div className="grid g2">
             <div className="card">
               <IndicatorTable profile={profile} family="income" locale={L} extra={<>
-                <InfoRow label={say("At risk from lease ends and breaks", "Expus prin expirări și rezilieri")} value={money(inc.atRisk.events, cur, L)} />
-                <InfoRow label={say("At risk from weak tenants", "Expus prin chiriași slabi")} value={money(inc.atRisk.weak, cur, L)} />
-                <InfoRow label={say("At risk from late payers", "Expus prin plăți întârziate")} value={money(inc.atRisk.arrears, cur, L)} />
+                <InfoRow label={say("Expected loss: months empty after tenants leave", "Pierdere așteptată: luni libere după plecarea chiriașilor")} value={money(inc.expected.void, cur, L)} />
+                <InfoRow label={say("Expected loss: letting fees and rent-free months", "Pierdere așteptată: comisioane și luni gratuite")} value={money(inc.expected.letting, cur, L)} />
+                <InfoRow label={say("Expected loss: tenants failing", "Pierdere așteptată: chiriași în dificultate")} value={money(inc.expected.credit, cur, L)} />
               </>} />
             </div>
             <div className="card" id="tenants">
@@ -210,7 +212,7 @@ export default async function PropertyRiskPage({ params, searchParams }: { param
       {hasRent && (
         <section id="units" className="risk-section">
           <h2>{say("Units", "Unități")}</h2>
-          <p className="lede">{say("Each unit with what could stop its rent. Choose a unit for the detail.", "Fiecare unitate cu ce i-ar putea opri chiria. Alege o unitate pentru detalii.")}</p>
+          <p className="lede">{say("Each unit with the chance its tenant stays, the expected cost over the next 12 months and anything worth a look. Choose a unit for the detail.", "Fiecare unitate cu șansa ca chiriașul să rămână, costul așteptat pe următoarele 12 luni și ce merită revăzut. Alege o unitate pentru detalii.")}</p>
           <div className="card scroll">
             <table className="tbl">
               <thead>
@@ -220,13 +222,13 @@ export default async function PropertyRiskPage({ params, searchParams }: { param
                   <th className="num">{say("Area", "Suprafață")}</th>
                   <th className="num">{say("Rent against market", "Chirie față de piață")}</th>
                   <th>{say("Next end or break", "Următoarea expirare sau reziliere")}</th>
-                  <th className="num">{say("Security", "Garanții")}</th>
-                  <th>{say("Signals", "Semnale")}</th>
+                  <th className="num">{say("Chance of staying", "Șansa de a rămâne")}</th>
+                  <th className="num">{say("Expected cost, 12 months", "Cost așteptat, 12 luni")}</th>
+                  <th>{say("Status", "Stare")}</th>
                 </tr>
               </thead>
               <tbody>
-                {units.filter((u) => u.lettable).sort((a, b) => b.flags.filter((f) => f.level === "bad").length - a.flags.filter((f) => f.level === "bad").length || b.flags.length - a.flags.length || a.code.localeCompare(b.code)).map((u) => {
-                  const worst = u.flags[0]?.level ?? "good";
+                {units.filter((u) => u.lettable).sort((a, b) => (b.outlook?.total ?? 0) - (a.outlook?.total ?? 0) || a.code.localeCompare(b.code)).map((u) => {
                   return (
                     <tr key={u.unitId}>
                       <td><Link className="link" href={`/risk/${id}/${u.unitId}`}><b>{u.code}</b></Link><div className="muted small">{u.floor}</div></td>
@@ -234,8 +236,9 @@ export default async function PropertyRiskPage({ params, searchParams }: { param
                       <td className="num">{num(u.gla, L, 0)} m²</td>
                       <td className="num">{u.ervGapPct == null ? "–" : `${u.ervGapPct > 0 ? "+" : ""}${pct(u.ervGapPct, L, 0)}`}</td>
                       <td className="nowrap">{u.eventDate ? <>{date(u.eventDate, L)}<div className="muted small">{u.event === "break" ? say("tenant break", "reziliere chiriaș") : say("lease end", "expirare")}</div></> : "–"}</td>
-                      <td className="num">{u.securityMonths == null ? "–" : say(`${num(u.securityMonths, L, 1)} months`, `${num(u.securityMonths, L, 1)} luni`)}</td>
-                      <td>{u.flags.length ? <><Level level={worst} locale={L} /> <span className="small">{u.flags.length > 1 ? `${u.flags[0]!.text[L].replace(/\.$/, "")}, ${say(`and ${u.flags.length - 1} more.`, `și încă ${u.flags.length - 1}.`)}` : u.flags[0]!.text[L]}</span></> : <span className="muted small">{say("No signal", "Niciun semnal")}</span>}</td>
+                      <td className="num">{u.outlook && u.outlook.monthsTo <= 24 ? pct(u.outlook.chance, L, 0) : "–"}</td>
+                      <td className="num">{u.outlook ? money(u.outlook.total, cur, L) : u.vacancyCostMonth ? say(`${money(u.vacancyCostMonth, cur, L)} a month empty`, `${money(u.vacancyCostMonth, cur, L)} pe lună liber`) : "–"}</td>
+                      <td>{u.plan ? <StatusBadge item={u.plan} locale={L} /> : null}{u.notes.length > 0 && <div className="small muted">{u.notes[0]!.text[L]}{u.notes.length > 1 ? say(` And ${u.notes.length - 1} more.`, ` Și încă ${u.notes.length - 1}.`) : ""}</div>}{!u.plan && !u.notes.length && <span className="muted small">{say("Nothing to do", "Nimic de făcut")}</span>}</td>
                     </tr>
                   );
                 })}

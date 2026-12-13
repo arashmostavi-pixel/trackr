@@ -4,6 +4,10 @@
  */
 import {
   type LoanRisk,
+  type PlanItem,
+  type PlanStatus,
+  type RiskTabIndicator,
+  thresholdOf,
   RISK_FAMILIES,
   RISK_TAB_INDICATORS,
   type RiskFamily,
@@ -15,7 +19,6 @@ import {
   monthsText,
   type Share,
   type StressResult,
-  type WatchItem,
   riskIndicator,
 } from "@trackr/domain";
 import Link from "next/link";
@@ -23,15 +26,46 @@ import { Tip } from "@/components/kpi";
 import { date, money, num, pct } from "@/lib/format";
 import { type Locale, sayer } from "@/lib/i18n";
 
+/** Generic words, for places with no single signal behind them. */
 export const LEVEL_WORD: Record<RiskLevel, { en: string; ro: string }> = {
-  good: { en: "Fine", ro: "În regulă" },
-  warn: { en: "Watch", ro: "Atenție" },
-  bad: { en: "Act now", ro: "Acționează" },
+  good: { en: "In line", ro: "În linie" },
+  warn: { en: "Worth a look", ro: "De revăzut" },
+  bad: { en: "Needs a decision", ro: "Necesită decizie" },
   na: { en: "No data", ro: "Fără date" },
 };
 
-export function Level({ level, locale }: { level: RiskLevel; locale: Locale }) {
-  return <span className={`badge ${level === "na" ? "" : level}`}>{LEVEL_WORD[level][locale]}</span>;
+/**
+ * Words for one signal. A limit (set by a lender) is within, close to or over the limit.
+ * A target (the owner's own comfort level) is on or past target; past target is a prompt to review.
+ */
+export function signalWord(i: Pick<RiskTabIndicator, "kind" | "worse">, level: RiskLevel, locale: Locale, short = false): string {
+  const ro = locale === "ro";
+  if (level === "na") return short ? (ro ? "fără date" : "no data") : ro ? "Fără date" : "No data";
+  if (i.kind === "limit") {
+    if (level === "good") return short ? (ro ? "în limită" : "within") : ro ? "În limită" : "Within limit";
+    if (level === "warn") return short ? (ro ? "aproape" : "close") : ro ? "Aproape de limită" : "Close to limit";
+    return short ? (ro ? "depășit" : "over") : ro ? "Peste limită" : "Over limit";
+  }
+  if (level === "good") return short ? (ro ? "în țintă" : "on target") : ro ? "În țintă" : "On target";
+  if (level === "warn") return short ? (ro ? "de revăzut" : "review") : i.worse === "above" ? (ro ? "Peste țintă" : "Above target") : ro ? "Sub țintă" : "Below target";
+  return short ? (ro ? "decizie" : "decide") : ro ? "Necesită decizie" : "Needs a decision";
+}
+
+export function Level({ level, locale, signal }: { level: RiskLevel; locale: Locale; signal?: Pick<RiskTabIndicator, "kind" | "worse"> }) {
+  return <span className={`badge ${level === "na" ? "" : level}`}>{signal ? signalWord(signal, level, locale) : LEVEL_WORD[level][locale]}</span>;
+}
+
+/** "35% or less", "at least 1.50x", "close from 60%, over 70%". */
+export function targetText(i: RiskTabIndicator, profile: RiskProfile, locale: Locale): string {
+  const t = thresholdOf(i, profile.settings);
+  const ro = locale === "ro";
+  const v = (x: number) => fmt(i.format, x, locale);
+  if (i.kind === "limit") {
+    if (i.key === "covenantHeadroom") return ro ? "contractul de credit" : "the loan agreement";
+    return ro ? `aproape de la ${v(t.warn)}, depășit ${i.worse === "above" ? "peste" : "sub"} ${v(t.bad!)}` : `close from ${v(t.warn)}, over ${i.worse === "above" ? "above" : "below"} ${v(t.bad!)}`;
+  }
+  if (t.warn <= 0.001 && i.format === "pct") return ro ? "zero" : "none";
+  return i.worse === "above" ? (ro ? `sub ${v(t.warn)}` : `below ${v(t.warn)}`) : ro ? `cel puțin ${v(t.warn)}` : `at least ${v(t.warn)}`;
 }
 
 export function fmt(format: RiskFormat, v: number | null | undefined, locale: Locale) {
@@ -57,7 +91,7 @@ export function FamilyCards({ profile, locale }: { profile: RiskProfile; locale:
           <a key={f.key} href={`#${f.key}`} className={`card risk-fam ${st.level}`}>
             <div className="bar split">
               <h3>{f.name[locale]}</h3>
-              <Level level={st.level} locale={locale} />
+              <span className={`badge ${st.level === "na" ? "" : st.level}`}>{st.bad ? say(`${st.bad} to decide`, `${st.bad} de decis`) : st.warn ? say(`${st.warn} to review`, `${st.warn} de revăzut`) : st.level === "na" ? LEVEL_WORD.na[locale] : say("In line", "În linie")}</span>
             </div>
             <p className="muted small">{f.question[locale]}</p>
             {!profile.applies.debt && (f.key === "refinancing" || f.key === "rates") ? (
@@ -73,9 +107,7 @@ export function FamilyCards({ profile, locale }: { profile: RiskProfile; locale:
               ))}
             </ul>
             )}
-            <p className="muted small">
-              {st.bad + st.warn === 0 ? say("Nothing to act on.", "Nimic de rezolvat.") : say(`${st.bad} to act on, ${st.warn} to watch.`, `${st.bad} de rezolvat, ${st.warn} de urmărit.`)}
-            </p>
+
           </a>
         );
       })}
@@ -89,16 +121,10 @@ export function IndicatorTable({ profile, family, locale, extra }: { profile: Ri
   return (
     <table className="tbl risk-ind">
       <thead>
-        <tr><th>{say("Signal", "Indicator")}</th><th className="num">{say("Value", "Valoare")}</th><th>{say("State", "Stare")}</th></tr>
+        <tr><th>{say("Signal", "Indicator")}</th><th className="num">{say("Value", "Valoare")}</th><th>{say("Target or limit", "Țintă sau limită")}</th><th>{say("State", "Stare")}</th></tr>
       </thead>
       <tbody>
-        {RISK_TAB_INDICATORS.filter((i) => i.family === family).map((i) => (
-          <tr key={i.key}>
-            <td><span className="lab-tip">{i.name[locale]} <Tip text={i.rule[locale]} /></span></td>
-            <td className="num"><b>{fmt(i.format, profile.values[i.key], locale)}</b></td>
-            <td><Level level={profile.levels[i.key]} locale={locale} /></td>
-          </tr>
-        ))}
+        {RISK_TAB_INDICATORS.filter((i) => i.family === family).map((i) => <SignalRow key={i.key} i={i} profile={profile} locale={locale} />)}
         {extra}
       </tbody>
     </table>
@@ -109,17 +135,20 @@ export function IndicatorTable({ profile, family, locale, extra }: { profile: Ri
 export function IndicatorRows({ profile, keys, locale }: { profile: RiskProfile; keys: RiskKey[]; locale: Locale }) {
   return (
     <>
-      {keys.map((k) => {
-        const i = riskIndicator(k);
-        return (
-          <tr key={k}>
-            <td><span className="lab-tip">{i.name[locale]} <Tip text={i.rule[locale]} /></span></td>
-            <td className="num"><b>{fmt(i.format, profile.values[k], locale)}</b></td>
-            <td><Level level={profile.levels[k]} locale={locale} /></td>
-          </tr>
-        );
-      })}
+      {keys.map((k) => <SignalRow key={k} i={riskIndicator(k)} profile={profile} locale={locale} />)}
     </>
+  );
+}
+
+function SignalRow({ i, profile, locale }: { i: RiskTabIndicator; profile: RiskProfile; locale: Locale }) {
+  const lv = profile.levels[i.key];
+  return (
+    <tr>
+      <td><span className="lab-tip">{i.name[locale]} <Tip text={`${i.rule[locale]} ${i.why[locale]}`} /></span></td>
+      <td className="num"><b>{fmt(i.format, profile.values[i.key], locale)}</b></td>
+      <td className="muted small">{targetText(i, profile, locale)}</td>
+      <td><Level level={lv} locale={locale} signal={i} /></td>
+    </tr>
   );
 }
 
@@ -129,6 +158,7 @@ export function InfoRow({ label, value, tip }: { label: string; value: string; t
     <tr>
       <td><span className="lab-tip">{label} {tip && <Tip text={tip} />}</span></td>
       <td className="num"><b>{value}</b></td>
+      <td />
       <td />
     </tr>
   );
@@ -167,7 +197,7 @@ export function RiskTabHeat({ rows, locale, href }: { rows: RiskTabRow[]; locale
                   return (
                     <td key={c.key} className={`hm ${lv}`} title={c.rule[locale]}>
                       <span className="hm-v">{fmt(c.format, r.values[c.key], locale).replace(/ (years|ani|months|luni)$/, "")}</span>
-                      {lv === "warn" || lv === "bad" ? <span className="hm-w">{LEVEL_WORD[lv][locale].toLowerCase()}</span> : <span className="sr">{LEVEL_WORD[lv][locale]}</span>}
+                      {lv === "warn" || lv === "bad" ? <span className="hm-w">{signalWord(c, lv, locale, true)}</span> : <span className="sr">{signalWord(c, lv, locale)}</span>}
                     </td>
                   );
                 })}
@@ -177,17 +207,16 @@ export function RiskTabHeat({ rows, locale, href }: { rows: RiskTabRow[]; locale
         </table>
       </div>
       <div className="legend" style={{ marginTop: 10 }}>
-        <span><span className="dot hm good" />{LEVEL_WORD.good[locale]}</span>
-        <span><span className="dot hm warn" />{LEVEL_WORD.warn[locale]}</span>
-        <span><span className="dot hm bad" />{LEVEL_WORD.bad[locale]}</span>
+        <span><span className="dot hm good" />{say("On target or within limit", "În țintă sau în limită")}</span>
+        <span><span className="dot hm warn" />{say("Past your target, or close to a lender's limit", "Peste ținta ta sau aproape de limita creditorului")}</span>
+        <span><span className="dot hm bad" />{say("Over a lender's limit, or a legal or safety matter", "Peste limita creditorului sau o problemă legală sau de siguranță")}</span>
         <span><span className="dot hm na" />{LEVEL_WORD.na[locale]}</span>
-        <span>{say("Lease length in years, valuation age in months.", "Durata contractelor în ani, vechimea evaluării în luni.")}</span>
       </div>
       <details className="more">
         <summary>{say("How the colours are decided", "Cum se aleg culorile")}</summary>
         <table className="tbl" style={{ marginTop: 6 }}>
           <tbody>
-            {cols.map((c) => <tr key={c.key}><td className="nowrap"><b>{c.name[locale]}</b></td><td>{c.rule[locale]}</td></tr>)}
+            {cols.map((c) => <tr key={c.key}><td className="nowrap"><b>{c.name[locale]}</b></td><td>{c.rule[locale]} {c.why[locale]}</td></tr>)}
           </tbody>
         </table>
       </details>
@@ -276,12 +305,12 @@ export function RateShock({ profile, locale, currency }: { profile: RiskProfile;
       <tbody>
         <tr><td>{say("Today", "Azi")}</td><td className="num">{money(profile.debt.interest, currency, locale)}</td><td className="num">{fmt("ratio", profile.values.icr, locale)}</td><td className="num">{fmt("ratio", profile.values.dscr, locale)}</td></tr>
         {profile.debt.rateShock.map((r) => {
-          const lv = r.icr == null ? "na" : r.icr < ind.bad ? "bad" : r.icr < ind.warn ? "warn" : "good";
+          const lv: RiskLevel = r.icr == null ? "na" : r.icr < thresholdOf(ind, profile.settings).warn ? "warn" : "good";
           return (
             <tr key={r.bp}>
               <td>{points(r.bp, locale)}</td>
               <td className="num">{money(r.interest, currency, locale)}</td>
-              <td className="num">{fmt("ratio", r.icr, locale)} {lv !== "good" && lv !== "na" && <span className={`urgent ${lv === "warn" ? "warn" : ""}`}>{LEVEL_WORD[lv][locale].toLowerCase()}</span>}</td>
+              <td className="num">{fmt("ratio", r.icr, locale)} {lv === "warn" && <span className="urgent warn">{signalWord(ind, lv, locale, true)}</span>}</td>
               <td className="num">{fmt("ratio", r.dscr, locale)}</td>
             </tr>
           );
@@ -333,10 +362,10 @@ export function TenantTable({ profile, locale, currency, max = 10 }: { profile: 
               <tr key={t.key}>
                 <td><b>{t.label}</b></td>
                 <td className="num">{money(t.rent, currency, locale)}</td>
-                <td className="num">{pct(t.pct, locale, 1)}{t.pct >= 0.2 && <span className={`urgent ${t.pct >= 0.4 ? "" : "warn"}`}>{t.pct >= 0.4 ? say("act now", "acționează") : say("watch", "atenție")}</span>}</td>
+                <td className="num">{pct(t.pct, locale, 1)}</td>
                 <td>{t.grade == null ? <span className="muted">{gradeLabel(null, locale)}</span> : <span className={`badge ${t.grade >= 5 ? "bad" : t.grade >= 4 ? "warn" : ""}`}>{gradeLabel(t.grade, locale)}</span>}</td>
                 <td className="num">{t.security > 0 ? <>{money(t.security, currency, locale)}<div className="muted small">{say(`${num(months, locale, 1)} months`, `${num(months, locale, 1)} luni`)}</div></> : <span className="muted">{say("none", "niciuna")}</span>}</td>
-                <td className="nowrap">{date(t.nextEvent, locale)}{soon && <span className="urgent warn">{say("within 12 months", "în 12 luni")}</span>}</td>
+                <td className="nowrap">{date(t.nextEvent, locale)}{soon && <div className="muted small">{say("within 12 months", "în 12 luni")}</div>}</td>
                 <td className="num">{t.arrears > 0.5 ? money(t.arrears, currency, locale) : "–"}</td>
               </tr>
             );
@@ -423,38 +452,108 @@ export function StressTable({ r, locale, currency }: { r: StressResult; locale: 
   );
 }
 
-const KIND: Record<WatchItem["kind"], { en: string; ro: string }> = {
-  property: { en: "Property", ro: "Proprietate" },
-  loan: { en: "Loan", ro: "Credit" },
-  tenant: { en: "Tenant", ro: "Chiriaș" },
-  unit: { en: "Unit", ro: "Unitate" },
+export const STATUS_WORD: Record<PlanStatus, { en: string; ro: string }> = {
+  decision: { en: "Decision needed", ro: "Necesită decizie" },
+  late: { en: "Late", ro: "Întârziat" },
+  now: { en: "To do", ro: "De făcut" },
+  planned: { en: "Planned", ro: "Planificat" },
+  on_track: { en: "On track", ro: "Conform planului" },
 };
 
-export function Watchlist({ items, locale, currency, max = 12 }: { items: WatchItem[]; locale: Locale; currency: string; max?: number }) {
+export const STAGES: { key: string; en: string; ro: string }[] = [
+  { key: "none", en: "Not started", ro: "Neîncepută" },
+  { key: "contacted", en: "Tenant contacted", ro: "Chiriaș contactat" },
+  { key: "negotiating", en: "Negotiating", ro: "În negociere" },
+  { key: "heads_of_terms", en: "Terms agreed", ro: "Condiții agreate" },
+  { key: "signed", en: "Signed", ro: "Semnată" },
+  { key: "lost", en: "Tenant leaving", ro: "Chiriașul pleacă" },
+];
+
+export const PLAN_KIND: Record<PlanItem["kind"], { en: string; ro: string }> = {
+  lease: { en: "Lease", ro: "Contract" },
+  leases: { en: "Apartments", ro: "Apartamente" },
+  loan: { en: "Loan", ro: "Credit" },
+  covenant: { en: "Covenant", ro: "Covenant" },
+  hedge: { en: "Interest rate", ro: "Dobândă" },
+  insurance: { en: "Insurance", ro: "Asigurare" },
+  seismic: { en: "Seismic", ro: "Seismic" },
+  energy: { en: "Energy", ro: "Energie" },
+  tenant: { en: "Tenant", ro: "Chiriaș" },
+  arrears: { en: "Late rent", ro: "Restanțe" },
+  vacancy: { en: "Empty space", ro: "Spațiu liber" },
+  data: { en: "Data", ro: "Date" },
+};
+
+export function StatusBadge({ item, locale }: { item: Pick<PlanItem, "status" | "severity">; locale: Locale }) {
+  const cls = item.severity === "bad" ? "bad" : item.severity === "warn" ? "warn" : item.severity === "good" ? "good" : item.status === "now" ? "accent" : "";
+  return <span className={`badge ${cls}`}>{STATUS_WORD[item.status][locale]}</span>;
+}
+
+function impactText(w: PlanItem, locale: Locale, currency: string) {
+  if (w.impact <= 0) return "";
+  const v = money(w.impact, currency, locale);
+  const ro = locale === "ro";
+  return w.impactKind === "expected" ? (ro ? `${v} cost așteptat` : `${v} expected cost`)
+    : w.impactKind === "per_year" ? (ro ? `${v} pe an` : `${v} a year`)
+    : w.impactKind === "per_month" ? (ro ? `${v} pe lună` : `${v} a month`)
+    : ro ? `${v} în joc` : `${v} at stake`;
+}
+
+/** Each item: where it stands, when to act, what is happening, the next step and the money involved. */
+export function ActionPlan({ items, locale, currency, stageForm, empty }: { items: PlanItem[]; locale: Locale; currency: string; stageForm?: (w: PlanItem) => React.ReactNode; empty?: string }) {
   const say = sayer(locale);
-  if (!items.length) return <p className="muted">{say("Nothing needs attention.", "Nimic nu necesită atenție.")}</p>;
-  const title = (w: WatchItem) => (w.id.startsWith("grade-") ? gradeLabel(Number(w.id.slice(6)), locale) : w.title);
-  const href = (w: WatchItem) => (w.kind === "loan" ? `/debt/${w.id}` : w.kind === "unit" && w.propertyId ? `/risk/${w.propertyId}/${w.id}` : w.propertyId ? `/risk/${w.propertyId}${w.kind === "tenant" ? "#tenants" : ""}` : null);
-  const list = (xs: WatchItem[]) => xs.map((w, i) => {
-    const h = href(w);
-    return (
-      <li key={`${w.kind}-${w.id}-${i}`} className="watch">
-        <Level level={w.level} locale={locale} />
-        <div className="grow">
-          <div><span className="muted small">{KIND[w.kind][locale]}</span> {h ? <Link className="link" href={h}><b>{title(w)}</b></Link> : <b>{title(w)}</b>}</div>
-          <div>{w.text[locale]}{w.date && <> {say("Date:", "Data:")} {date(w.date, locale)}.</>}</div>
-        </div>
-        <span className="num muted small">{w.amount > 0 ? money(w.amount, currency, locale) : ""}</span>
-      </li>
-    );
-  });
+  if (!items.length) return <p className="muted" style={{ margin: 0 }}>{empty ?? say("Nothing to plan.", "Nimic de planificat.")}</p>;
+  const href = (w: PlanItem) => (w.loanId ? `/debt/${w.loanId}` : w.unitId && w.propertyId ? `/risk/${w.propertyId}/${w.unitId}` : w.propertyId ? `/risk/${w.propertyId}` : null);
+  return (
+    <ul className="plan">
+      {items.map((w) => {
+        const h = href(w);
+        const title = w.kind === "data" ? say("Data to fill in", "Date de completat") : w.title;
+        return (
+          <li key={w.key} className="plan-item">
+            <div className="plan-when">
+              <StatusBadge item={w} locale={locale} />
+              {w.actBy && w.status !== "on_track" && <div className="muted small">{w.actBy <= new Date().toISOString().slice(0, 10) ? say(`due since ${date(w.actBy, locale)}`, `de la ${date(w.actBy, locale)}`) : say(`from ${date(w.actBy, locale)}`, `din ${date(w.actBy, locale)}`)}</div>}
+            </div>
+            <div className="plan-what">
+              <div>
+                <span className="muted small">{PLAN_KIND[w.kind][locale]}</span>{" "}
+                {h ? <Link className="link" href={h}><b>{title}</b></Link> : <b>{title}</b>}
+                {w.propertyName && w.title !== w.propertyName && <span className="muted small"> {say("in", "în")} {w.propertyName}</span>}
+                {w.eventDate && <span className="muted small">, {date(w.eventDate, locale)}</span>}
+              </div>
+              <div>{w.situation[locale]}</div>
+              <div className="plan-next">{w.next[locale]}</div>
+              {stageForm && w.kind === "lease" && stageForm(w)}
+            </div>
+            <div className="plan-money num small">{impactText(w, locale, currency)}</div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** The plan in three groups: what needs doing now, what is planned, what is on track. */
+export function ActionPlanGroups({ items, locale, currency, stageForm }: { items: PlanItem[]; locale: Locale; currency: string; stageForm?: (w: PlanItem) => React.ReactNode }) {
+  const say = sayer(locale);
+  const now = items.filter((w) => w.status === "decision" || w.status === "late" || w.status === "now");
+  const planned = items.filter((w) => w.status === "planned");
+  const onTrack = items.filter((w) => w.status === "on_track");
   return (
     <>
-      <ul className="watchlist">{list(items.slice(0, max))}</ul>
-      {items.length > max && (
+      <h3 className="sub-h">{say(`To do now (${now.length})`, `De făcut acum (${now.length})`)}</h3>
+      <ActionPlan items={now} locale={locale} currency={currency} stageForm={stageForm} empty={say("Nothing is due now.", "Nimic nu e de făcut acum.")} />
+      {planned.length > 0 && (
         <details className="more">
-          <summary>{say(`Show ${items.length - max} more`, `Arată încă ${items.length - max}`)}</summary>
-          <ul className="watchlist">{list(items.slice(max))}</ul>
+          <summary>{say(`Planned (${planned.length})`, `Planificate (${planned.length})`)}</summary>
+          <ActionPlan items={planned} locale={locale} currency={currency} stageForm={stageForm} />
+        </details>
+      )}
+      {onTrack.length > 0 && (
+        <details className="more">
+          <summary>{say(`On track (${onTrack.length})`, `Conform planului (${onTrack.length})`)}</summary>
+          <ActionPlan items={onTrack} locale={locale} currency={currency} stageForm={stageForm} />
         </details>
       )}
     </>

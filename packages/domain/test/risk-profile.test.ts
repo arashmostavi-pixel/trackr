@@ -1,7 +1,8 @@
 /** Worked examples for the Risks tab. Every expected number is worked out by hand in the comments. */
 import { describe, expect, it } from "vitest";
 import { trailingMonths } from "../src/dates";
-import { balanceAtMaturity, monthsText, riskProfile, STRESS_PRESETS, stressTest, unitRisk, unhedgedBalance } from "../src/risk-profile";
+import { mergeRiskSettings } from "../src/risk-settings";
+import { actionPlan, balanceAtMaturity, monthsText, riskProfile, STRESS_PRESETS, stressTest, unitRisk, unhedgedBalance } from "../src/risk-profile";
 import type { Dataset, LoanRow } from "../src/types";
 
 const asOf = "2026-12-13";
@@ -51,14 +52,14 @@ function dataset(): Dataset {
 describe("risk profile", () => {
   const ds = dataset();
   const p = riskProfile(ds);
-  it("leverage: LTV 6,000,000 / 10,000,000 = 60% (watch), ICR 480,000 / 300,000 = 1.6x (watch)", () => {
+  it("leverage: LTV 6,000,000 / 10,000,000 = 60%, close to the limit; ICR 1.6x, close to the limit", () => {
     expect(p.values.ltv).toBeCloseTo(0.6, 10);
     expect(p.levels.ltv).toBe("warn");
     expect(p.values.icr).toBeCloseTo(1.6, 10);
     expect(p.levels.icr).toBe("warn");
     expect(p.debt.ltvBand).toBe("60");
   });
-  it("debt yield: 480,000 / 6,000,000 = 8%, at the act-now line, so watch", () => {
+  it("debt yield: 480,000 / 6,000,000 = 8%, at the line, so close to the limit", () => {
     expect(p.values.debtYield).toBeCloseTo(0.08, 10);
     expect(p.levels.debtYield).toBe("warn");
   });
@@ -73,9 +74,10 @@ describe("risk profile", () => {
     expect(l.maxNewLoan).toBeCloseTo(480_000 / (1.75 * 0.065), 4);
     expect(l.binding).toBe("icr");
     expect(l.equityNeeded).toBeCloseTo(6_000_000 - 480_000 / (1.75 * 0.065), 4);
-    expect(p.levels.refiGap).toBe("bad");
+    // the gap is known 15 months ahead: a target missed, not an emergency
+    expect(p.levels.refiGap).toBe("warn");
     expect(p.values.due24).toBe(1);
-    expect(p.levels.due24).toBe("bad");
+    expect(p.levels.due24).toBe("warn");
   });
   it("rates: half of 6,000,000 floats unhedged; +2 points adds 60,000 interest, ICR 480,000 / 360,000 = 1.33x", () => {
     expect(unhedgedBalance(ds.loans[0]!, asOf)).toBe(3_000_000);
@@ -84,11 +86,19 @@ describe("risk profile", () => {
     expect(p.values.icrPlus200).toBeCloseTo(480_000 / 360_000, 10);
     expect(p.values.fxMismatch).toBe(0);
   });
-  it("income at risk: T2 can break within 12 months, 240,000 of 600,000 = 40%; counted once although T2 is also weak", () => {
+  it("expected loss: T2's break in 6.5 months, office assumptions 65% renewal, 9 months empty, 3 rent-free, 15% letting cost", () => {
+    const months = 199 / 30.4375; // 13 December 2026 to 30 June 2027
+    const voidLoss = 0.35 * (12 - months) * 20_000; // only 5.5 of the 9 empty months fall within the next 12
+    const letting = 0.35 * (0.15 * 25_000 * 12 + 3 * 25_000); // re-let at market rent of 25,000 a month
+    const creditT2 = 0.04 * 12 * 20_000; // grade 4: 4% x (3 months unpaid + 9 empty) x rent, no deposit
+    const creditT1 = 0.003 * (12 * 30_000 - 90_000); // grade 2: 0.3% x the same, less the 90,000 deposit
+    expect(p.income.expected.void).toBeCloseTo(voidLoss, 4);
+    expect(p.income.expected.letting).toBeCloseTo(letting, 4);
+    expect(p.income.expected.credit).toBeCloseTo(creditT2 + creditT1, 4);
+    expect(p.values.expectedLoss).toBeCloseTo((voidLoss + letting + creditT2 + creditT1) / 600_000, 10);
+    // past the 5% target: a prompt to review, never red
+    expect(p.levels.expectedLoss).toBe("warn");
     expect(p.income.atRisk.events).toBe(240_000);
-    expect(p.income.atRisk.weak).toBe(0);
-    expect(p.values.incomeAtRisk).toBeCloseTo(0.4, 10);
-    expect(p.levels.incomeAtRisk).toBe("bad");
     expect(p.values.weakTenants).toBeCloseTo(0.4, 10);
     expect(p.values.topTenant).toBeCloseTo(0.6, 10);
   });
@@ -111,18 +121,18 @@ describe("risk profile", () => {
     expect(y.value).toBeCloseTo(10_000_000 * 0.075 / 0.085, 2);
     expect(y.ltv).toBeCloseTo(6_000_000 / (10_000_000 * 0.075 / 0.085), 10);
   });
-  it("physical: RsII is watch, class E is watch, insurance ending within 60 days is watch", () => {
+  it("physical: RsII, class E and insurance ending within 60 days are past target, not red", () => {
     expect(p.levels.seismic).toBe("warn");
     expect(p.levels.epc).toBe("warn");
     expect(p.levels.insurance).toBe("warn");
     expect(p.levels.flood).toBe("good");
   });
-  it("RsI is act now, F or G is act now", () => {
+  it("RsI is red, an energy class F or G is only past target", () => {
     const d2 = dataset();
     d2.properties[0]!.risk = { ...d2.properties[0]!.risk!, seismic: "RsI", epc: "G" };
     const q = riskProfile(d2);
     expect(q.levels.seismic).toBe("bad");
-    expect(q.levels.epc).toBe("bad");
+    expect(q.levels.epc).toBe("warn");
   });
   it("a building from before 1978 with no survey counts as exposed", () => {
     const d2 = dataset();
@@ -157,7 +167,7 @@ describe("rules that do not apply", () => {
     expect([q.levels.ltv, q.levels.refiGap, q.levels.unhedged]).toEqual(["good", "good", "good"]);
     expect(q.applies.debt).toBe(false);
   });
-  it("a flood zone is a watch, never act now", () => {
+  it("a flood zone is past target, never red", () => {
     const d2 = dataset();
     d2.properties[0]!.risk = { ...d2.properties[0]!.risk!, floodZone: true };
     expect(riskProfile(d2).levels.flood).toBe("warn");
@@ -190,13 +200,55 @@ describe("unit risk", () => {
     expect(u.event).toBe("break");
     expect(u.shareOfProperty).toBeCloseTo(0.4, 10);
     expect(u.securityMonths).toBe(0);
-    expect(u.flags.map((f) => f.level)).toEqual(["bad", "warn", "warn"]);
-    expect(u.flags.length).toBe(3);
+    expect(u.notes.map((f) => f.level)).toEqual(["warn", "na"]);
+    expect(u.plan?.status).toBe("now");
+    expect(u.outlook?.chance).toBe(0.65);
   });
   it("U3: empty for 18 months, costing 25,000 of market rent a month", () => {
     const u = unitRisk(dataset(), "U3")!;
     expect(u.lease).toBeNull();
     expect(u.vacancyCostMonth).toBe(25_000);
-    expect(u.flags[0]!.level).toBe("bad");
+    expect(u.notes[0]!.level).toBe("warn");
+  });
+});
+
+describe("action plan", () => {
+  it("a break 6.5 months away with no talks recorded is work to do now, not an alarm", () => {
+    const ds = dataset();
+    const plan = actionPlan(ds, riskProfile(ds));
+    const lease = plan.find((i) => i.leaseId === "LB")!;
+    expect(lease.status).toBe("now");
+    expect(lease.severity).toBe("na");
+    expect(lease.actBy).toBe("2026-06-30");
+    expect(lease.next.en).toMatch(/Ask the tenant whether it plans to use the break/);
+  });
+  it("the recorded renewal stage moves the item: talks under way are on track, a tenant leaving needs a re-letting decision", () => {
+    const ds = dataset();
+    ds.leases[1]!.renewalStage = "negotiating";
+    const p1 = riskProfile(ds);
+    expect(actionPlan(ds, p1).find((i) => i.leaseId === "LB")!.status).toBe("on_track");
+    expect(p1.income.outlooks.find((o) => o.leaseId === "LB")!.chance).toBe(0.75);
+    ds.leases[1]!.renewalStage = "lost";
+    const p2 = riskProfile(ds);
+    const item = actionPlan(ds, p2).find((i) => i.leaseId === "LB")!;
+    expect(item.status).toBe("decision");
+    expect(item.severity).toBe("warn");
+    expect(p2.income.expected.void).toBeGreaterThan(p1.income.expected.void);
+  });
+  it("the loan's refinancing is planned 12 months ahead, with the equity gap as the amount at stake", () => {
+    const ds = dataset();
+    const item = actionPlan(ds, riskProfile(ds)).find((i) => i.kind === "loan")!;
+    expect(item.actBy).toBe("2027-03-01");
+    expect(item.status).toBe("planned");
+    expect(item.severity).toBe("warn");
+    expect(item.impact).toBeCloseTo(6_000_000 - 480_000 / (1.75 * 0.065), 2);
+  });
+  it("an organization's own targets replace Trackr's", () => {
+    const ds = dataset();
+    const settings = mergeRiskSettings({ thresholds: { topTenant: { warn: 0.7 } }, leasing: { office: { renewal: 0.9 } } });
+    const q = riskProfile(ds, undefined, { settings });
+    expect(q.levels.topTenant).toBe("good");
+    expect(q.income.outlooks.find((o) => o.leaseId === "LB")!.chance).toBe(0.9);
+    expect(settings.leasing.office.downtime).toBe(9);
   });
 });

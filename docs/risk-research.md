@@ -68,11 +68,11 @@ Thresholds are Trackr defaults. Each one is printed beside its measure.
 ### 5. Asset and collateral
 - Vacancy by area, economic vacancy, and long-term vacancy (empty for more than 12 months).
 - Concentration by asset, city and property type: the largest share of value and the effective number of assets.
-- Valuation age, weighted by value. Watch beyond 12 months, act beyond 24. Value that is still shown at cost.
+- Valuation age, weighted by value. Default target: 12 months. Value that is still shown at cost.
 - Yield shift: value and LTV after the valuation yield rises by 50 and 100 basis points. Value = NOI / yield, so value × (y / (y + Δ)).
 
 ### 6. Physical and regulatory
-- Seismic class: share of value by class. RsI means act now. RsII, or no assessment on a building from before 1978, means watch.
+- Seismic class: share of value by class. RsI is red: the law requires works. RsII, or no assessment on a building from before 1978, is marked for review.
 - Energy class: share of value by class. Classes E to G are flagged. Energy use per square metre is shown, weighted by area.
 - Flood zone, insurance in force and its end date, and the fire safety permit (ISU).
 - Data coverage: the share of value or rent for which each risk input is filled in.
@@ -82,7 +82,7 @@ Thresholds are Trackr defaults. Each one is printed beside its measure.
 - Outputs: NOI, value, LTV, ICR, DSCR, debt yield, covenant breaches and the equity needed to cure LTV breaches, base against stressed.
 
 ## Levels
-- **Portfolio**: every family, the property heatmap, a watchlist, the refinancing table and the stress test.
+- **Portfolio**: every family, the property heatmap, the action plan, the refinancing table and the stress test.
 - **Property**: the same families for one building, its loans, tenants and units, and its risk profile form for seismic class, EPC, insurance and fire safety.
 - **Unit**: the tenant, lease events, security held, rent against market rent, late rent and its ageing, payment trend, vacancy and its cost, and the building's physical risks.
 
@@ -98,3 +98,29 @@ Thresholds are Trackr defaults. Each one is printed beside its measure.
 | Loan | Hedged share, hedge type, hedge end, cap strike | Interest-rate risk |
 | Rent roll import | Break date, deposit or guarantee, credit grade, sector | Fills the tenant and lease fields above from Excel |
 | New import "Property risk profile" | All property fields above | One row per building |
+
+## Second round: from colours to a plan
+
+The first version turned every lease ending within six months red with "act now". A portfolio cannot be all green: leases end and tenants leave in every portfolio, and no button keeps a tenant. Research on how risk departments and valuers treat this changed three things.
+
+### What a colour means
+Risk-appetite practice separates a limit from an appetite or target. The Institute of Operational Risk reads green as acceptable, keep monitoring, and amber as tolerable, investigate ([IOR](https://www.ior-institute.org/)). ASIC's guidance to boards treats amber as a discussion point and red as needing action to return within appetite ([ASIC REP 802](https://asic.gov.au/)). ServiceNow's GRC model uses amber for approaching a limit and red for crossing it.
+
+Trackr now has two kinds of signal:
+- Lender limits (LTV, ICR, DSCR, debt yield, covenant headroom) come from loan agreements. Close is amber, over is red.
+- Targets (lease expiries, tenant concentration, vacancy, hedging, energy class and the rest) are the owner's comfort levels. Past target is amber, "review". A target never turns red.
+
+Red is kept for breaches: a lender limit crossed, a building in seismic class RsI, an insurance policy that has ended, and a loan ending within 12 months whose balance its security can no longer refinance.
+
+### Expected loss in money, not exposure
+Valuers do not treat a lease end as lost rent. ARGUS market leasing assumptions weight the renewal and re-letting outcomes by a renewal probability: at 75% renewal and 9 months empty for a new tenant, the model carries 2.25 months of vacancy ([REFM](https://www.getrefm.com/), [ARGUS help](https://www.askhaleyargushelp.com/)). Common inputs are a 70% renewal chance and 6 months empty ([rets.ai](https://rets.ai/)). Letting commissions are typically 4 to 6% of total lease value for a new lease and 2 to 3% for a renewal; new tenants commonly get 1 to 3 months rent-free ([Wiss](https://wiss.com/)).
+
+Trackr now shows the expected loss over 12 months in money, split into months empty, letting costs and tenants failing, with the assumptions per type of space editable by the organization. Tenant default rates follow S&P's long-run default study: CCC/C issuers default at about 28% a year, speculative grade at about 2 to 4% ([S&P Global](https://www.spglobal.com/ratings/)). Defaults: grade 1 0.1%, 2 0.3%, 3 1%, 4 4%, 5 25%, no grade 2%.
+
+### A plan with dates
+Renewal talks for commercial leases usually start 9 to 18 months before expiry ([MRI Software](https://www.mrisoftware.com/)); landlords and tenants often start 12 to 24 months ahead ([LoopNet](https://www.loopnet.com/)), and occupier advisers suggest 18 to 24 months for large spaces (JLL). Lenders expect refinancing to start about a year before maturity.
+
+The watchlist became an action plan. Each item has a status (planned, to do, late, on track, decision needed), a date to act by, the date of the event, what is happening, the next step and the money involved. Recording a renewal's stage (contacted, negotiating, terms agreed, signed, tenant leaving) moves the item on and changes the chance of staying used in the expected loss. The lead times are editable.
+
+### Export
+The Risks tab exports to Excel for the portfolio or one property: summary with targets and limits, action plan, expected loss lease by lease with the assumptions used, properties, loans, tenants, units, stress test, assumptions and data coverage.

@@ -1,9 +1,10 @@
-import { riskProfile, riskTabMatrix, stressTest, today, watchlist } from "@trackr/domain";
+import { actionPlan, riskProfile, riskTabMatrix, stressTest, today } from "@trackr/domain";
 import Link from "next/link";
 import {
-  Coverage, EpcBars, FamilyCards, GradeBars, points, IndicatorRows, IndicatorTable, InfoRow, RateShock, RefiTable, RiskTabHeat, SeismicBars, ShareBars, StressTable, TenantTable, Watchlist,
+  ActionPlanGroups, Coverage, EpcBars, FamilyCards, GradeBars, points, IndicatorRows, IndicatorTable, InfoRow, RateShock, RefiTable, RiskTabHeat, SeismicBars, ShareBars, StressTable, TenantTable,
 } from "@/components/risk-view";
-import { RefiForm, RiskTabsNav, StressForm, Method } from "@/components/risk-forms";
+import { RefiForm, RiskTabsNav, StageForm, StressForm, Method } from "@/components/risk-forms";
+import { getRiskSettings } from "@/lib/risk-store";
 import { requireCtx } from "@/lib/context";
 import { getDashboard, getDataset } from "@/lib/data";
 import { money, num, pct } from "@/lib/format";
@@ -12,7 +13,7 @@ import { riskParams } from "@/lib/risk-params";
 
 /**
  * The portfolio as a bank's risk department and a portfolio manager see it: six families of
- * signals, the properties side by side, a watchlist, refinancing, rates, income, assets,
+ * signals, the properties side by side, an action plan, refinancing, rates, income, assets,
  * physical risk and a stress test. Every figure is a published rule over the recorded data.
  */
 export default async function RiskPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -23,7 +24,7 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   const asOf = today();
   const params = riskParams(sp);
-  const [ds, dash] = await Promise.all([getDataset(ctx.orgId, ctx.userId, asOf), getDashboard(ctx.orgId, ctx.userId, asOf)]);
+  const [ds, dash, settings] = await Promise.all([getDataset(ctx.orgId, ctx.userId, asOf), getDashboard(ctx.orgId, ctx.userId, asOf), getRiskSettings(ctx)]);
 
   if (!ds.properties.length) {
     return (
@@ -38,9 +39,9 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
     );
   }
 
-  const profile = riskProfile(ds, undefined, { refi: params.refi, kpis: dash.portfolio });
-  const rows = riskTabMatrix(ds, dash, params.refi);
-  const items = watchlist(ds, profile, rows);
+  const profile = riskProfile(ds, undefined, { refi: params.refi, kpis: dash.portfolio, settings });
+  const rows = riskTabMatrix(ds, dash, params.refi, undefined, settings);
+  const items = actionPlan(ds, profile);
   const stress = stressTest(ds, undefined, params.stress);
   const d = profile.debt;
   const inc = profile.income;
@@ -53,20 +54,25 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
         <div className="grow">
           <h1>{say("Risks", "Riscuri")}</h1>
           <p>{say(
-            "What a bank's risk department and a portfolio manager check: whether the rent pays the debt, whether each loan can be refinanced, where income could stop, how reliable the value is, and the physical and energy risks. Every figure uses a fixed rule; point at the i to read it.",
-            "Ce verifică departamentul de risc al unei bănci și un administrator de portofoliu: dacă chiria acoperă datoria, dacă fiecare credit poate fi refinanțat, unde s-ar putea opri venitul, cât de sigură este valoarea și riscurile fizice și energetice. Fiecare cifră folosește o regulă fixă; ține cursorul pe i ca să o citești.",
+            "What a bank's risk department and a portfolio manager check, turned into a plan. Lender limits come from loan agreements and can be breached. Everything else is measured against your own targets: leases ending and tenants changing are normal, so they show as planned work with the money expected, not as alarms. Point at the i to read each rule.",
+            "Ce verifică departamentul de risc al unei bănci și un administrator de portofoliu, transformat într-un plan. Limitele creditorilor vin din contractele de credit și pot fi depășite. Restul se măsoară față de țintele tale: contractele care expiră și chiriașii care se schimbă sunt normale, deci apar ca muncă planificată, cu banii așteptați, nu ca alarme. Ține cursorul pe i ca să citești fiecare regulă.",
           )}</p>
         </div>
-        {ctx.canWrite && <Link className="btn" href="/import?template=property_risk">{say("Import risk data", "Importă date de risc")}</Link>}
+        <a className="btn" href={`/api/export/risk${params.query({})}`}>{say("Export to Excel", "Exportă în Excel")}</a>
+        <Link className="btn" href="/risk/settings">{say("Targets and assumptions", "Ținte și ipoteze")}</Link>
       </div>
 
       <RiskTabsNav locale={L} withHeat />
+      {sp.stage && <div className="notice ok" role="status">{say("Renewal stage saved.", "Stadiul reînnoirii a fost salvat.")}</div>}
       <FamilyCards profile={profile} locale={L} />
 
-      <section id="watch" className="risk-section">
-        <h2>{say("Watchlist", "Lista de urmărit")}</h2>
-        <p className="lede">{say("What a risk committee would ask about first, the most urgent and largest first.", "Ce ar întreba întâi un comitet de risc, în ordinea urgenței și a mărimii.")}</p>
-        <div className="card"><Watchlist items={items} locale={L} currency={cur} /></div>
+      <section id="plan" className="risk-section">
+        <h2>{say("Action plan", "Plan de acțiune")}</h2>
+        <p className="lede">{say(
+          "Each item says when to act, what is happening, the next step and the money involved. Renewal talks are planned 12 months before a commercial lease ends and refinancing 12 months before a loan ends; change these lead times under Targets and assumptions. Record a renewal's stage and the item moves on: the chance the tenant stays changes with it.",
+          "Fiecare punct spune când să acționezi, ce se întâmplă, pasul următor și banii implicați. Discuțiile de reînnoire se planifică cu 12 luni înainte de expirarea unui contract comercial, iar refinanțarea cu 12 luni înainte de finalul unui credit; schimbă aceste termene în Ținte și ipoteze. Înregistrează stadiul unei reînnoiri și punctul avansează: șansa ca chiriașul să rămână se schimbă odată cu el.",
+        )}</p>
+        <div className="card"><ActionPlanGroups items={items} locale={L} currency={cur} stageForm={ctx.canWrite ? (w) => <StageForm item={w} locale={L} back="/risk" /> : undefined} /></div>
       </section>
 
       <section id="heat" className="risk-section">
@@ -143,14 +149,18 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
 
       <section id="income" className="risk-section">
         <h2>{say("Income and tenants", "Venituri și chiriași")}</h2>
-        <p className="lede">{say("Where rent could stop: leases ending or breakable, weak tenants, late payers, and too much rent from one tenant or sector.", "Unde s-ar putea opri chiria: contracte care expiră sau pot fi reziliate, chiriași slabi, plăți întârziate și prea multă chirie de la un singur chiriaș sau domeniu.")}</p>
+        <p className="lede">{say(
+          "Leases end and tenants fail in every portfolio. The question is how much rent to expect to lose and budget for. Trackr weights each lease ending by the chance the tenant leaves, the months a space usually stays empty and the cost to re-let it, as valuers do, and each tenant by its yearly default rate. The assumptions are yours to change.",
+          "În orice portofoliu contractele expiră și unii chiriași intră în dificultate. Întrebarea este câtă chirie să te aștepți să pierzi și să bugetezi. Trackr ponderează fiecare expirare cu șansa ca chiriașul să plece, lunile în care un spațiu stă de obicei liber și costul de reînchiriere, ca evaluatorii, iar fiecare chiriaș cu rata lui anuală de neplată. Ipotezele le poți schimba.",
+        )}</p>
         <div className="grid g2">
           <div className="card">
             <IndicatorTable profile={profile} family="income" locale={L} extra={<>
-              <InfoRow label={say("At risk from lease ends and breaks", "Expus prin expirări și rezilieri")} value={money(inc.atRisk.events, cur, L)} />
-              <InfoRow label={say("At risk from weak tenants", "Expus prin chiriași slabi")} value={money(inc.atRisk.weak, cur, L)} />
-              <InfoRow label={say("At risk from late payers", "Expus prin plăți întârziate")} value={money(inc.atRisk.arrears, cur, L)} />
-              <InfoRow label={say("Rent at a lease event within 24 months", "Chirie cu expirare sau reziliere în 24 de luni")} value={pct(inc.contractedAnnual > 0 ? inc.events24 / inc.contractedAnnual : null, L, 0)} />
+              <InfoRow label={say("Expected loss: months empty after tenants leave", "Pierdere așteptată: luni libere după plecarea chiriașilor")} value={money(inc.expected.void, cur, L)} />
+              <InfoRow label={say("Expected loss: letting fees and rent-free months", "Pierdere așteptată: comisioane și luni gratuite")} value={money(inc.expected.letting, cur, L)} />
+              <InfoRow label={say("Expected loss: tenants failing", "Pierdere așteptată: chiriași în dificultate")} value={money(inc.expected.credit, cur, L)} />
+              <InfoRow label={say("Rent with a lease end or break within 12 months", "Chirie cu expirare sau reziliere în 12 luni")} value={pct(inc.contractedAnnual > 0 ? inc.events12 / inc.contractedAnnual : null, L, 0)} tip={say("The rent exposed before any chance of renewal is applied. Commercial leases only.", "Chiria expusă înainte de a aplica șansa de reînnoire. Doar contracte comerciale.")} />
+              <InfoRow label={say("The same within 24 months", "La fel, în 24 de luni")} value={pct(inc.contractedAnnual > 0 ? inc.events24 / inc.contractedAnnual : null, L, 0)} />
               <InfoRow label={say("Effective number of tenants", "Număr efectiv de chiriași")} value={inc.effectiveTenants == null ? "–" : num(inc.effectiveTenants, L, 1)} tip={say("1 / sum of squared rent shares (HHI). Ten tenants paying equal rent give 10; one large tenant pulls it towards 1.", "1 / suma pătratelor ponderilor din chirie (HHI). Zece chiriași cu chirii egale dau 10; un chiriaș mare o trage spre 1.")} />
               <InfoRow label={say("Top 10 tenants", "Primii 10 chiriași")} value={pct(inc.top10, L, 0)} />
             </>} />

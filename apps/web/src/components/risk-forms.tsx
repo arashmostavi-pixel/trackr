@@ -4,13 +4,33 @@ import Link from "next/link";
 import { num } from "@/lib/format";
 import { type Locale, sayer } from "@/lib/i18n";
 import { riskParams, type StressKey } from "@/lib/risk-params";
+import { saveRenewalStageAction } from "@/app/(app)/risk/actions";
+import { STAGES } from "@/components/risk-view";
+import type { PlanItem } from "@trackr/domain";
+
+/** Where a renewal stands, recorded in one click from the action plan. */
+export function StageForm({ item, locale, back }: { item: Pick<PlanItem, "leaseId" | "stage" | "title">; locale: Locale; back: string }) {
+  const say = sayer(locale);
+  if (!item.leaseId) return null;
+  return (
+    <form action={saveRenewalStageAction} className="stage-form">
+      <input type="hidden" name="leaseId" value={item.leaseId} />
+      <input type="hidden" name="back" value={back} />
+      <label className="muted small" htmlFor={`stage-${item.leaseId}`}>{say("Renewal", "Reînnoire")}</label>
+      <select id={`stage-${item.leaseId}`} name="stage" defaultValue={item.stage ?? "none"} aria-label={say(`Renewal stage for ${item.title}`, `Stadiul reînnoirii pentru ${item.title}`)}>
+        {STAGES.map((st) => <option key={st.key} value={st.key}>{st[locale]}</option>)}
+      </select>
+      <button className="btn sm" type="submit">{say("Save", "Salvează")}</button>
+    </form>
+  );
+}
 
 type SP = Record<string, string | string[] | undefined>;
 
 export function RiskTabsNav({ locale, withHeat, extra }: { locale: Locale; withHeat?: boolean; extra?: { href: string; label: string }[] }) {
   const say = sayer(locale);
   const links = [
-    { href: "#watch", label: say("Watchlist", "De urmărit") },
+    { href: "#plan", label: say("Action plan", "Plan de acțiune") },
     ...(withHeat ? [{ href: "#heat", label: say("Properties", "Proprietăți") }] : []),
     ...(extra ?? []),
     { href: "#leverage", label: say("Leverage", "Îndatorare") },

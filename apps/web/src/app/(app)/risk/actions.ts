@@ -5,7 +5,9 @@ import { today } from "@trackr/domain";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { assertWrite, inOrg, requireCtx } from "@/lib/context";
+import { DEFAULT_RISK_SETTINGS, LEASING_GROUPS, mergeRiskSettings, RISK_TAB_INDICATORS } from "@trackr/domain";
+import { and, isNull } from "drizzle-orm";
+import { assertAdmin, assertWrite, inOrg, requireCtx } from "@/lib/context";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -74,4 +76,75 @@ export async function saveTenantGradeAction(formData: FormData) {
   );
   revalidatePath("/", "layout");
   redirect(`${/^\/risk\/[0-9a-f-]{36}$/i.test(back) ? back : "/risk"}?graded=1#tenants`);
+}
+
+const STAGES = ["none", "contacted", "negotiating", "heads_of_terms", "signed", "lost"] as const;
+const safeBack = (b: string) => (/^\/risk(\/[0-9a-f-]{36}){0,2}$/i.test(b) ? b : "/risk");
+
+/** Records where a lease renewal stands. The Risks tab uses it for the chance the tenant stays and for the action plan. */
+export async function saveRenewalStageAction(formData: FormData) {
+  const ctx = await requireCtx();
+  assertWrite(ctx);
+  const leaseId = str(formData, "leaseId");
+  if (!UUID.test(leaseId)) throw new Error("Unknown lease");
+  const stage = STAGES.find((x) => x === str(formData, "stage")) ?? "none";
+  const back = safeBack(str(formData, "back"));
+  await inOrg(ctx, async (tx) => {
+    const [hit] = await tx.select().from(schema.leasingActivity).where(and(eq(schema.leasingActivity.leaseId, leaseId), eq(schema.leasingActivity.kind, "renewal"), isNull(schema.leasingActivity.deletedAt)));
+    if (hit) await tx.update(schema.leasingActivity).set({ stage, updatedOn: today() }).where(eq(schema.leasingActivity.id, hit.id));
+    else await tx.insert(schema.leasingActivity).values({ orgId: ctx.orgId, leaseId, kind: "renewal", stage, updatedOn: today() });
+  });
+  revalidatePath("/", "layout");
+  redirect(`${back}?stage=1#plan`);
+}
+
+/**
+ * Saves the organization's targets, lender limits, leasing assumptions, default rates and lead
+ * times. Percentages are typed as percentages. A value equal to Trackr's default is not stored,
+ * so later changes to the defaults still reach it.
+ */
+export async function saveRiskSettingsAction(formData: FormData) {
+  const ctx = await requireCtx();
+  assertAdmin(ctx);
+  const d = DEFAULT_RISK_SETTINGS;
+  const pctIn = (k: string) => { const n = numOf(str(formData, k)); return n == null ? null : n / 100; };
+  const plain = (k: string) => numOf(str(formData, k));
+  const thresholds: Record<string, { warn: number; bad?: number }> = {};
+  for (const i of RISK_TAB_INDICATORS) {
+    const read = (k: string) => (i.format === "pct" ? pctIn(k) : plain(k));
+    const warn = read(`t_${i.key}`);
+    const bad = i.kind === "limit" ? read(`b_${i.key}`) : null;
+    if (warn == null) continue;
+    if (warn === i.warn && (bad == null || bad === i.bad)) continue;
+    thresholds[i.key] = { warn, ...(bad != null ? { bad } : {}) };
+  }
+  const leasing: Record<string, Record<string, number>> = {};
+  for (const g of LEASING_GROUPS) {
+    const x = { renewal: pctIn(`l_${g}_renewal`), downtime: plain(`l_${g}_downtime`), freeRent: plain(`l_${g}_freeRent`), lettingCost: pctIn(`l_${g}_lettingCost`) };
+    const kept: Record<string, number> = {};
+    for (const [k, v] of Object.entries(x)) if (v != null && v !== (d.leasing[g] as unknown as Record<string, number>)[k]) kept[k] = v;
+    if (Object.keys(kept).length) leasing[g] = kept;
+  }
+  const pd: Record<string, number> = {};
+  for (const k of ["g1", "g2", "g3", "g4", "g5", "unrated"] as const) { const v = pctIn(`pd_${k}`); if (v != null && v !== d.pd[k]) pd[k] = v; }
+  const raw = {
+    thresholds, leasing, pd,
+    recoveryMonths: plain("recoveryMonths") ?? d.recoveryMonths,
+    talkMonths: { commercial: plain("talkCommercial") ?? d.talkMonths.commercial, residential: plain("talkResidential") ?? d.talkMonths.residential },
+    refiLeadMonths: plain("refiLeadMonths") ?? d.refiLeadMonths,
+  };
+  // mergeRiskSettings drops anything out of range; store only what it keeps.
+  const clean = mergeRiskSettings(raw);
+  const stored = { ...raw, recoveryMonths: clean.recoveryMonths, talkMonths: clean.talkMonths, refiLeadMonths: clean.refiLeadMonths };
+  await inOrg(ctx, (tx) => tx.update(schema.organization).set({ riskSettings: stored }).where(eq(schema.organization.id, ctx.orgId)));
+  revalidatePath("/", "layout");
+  redirect("/risk/settings?saved=1");
+}
+
+export async function resetRiskSettingsAction() {
+  const ctx = await requireCtx();
+  assertAdmin(ctx);
+  await inOrg(ctx, (tx) => tx.update(schema.organization).set({ riskSettings: null }).where(eq(schema.organization.id, ctx.orgId)));
+  revalidatePath("/", "layout");
+  redirect("/risk/settings?reset=1");
 }

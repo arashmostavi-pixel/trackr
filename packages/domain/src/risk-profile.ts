@@ -8,6 +8,7 @@ import { addDays, addMonths, daysBetween, trailingMonths, yearsBetween } from ".
 import { computeKpis, type Dashboard, debtService, type Kpis, loanBalance, pnl, unitViews } from "./compute";
 import * as m from "./metrics";
 import { type RiskLevel, riskLevel } from "./risk";
+import { type RiskSettings, DEFAULT_RISK_SETTINGS, leasingGroupOf, pdOf, renewalChance } from "./risk-settings";
 import type { Dataset, LeaseRow, LoanRow, PropertyRow } from "./types";
 
 type Txt = { en: string; ro: string };
@@ -26,7 +27,7 @@ export const RISK_FAMILIES: { key: RiskFamily; name: Txt; question: Txt }[] = [
   { key: "leverage", name: T("Leverage and debt service", "Îndatorare și serviciul datoriei"), question: T("Does the rent pay the debt, and how far can value fall?", "Acoperă chiria datoria și cât poate scădea valoarea?") },
   { key: "refinancing", name: T("Refinancing", "Refinanțare"), question: T("Can each loan be repaid or refinanced when it ends?", "Poate fi rambursat sau refinanțat fiecare credit la scadență?") },
   { key: "rates", name: T("Interest rates and currency", "Dobânzi și curs valutar"), question: T("What happens when rates rise or the currency moves?", "Ce se întâmplă când cresc dobânzile sau se mișcă cursul?") },
-  { key: "income", name: T("Income and tenants", "Venituri și chiriași"), question: T("Where could rent stop?", "Unde s-ar putea opri chiria?") },
+  { key: "income", name: T("Income and tenants", "Venituri și chiriași"), question: T("How much rent should you expect to lose, and to whom are you exposed?", "Câtă chirie te aștepți să pierzi și față de cine ești expus?") },
   { key: "asset", name: T("Asset and collateral", "Active și garanții"), question: T("Is the value reliable and spread out?", "Este valoarea sigură și diversificată?") },
   { key: "physical", name: T("Physical and regulatory", "Risc fizic și reglementar"), question: T("Could an earthquake, flood or energy rule hit the buildings?", "Pot un cutremur, o inundație sau o regulă de energie afecta clădirile?") },
 ];
@@ -35,92 +36,148 @@ export type RiskKey =
   | "ltv" | "icr" | "dscr" | "debtYield" | "breakEven" | "covenantHeadroom"
   | "due24" | "exitLtv" | "refiGap"
   | "unhedged" | "icrPlus200" | "fxMismatch"
-  | "incomeAtRisk" | "waultBreak" | "topTenant" | "weakTenants" | "securityMonths" | "overRented" | "arrears90"
+  | "expectedLoss" | "waultBreak" | "topTenant" | "weakTenants" | "securityMonths" | "overRented" | "arrears90"
   | "vacancy" | "longVacancy" | "valuationAge" | "largestAsset"
   | "seismic" | "epc" | "insurance" | "flood";
 
 export type RiskFormat = "pct" | "ratio" | "years" | "months";
+
+/**
+ * A limit is a line set by a lender or a law: crossing it has consequences, so it can turn red.
+ * A target is the owner's own level of comfort for an exposure that is part of running property:
+ * leases end, tenants vary. Being past a target is a prompt to review, never an alarm.
+ */
+export type RiskKind = "limit" | "target";
 
 export interface RiskTabIndicator {
   key: RiskKey;
   family: RiskFamily;
   format: RiskFormat;
   worse: "above" | "below";
+  kind: RiskKind;
+  /** Default target, or for a limit the "close to limit" line. */
   warn: number;
-  bad: number;
+  /** For a limit only: the "over limit" line. */
+  bad?: number;
   /** Shown in the property heatmap. */
   heat: boolean;
   name: Txt;
   short: Txt;
+  /** The formula. */
   rule: Txt;
+  /** Why it matters and what an owner can do about it. */
+  why: Txt;
 }
 
-const I = (key: RiskKey, family: RiskFamily, format: RiskFormat, worse: "above" | "below", warn: number, bad: number, heat: boolean, name: Txt, short: Txt, rule: Txt): RiskTabIndicator =>
-  ({ key, family, format, worse, warn, bad, heat, name, short, rule });
+const L = (key: RiskKey, family: RiskFamily, format: RiskFormat, worse: "above" | "below", warn: number, bad: number, heat: boolean, name: Txt, short: Txt, rule: Txt, why: Txt): RiskTabIndicator =>
+  ({ key, family, format, worse, kind: "limit", warn, bad, heat, name, short, rule, why });
+const G = (key: RiskKey, family: RiskFamily, format: RiskFormat, worse: "above" | "below", target: number, heat: boolean, name: Txt, short: Txt, rule: Txt, why: Txt): RiskTabIndicator =>
+  ({ key, family, format, worse, kind: "target", warn: target, heat, name, short, rule, why });
 
 export const RISK_TAB_INDICATORS: RiskTabIndicator[] = [
-  I("ltv", "leverage", "pct", "above", 0.6, 0.75, true, T("Loan to value (LTV)", "Credit raportat la valoare (LTV)"), T("LTV", "LTV"),
-    T("Loan balance / value of the properties securing it. Watch from 60%, act above 75%.", "Soldul creditului / valoarea proprietăților aduse în garanție. Atenție de la 60%, acționează peste 75%.")),
-  I("icr", "leverage", "ratio", "below", 2.0, 1.5, true, T("Interest cover (ICR)", "Acoperirea dobânzii (ICR)"), T("ICR", "ICR"),
-    T("NOI / interest paid over the last 12 months. Watch below 2.0x, act below 1.5x.", "NOI / dobânda plătită în ultimele 12 luni. Atenție sub 2,0x, acționează sub 1,5x.")),
-  I("dscr", "leverage", "ratio", "below", 1.25, 1.1, false, T("Debt service cover (DSCR)", "Acoperirea serviciului datoriei (DSCR)"), T("DSCR", "DSCR"),
-    T("NOI / principal and interest paid over the last 12 months. Watch below 1.25x, act below 1.10x.", "NOI / principal și dobândă plătite în ultimele 12 luni. Atenție sub 1,25x, acționează sub 1,10x.")),
-  I("debtYield", "leverage", "pct", "below", 0.1, 0.08, true, T("Debt yield", "Randamentul datoriei"), T("Debt yield", "Rand. datorie"),
-    T("NOI over 12 months / loan balance. It does not depend on the interest rate. Watch below 10%, act below 8%.", "NOI pe 12 luni / soldul creditului. Nu depinde de dobândă. Atenție sub 10%, acționează sub 8%.")),
-  I("breakEven", "leverage", "pct", "above", 0.8, 0.9, false, T("Break-even occupancy", "Grad de ocupare la pragul de rentabilitate"), T("Break-even", "Prag"),
-    T("Operating costs and loan payments over 12 months / income with every space let at market rent. Watch above 80%, act above 90%.", "Costurile de operare și ratele pe 12 luni / venitul cu toate spațiile închiriate la chiria de piață. Atenție peste 80%, acționează peste 90%.")),
-  I("covenantHeadroom", "leverage", "pct", "below", 0.1, 0, false, T("Tightest covenant headroom", "Cea mai mică marjă față de covenant"), T("Headroom", "Marjă"),
-    T("Distance to the closest bank limit, as a share of the limit. Watch below 10%, act when the limit is breached.", "Distanța până la cea mai apropiată limită a băncii, ca procent din limită. Atenție sub 10%, acționează când limita e depășită.")),
+  L("ltv", "leverage", "pct", "above", 0.6, 0.7, true, T("Loan to value (LTV)", "Credit raportat la valoare (LTV)"), T("LTV", "LTV"),
+    T("Loan balance / value of the properties securing it.", "Soldul creditului / valoarea proprietăților aduse în garanție."),
+    T("Most loan agreements cap it. Lower it by repaying part of the loan, adding security or raising the value.", "Majoritatea contractelor de credit îl plafonează. Îl scazi prin rambursare parțială, garanții suplimentare sau creșterea valorii.")),
+  L("icr", "leverage", "ratio", "below", 2.0, 1.5, true, T("Interest cover (ICR)", "Acoperirea dobânzii (ICR)"), T("ICR", "ICR"),
+    T("NOI / interest paid over the last 12 months.", "NOI / dobânda plătită în ultimele 12 luni."),
+    T("Banks test it every quarter or half-year. It improves with rent and with a hedge or a lower margin.", "Băncile îl testează trimestrial sau semestrial. Crește cu chiria și cu o acoperire a dobânzii sau o marjă mai mică.")),
+  L("dscr", "leverage", "ratio", "below", 1.3, 1.1, false, T("Debt service cover (DSCR)", "Acoperirea serviciului datoriei (DSCR)"), T("DSCR", "DSCR"),
+    T("NOI / principal and interest paid over the last 12 months.", "NOI / principal și dobândă plătite în ultimele 12 luni."),
+    T("Below 1.0x the rent does not pay the loan instalments. A longer repayment profile lowers the instalments.", "Sub 1,0x chiria nu acoperă ratele. Un grafic de rambursare mai lung scade ratele.")),
+  L("debtYield", "leverage", "pct", "below", 0.1, 0.08, true, T("Debt yield", "Randamentul datoriei"), T("Debt yield", "Rand. datorie"),
+    T("NOI over 12 months / loan balance.", "NOI pe 12 luni / soldul creditului."),
+    T("Lenders use it because it does not depend on the interest rate or the valuation. It sets how much a new lender will lend.", "Creditorii îl folosesc pentru că nu depinde de dobândă sau de evaluare. Stabilește cât va împrumuta un creditor nou.")),
+  G("breakEven", "leverage", "pct", "above", 0.85, false, T("Break-even occupancy", "Grad de ocupare la pragul de rentabilitate"), T("Break-even", "Prag"),
+    T("Operating costs and loan payments over 12 months / income with every space let at market rent.", "Costurile de operare și ratele pe 12 luni / venitul cu toate spațiile închiriate la chiria de piață."),
+    T("The occupancy at which the building stops paying for itself. The lower, the more empty space you can absorb.", "Gradul de ocupare la care clădirea nu se mai autofinanțează. Cu cât e mai mic, cu atât poți absorbi mai mult spațiu liber.")),
+  L("covenantHeadroom", "leverage", "pct", "below", 0.1, 0, false, T("Tightest covenant headroom", "Cea mai mică marjă față de covenant"), T("Headroom", "Marjă"),
+    T("Distance to the closest limit in a loan agreement, as a share of the limit.", "Distanța până la cea mai apropiată limită din contractul de credit, ca procent din limită."),
+    T("A breach lets the bank charge more, hold back cash or ask for repayment. Talk to the bank before the test date, not after.", "O încălcare permite băncii să ceară mai mult, să rețină numerar sau să ceară rambursarea. Discută cu banca înainte de data testului, nu după.")),
 
-  I("due24", "refinancing", "pct", "above", 0.25, 0.5, true, T("Debt due within 24 months", "Datorie scadentă în 24 de luni"), T("Due 24m", "Scad. 24 luni"),
-    T("Balance of loans that end within 24 months / total balance. Watch from 25%, act above 50%.", "Soldul creditelor care se termină în 24 de luni / soldul total. Atenție de la 25%, acționează peste 50%.")),
-  I("exitLtv", "refinancing", "pct", "above", 0.6, 0.75, true, T("LTV at maturity", "LTV la scadență"), T("Exit LTV", "LTV final"),
-    T("Balance still owed when the loan ends / today's value of its security. Watch from 60%, act above 75%.", "Soldul rămas la scadența creditului / valoarea de azi a garanției. Atenție de la 60%, acționează peste 75%.")),
-  I("refiGap", "refinancing", "pct", "above", 0.001, 0.1, true, T("Equity needed to refinance", "Capital necesar la refinanțare"), T("Refi gap", "Deficit refin."),
-    T("Balance at maturity that a new loan would not cover under the refinancing test, as a share of that balance. Watch when above 0, act above 10%.", "Partea din soldul de la scadență pe care un credit nou nu ar acoperi-o la testul de refinanțare, ca procent din acel sold. Atenție peste 0, acționează peste 10%.")),
+  G("due24", "refinancing", "pct", "above", 0.35, true, T("Debt due within 24 months", "Datorie scadentă în 24 de luni"), T("Due 24m", "Scad. 24 luni"),
+    T("Balance of loans that end within 24 months / total balance.", "Soldul creditelor care se termină în 24 de luni / soldul total."),
+    T("Loans ending together compete for the same lenders at the same time. Refinancing usually starts 12 months before the end.", "Creditele care se termină împreună concurează pentru aceiași creditori în același timp. Refinanțarea începe de obicei cu 12 luni înainte de final.")),
+  G("exitLtv", "refinancing", "pct", "above", 0.65, true, T("LTV at maturity", "LTV la scadență"), T("Exit LTV", "LTV final"),
+    T("Balance still owed when the loan ends / today's value of its security.", "Soldul rămas la scadența creditului / valoarea de azi a garanției."),
+    T("A new lender will look at this number. Above what lenders accept, the difference has to come from equity or a sale.", "Un creditor nou se va uita la această cifră. Peste ce acceptă creditorii, diferența vine din capital propriu sau dintr-o vânzare.")),
+  G("refiGap", "refinancing", "pct", "above", 0.001, true, T("Equity needed to refinance", "Capital necesar la refinanțare"), T("Refi gap", "Deficit refin."),
+    T("Balance at maturity that a new loan would not cover under the refinancing test, as a share of that balance.", "Partea din soldul de la scadență pe care un credit nou nu ar acoperi-o la testul de refinanțare, ca procent din acel sold."),
+    T("Known years ahead, a gap can be closed with amortisation, a cash sweep or a planned sale. Found late, it forces a sale.", "Știut cu ani înainte, un deficit se acoperă prin amortizare, reținerea numerarului sau o vânzare planificată. Descoperit târziu, forțează o vânzare.")),
 
-  I("unhedged", "rates", "pct", "above", 0.25, 0.5, true, T("Unhedged floating debt", "Datorie variabilă neacoperită"), T("Unhedged", "Neacoperit"),
-    T("Floating-rate balance with no swap or cap / total balance. A loan with no hedge recorded counts as unhedged. Watch from 25%, act above 50%.", "Soldul cu dobândă variabilă fără swap sau cap / soldul total. Un credit fără acoperire înregistrată contează ca neacoperit. Atenție de la 25%, acționează peste 50%.")),
-  I("icrPlus200", "rates", "ratio", "below", 1.5, 1.2, false, T("Interest cover if rates rise 2 points", "Acoperirea dobânzii la +2 puncte"), T("ICR +2pp", "ICR +2pp"),
-    T("ICR with unhedged floating debt repriced 2 percentage points higher. Watch below 1.5x, act below 1.2x.", "ICR cu datoria variabilă neacoperită la o dobândă mai mare cu 2 puncte procentuale. Atenție sub 1,5x, acționează sub 1,2x.")),
-  I("fxMismatch", "rates", "pct", "above", 0.25, 0.5, false, T("Currency mismatch", "Nepotrivire valutară"), T("FX gap", "Dif. valută"),
-    T("Share of debt in a currency the rent is not set in. Watch from 25%, act above 50%.", "Ponderea datoriei într-o valută în care nu este stabilită chiria. Atenție de la 25%, acționează peste 50%.")),
+  G("unhedged", "rates", "pct", "above", 0.4, true, T("Unhedged floating debt", "Datorie variabilă neacoperită"), T("Unhedged", "Neacoperit"),
+    T("Floating-rate balance with no swap or cap / total balance. A floating loan with no hedge recorded counts as unhedged.", "Soldul cu dobândă variabilă fără swap sau cap / soldul total. Un credit variabil fără acoperire înregistrată contează ca neacoperit."),
+    T("A cap or a swap fixes the worst case. Many loan agreements require one for most of the balance.", "Un cap sau un swap fixează cazul cel mai rău. Multe contracte de credit cer una pentru cea mai mare parte din sold.")),
+  G("icrPlus200", "rates", "ratio", "below", 1.5, false, T("Interest cover if rates rise 2 points", "Acoperirea dobânzii la +2 puncte"), T("ICR +2pp", "ICR +2pp"),
+    T("ICR with unhedged floating debt repriced 2 percentage points higher.", "ICR cu datoria variabilă neacoperită la o dobândă mai mare cu 2 puncte procentuale."),
+    T("Shows whether a rate rise would push a loan towards its covenant before you can react.", "Arată dacă o creștere a dobânzilor ar împinge un credit spre covenant înainte să poți reacționa.")),
+  G("fxMismatch", "rates", "pct", "above", 0.25, false, T("Currency mismatch", "Nepotrivire valutară"), T("FX gap", "Dif. valută"),
+    T("Share of debt in a currency the rent is not set in.", "Ponderea datoriei într-o valută în care nu este stabilită chiria."),
+    T("When debt and rent are in different currencies, a move in the exchange rate changes the cover with no change in the building.", "Când datoria și chiria sunt în valute diferite, o mișcare a cursului schimbă acoperirea fără vreo schimbare în clădire.")),
 
-  I("incomeAtRisk", "income", "pct", "above", 0.15, 0.3, true, T("Income at risk in 12 months", "Venit expus în 12 luni"), T("At risk", "Expus"),
-    T("Rent of commercial leases that end or can break within 12 months, and of any lease whose tenant is graded 4 or 5 or owes more than a month's rent. Each lease counts once. One-year residential leases are normal, so their end dates do not count. Watch from 15%, act above 30%.", "Chiria contractelor comerciale care expiră sau pot fi reziliate în 12 luni și a oricărui contract al cărui chiriaș are nota 4 sau 5 sau datorează mai mult de o lună de chirie. Fiecare contract contează o dată. Contractele rezidențiale de un an sunt normale, deci expirarea lor nu contează. Atenție de la 15%, acționează peste 30%.")),
-  I("waultBreak", "income", "years", "below", 3, 1.5, true, T("Lease length to first break", "Durata până la prima reziliere posibilă"), T("WAULT", "WAULT"),
-    T("Rent-weighted years until each commercial lease ends or the tenant can first break it. Residential leases are left out. Watch below 3 years, act below 1.5.", "Anii, ponderați cu chiria, până la expirarea fiecărui contract comercial sau prima opțiune de reziliere a chiriașului. Contractele rezidențiale nu intră. Atenție sub 3 ani, acționează sub 1,5.")),
-  I("topTenant", "income", "pct", "above", 0.2, 0.4, true, T("Largest tenant", "Cel mai mare chiriaș"), T("Top tenant", "Primul chiriaș"),
-    T("Share of rent paid by the largest tenant group. Watch from 20%, act above 40%.", "Ponderea chiriei plătite de cel mai mare grup de chiriași. Atenție de la 20%, acționează peste 40%.")),
-  I("weakTenants", "income", "pct", "above", 0.1, 0.25, true, T("Rent from weak tenants", "Chirie de la chiriași slabi"), T("Weak", "Slabi"),
-    T("Share of rent from tenants graded 4 (weak) or 5 (distressed). Watch from 10%, act above 25%.", "Ponderea chiriei de la chiriași cu nota 4 (slab) sau 5 (în dificultate). Atenție de la 10%, acționează peste 25%.")),
-  I("securityMonths", "income", "months", "below", 3, 1, false, T("Deposits and guarantees held", "Garanții deținute"), T("Security", "Garanții"),
-    T("Deposits and bank or parent guarantees held / monthly rent, in months of rent. Watch below 3 months, act below 1.", "Depozitele și garanțiile bancare sau ale grupului / chiria lunară, în luni de chirie. Atenție sub 3 luni, acționează sub 1.")),
-  I("overRented", "income", "pct", "above", 0.05, 0.15, false, T("Rent above market", "Chirie peste piață"), T("Over-rented", "Peste piață"),
-    T("Rent above market rent, at risk when the lease is renewed, as a share of rent. Watch from 5%, act above 15%.", "Chiria peste nivelul pieței, expusă la reînnoire, ca procent din chirie. Atenție de la 5%, acționează peste 15%.")),
-  I("arrears90", "income", "pct", "above", 0.01, 0.03, false, T("Rent more than 90 days late", "Chirie cu peste 90 de zile întârziere"), T("90+ days", "90+ zile"),
-    T("Unpaid amounts more than 90 days past due / a year's rent. Watch from 1%, act above 3%.", "Sume neplătite cu peste 90 de zile peste scadență / chiria pe un an. Atenție de la 1%, acționează peste 3%.")),
+  G("expectedLoss", "income", "pct", "above", 0.05, true, T("Expected rent loss, next 12 months", "Pierdere de chirie așteptată, următoarele 12 luni"), T("Exp. loss", "Pierd. așt."),
+    T("For each lease that ends or can break within 12 months: the chance the tenant leaves x months empty x rent, plus the letting costs. For each tenant: its yearly default rate x the rent lost if it fails, less deposits held. Divided by a year's rent.", "Pentru fiecare contract care expiră sau poate fi reziliat în 12 luni: șansa ca chiriașul să plece x lunile libere x chiria, plus costurile de reînchiriere. Pentru fiecare chiriaș: rata anuală de neplată x chiria pierdută dacă intră în dificultate, minus garanțiile deținute. Totul împărțit la chiria pe un an."),
+    T("Leases ending are normal. What matters is the money you should expect to lose and budget for. A recorded renewal stage changes the chance the tenant stays.", "Contractele care expiră sunt normale. Contează banii pe care să te aștepți să-i pierzi și să-i bugetezi. Stadiul înregistrat al reînnoirii schimbă șansa ca chiriașul să rămână.")),
+  G("waultBreak", "income", "years", "below", 3, true, T("Lease length to first break", "Durata până la prima reziliere posibilă"), T("WAULT", "WAULT"),
+    T("Rent-weighted years until each commercial lease ends or the tenant can first break it. Residential leases are left out.", "Anii, ponderați cu chiria, până la expirarea fiecărui contract comercial sau prima opțiune de reziliere. Contractele rezidențiale nu intră."),
+    T("Lenders and buyers price secure income. Longer leases agreed at renewal lengthen it.", "Creditorii și cumpărătorii plătesc pentru venit sigur. Contractele mai lungi la reînnoire o cresc.")),
+  G("topTenant", "income", "pct", "above", 0.2, true, T("Largest tenant", "Cel mai mare chiriaș"), T("Top tenant", "Primul chiriaș"),
+    T("Share of rent paid by the largest tenant group.", "Ponderea chiriei plătite de cel mai mare grup de chiriași."),
+    T("One large tenant is not a problem in itself. It means its credit, its lease terms and its security deserve the closest watch.", "Un chiriaș mare nu e o problemă în sine. Înseamnă că bonitatea, condițiile contractului și garanțiile lui merită cea mai atentă urmărire.")),
+  G("weakTenants", "income", "pct", "above", 0.1, true, T("Rent from weak tenants", "Chirie de la chiriași slabi"), T("Weak", "Slabi"),
+    T("Share of rent from tenants graded 4 (weak) or 5 (distressed).", "Ponderea chiriei de la chiriași cu nota 4 (slab) sau 5 (în dificultate)."),
+    T("Ask these tenants for a larger deposit or a bank guarantee at the next chance, and watch their payments monthly.", "Cere acestor chiriași o garanție mai mare sau o scrisoare de garanție bancară la prima ocazie și urmărește-le plățile lunar.")),
+  G("securityMonths", "income", "months", "below", 2, false, T("Deposits and guarantees held", "Garanții deținute"), T("Security", "Garanții"),
+    T("Deposits and bank or parent guarantees held / monthly rent, in months of rent.", "Depozitele și garanțiile bancare sau ale grupului / chiria lunară, în luni de chirie."),
+    T("Security pays the rent while a failed tenant's space is recovered. It is the cheapest protection to ask for at signing.", "Garanția plătește chiria cât timp recuperezi spațiul unui chiriaș în dificultate. Este protecția cea mai ieftină de cerut la semnare.")),
+  G("overRented", "income", "pct", "above", 0.1, false, T("Rent above market", "Chirie peste piață"), T("Over-rented", "Peste piață"),
+    T("Rent above market rent, as a share of rent.", "Chiria peste nivelul pieței, ca procent din chirie."),
+    T("Expect this part to fall at renewal. Budget for it rather than for today's rent.", "Așteaptă-te ca această parte să scadă la reînnoire. Bugetează așa, nu la chiria de azi.")),
+  G("arrears90", "income", "pct", "above", 0.01, false, T("Rent more than 90 days late", "Chirie cu peste 90 de zile întârziere"), T("90+ days", "90+ zile"),
+    T("Unpaid amounts more than 90 days past due / a year's rent.", "Sume neplătite cu peste 90 de zile peste scadență / chiria pe un an."),
+    T("Old debt is rarely paid in full. Draw on the deposit or guarantee, agree a payment plan, or start recovery.", "Datoriile vechi se recuperează rar integral. Execută garanția, convine un plan de plată sau începe recuperarea.")),
 
-  I("vacancy", "asset", "pct", "above", 0.05, 0.15, true, T("Empty space", "Spațiu liber"), T("Vacancy", "Neocupat"),
-    T("Lettable area that is not let. Watch from 5%, act above 15%.", "Suprafața închiriabilă neînchiriată. Atenție de la 5%, acționează peste 15%.")),
-  I("longVacancy", "asset", "pct", "above", 0.02, 0.05, false, T("Empty for more than 12 months", "Liber de peste 12 luni"), T("Long empty", "Liber lung"),
-    T("Lettable area empty for more than 12 months / lettable area. Watch from 2%, act above 5%.", "Suprafața liberă de peste 12 luni / suprafața închiriabilă. Atenție de la 2%, acționează peste 5%.")),
-  I("valuationAge", "asset", "months", "above", 12, 24, true, T("Age of valuation", "Vechimea evaluării"), T("Valuation", "Evaluare"),
-    T("Months since the latest valuation, weighted by value. Watch beyond 12 months, act beyond 24.", "Luni de la cea mai recentă evaluare, ponderate cu valoarea. Atenție peste 12 luni, acționează peste 24.")),
-  I("largestAsset", "asset", "pct", "above", 0.25, 0.4, false, T("Largest asset", "Cel mai mare activ"), T("Top asset", "Primul activ"),
-    T("Share of total value in the single most valuable property. Watch from 25%, act above 40%.", "Ponderea din valoarea totală a celei mai valoroase proprietăți. Atenție de la 25%, acționează peste 40%.")),
+  G("vacancy", "asset", "pct", "above", 0.1, true, T("Empty space", "Spațiu liber"), T("Vacancy", "Neocupat"),
+    T("Lettable area that is not let.", "Suprafața închiriabilă neînchiriată."),
+    T("Some empty space is normal between tenants. Compare it with the market's vacancy for the same type and city.", "Puțin spațiu liber e normal între chiriași. Compară-l cu gradul de neocupare al pieței pentru același tip și oraș.")),
+  G("longVacancy", "asset", "pct", "above", 0.03, false, T("Empty for more than 12 months", "Liber de peste 12 luni"), T("Long empty", "Liber lung"),
+    T("Lettable area empty for more than 12 months / lettable area.", "Suprafața liberă de peste 12 luni / suprafața închiriabilă."),
+    T("Space that does not let in a year usually needs a different price, fit-out or use.", "Spațiul care nu se închiriază într-un an cere de obicei alt preț, altă amenajare sau altă destinație.")),
+  G("valuationAge", "asset", "months", "above", 12, true, T("Age of valuation", "Vechimea evaluării"), T("Valuation", "Evaluare"),
+    T("Months since the latest valuation, weighted by value.", "Luni de la cea mai recentă evaluare, ponderate cu valoarea."),
+    T("Banks ask for a revaluation at least once a year for commercial property, and every LTV depends on it.", "Băncile cer reevaluarea cel puțin anual pentru imobilele comerciale, iar fiecare LTV depinde de ea.")),
+  G("largestAsset", "asset", "pct", "above", 0.35, false, T("Largest asset", "Cel mai mare activ"), T("Top asset", "Primul activ"),
+    T("Share of total value in the single most valuable property.", "Ponderea din valoarea totală a celei mai valoroase proprietăți."),
+    T("A choice of strategy, not a fault. It tells you which building's risks deserve the most attention.", "O alegere de strategie, nu o greșeală. Îți arată ce clădire merită cea mai mare atenție.")),
 
-  I("seismic", "physical", "pct", "above", 0.001, 1, true, T("Seismic exposure", "Expunere seismică"), T("Seismic", "Seismic"),
-    T("Share of value in seismic class RsI or RsII, or built before 1978 with no survey. Act now on any RsI building. Watch on any other exposure.", "Ponderea valorii în clasa de risc seismic RsI sau RsII, sau construită înainte de 1978 fără expertiză. Acționează pentru orice clădire RsI. Atenție la orice altă expunere.")),
-  I("epc", "physical", "pct", "above", 0.1, 0.25, true, T("Energy class E to G", "Clasă energetică E-G"), T("EPC E-G", "Clasă E-G"),
-    T("Share of value in energy class E, F or G, the group EU rules require to be renovated first. Watch from 10%. Act when classes F and G alone reach 25%.", "Ponderea valorii în clasa energetică E, F sau G, grupul pe care regulile UE îl obligă primul la renovare. Atenție de la 10%. Acționează când doar clasele F și G ajung la 25%.")),
-  I("insurance", "physical", "pct", "above", 0.001, 0.25, false, T("Value without insurance in force", "Valoare fără asigurare în vigoare"), T("Uninsured", "Neasigurat"),
-    T("Share of value with no insurance on record or with a policy that has ended. A policy ending within 60 days is a watch. Act above 25%.", "Ponderea valorii fără asigurare înregistrată sau cu polița expirată. O poliță care expiră în 60 de zile cere atenție. Acționează peste 25%.")),
-  I("flood", "physical", "pct", "above", 0.001, 2, false, T("Value in flood zones", "Valoare în zone inundabile"), T("Flood", "Inundații"),
-    T("Share of value in a flood risk zone. Watch on any exposure: check the flood cover in the insurance policy.", "Ponderea valorii în zone cu risc de inundații. Atenție la orice expunere: verifică acoperirea pentru inundații din polița de asigurare.")),
+  G("seismic", "physical", "pct", "above", 0.001, true, T("Seismic exposure", "Expunere seismică"), T("Seismic", "Seismic"),
+    T("Share of value in seismic class RsI or RsII, or built before 1978 with no technical survey.", "Ponderea valorii în clasa de risc seismic RsI sau RsII, sau construită înainte de 1978 fără expertiză tehnică."),
+    T("An RsI building is a legal and safety matter: it is the one case shown in red. For older buildings, a technical survey settles the question.", "O clădire RsI este o problemă legală și de siguranță: este singurul caz afișat cu roșu. Pentru clădirile vechi, o expertiză tehnică lămurește situația.")),
+  G("epc", "physical", "pct", "above", 0.2, true, T("Energy class E to G", "Clasă energetică E-G"), T("EPC E-G", "Clasă E-G"),
+    T("Share of value in energy class E, F or G.", "Ponderea valorii în clasa energetică E, F sau G."),
+    T("EU rules require the least efficient non-residential buildings to improve first, by 2030 and 2033. A renovation estimate turns this into a budget line.", "Regulile UE cer ca primele să se îmbunătățească clădirile nerezidențiale cele mai puțin eficiente, până în 2030 și 2033. O estimare de renovare transformă asta într-o linie de buget.")),
+  G("insurance", "physical", "pct", "above", 0.001, false, T("Value without insurance in force", "Valoare fără asigurare în vigoare"), T("Uninsured", "Neasigurat"),
+    T("Share of value with no insurance on record or with a policy that has ended.", "Ponderea valorii fără asigurare înregistrată sau cu polița expirată."),
+    T("An ended policy is shown in red: loan agreements require cover and a loss would be uninsured. Renewals are planned 60 days ahead.", "O poliță expirată apare cu roșu: contractele de credit cer asigurare, iar o pagubă nu ar fi acoperită. Reînnoirile se planifică cu 60 de zile înainte.")),
+  G("flood", "physical", "pct", "above", 0.25, false, T("Value in flood zones", "Valoare în zone inundabile"), T("Flood", "Inundații"),
+    T("Share of value in a flood risk zone.", "Ponderea valorii în zone cu risc de inundații."),
+    T("Check that the insurance policy covers floods for these buildings.", "Verifică dacă polița de asigurare acoperă inundațiile pentru aceste clădiri.")),
 ];
 
 export const riskIndicator = (k: RiskKey) => RISK_TAB_INDICATORS.find((i) => i.key === k)!;
+
+/** The organization's thresholds for a signal: its own if set, else Trackr's. */
+export function thresholdOf(i: RiskTabIndicator, s?: RiskSettings): { warn: number; bad: number | null } {
+  const o = s?.thresholds[i.key];
+  const warn = o?.warn ?? i.warn;
+  if (i.kind === "target") return { warn, bad: null };
+  return { warn, bad: o?.bad ?? i.bad ?? null };
+}
+
+/** The level of one value: a limit can be good, warn or bad; a target only good or warn. */
+export function levelOf(i: RiskTabIndicator, v: number | null | undefined, s?: RiskSettings): RiskLevel {
+  const t = thresholdOf(i, s);
+  return riskLevel({ worse: i.worse, warn: t.warn, bad: t.bad ?? (i.worse === "above" ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY) }, v ?? null);
+}
 
 // ---------- parameters ----------
 
@@ -212,7 +269,7 @@ export interface LoanRisk {
   level: RiskLevel;
 }
 
-function loanRisk(ds: Dataset, loan: LoanRow, refi: RefiParams): LoanRisk {
+function loanRisk(ds: Dataset, loan: LoanRow, refi: RefiParams, settings: RiskSettings): LoanRisk {
   const asOf = ds.asOf;
   const ids = new Set(loan.propertyIds);
   const value = m.sum(ds.properties.filter((p) => ids.has(p.id) && p.value != null).map((p) => p.value!));
@@ -250,11 +307,13 @@ function loanRisk(ds: Dataset, loan: LoanRow, refi: RefiParams): LoanRisk {
     equityNeeded: maxNewLoan == null ? 0 : Math.max(0, atMaturity - maxNewLoan), binding, covenants, level: "good",
   };
   const levels: RiskLevel[] = [
-    riskLevel(riskIndicator("ltv"), r.ltv),
-    riskLevel(riskIndicator("exitLtv"), r.exitLtv),
-    riskLevel(riskIndicator("refiGap"), atMaturity > 0 ? r.equityNeeded / atMaturity : null),
-    ...covenants.map((c) => riskLevel(riskIndicator("covenantHeadroom"), c.headroom)),
-    r.monthsLeft <= 12 && r.equityNeeded > 0 ? "bad" : r.monthsLeft <= 18 ? "warn" : "good",
+    levelOf(riskIndicator("ltv"), r.ltv, settings),
+    levelOf(riskIndicator("exitLtv"), r.exitLtv, settings),
+    levelOf(riskIndicator("refiGap"), atMaturity > 0 ? r.equityNeeded / atMaturity : null, settings),
+    // The bank's own covenants are limits: a breach is red.
+    ...covenants.map((c) => levelOf(riskIndicator("covenantHeadroom"), c.headroom, settings)),
+    // A funding gap with a year or less to go is the one refinancing case that needs a decision now.
+    r.monthsLeft <= 12 && r.equityNeeded > 0 ? "bad" : "good",
   ];
   r.level = worstLevel(levels);
   return r;
@@ -280,6 +339,7 @@ export interface RiskProfile {
   families: { key: RiskFamily; level: RiskLevel; bad: number; warn: number }[];
   /** Whether debt and commercial-lease signals apply to this scope at all. */
   applies: { debt: boolean; commercialLeases: boolean };
+  settings: RiskSettings;
   debt: {
     balance: number;
     securityValue: number;
@@ -307,6 +367,9 @@ export interface RiskProfile {
   income: {
     contractedAnnual: number;
     atRisk: { total: number; events: number; weak: number; arrears: number };
+    /** Expected rent loss over the next 12 months, by cause. */
+    expected: { void: number; letting: number; credit: number; total: number };
+    outlooks: LeaseOutlook[];
     events12: number;
     events24: number;
     effectiveTenants: number | null;
@@ -373,8 +436,93 @@ function overdueByLease(ds: Dataset) {
 
 const eventDate = (l: LeaseRow) => (l.breakDate && l.breakDate < l.end ? l.breakDate : l.end);
 
-export function riskProfile(ds: Dataset, scope?: Set<string>, opts: { refi?: RefiParams; kpis?: Kpis } = {}): RiskProfile {
+/**
+ * One lease, looked at the way a valuer's cash-flow model does. The chance the tenant stays comes
+ * from the leasing assumptions for its building type, moved by the renewal stage you record. If the
+ * tenant goes, the space stays empty for the assumed months and costs letting fees and rent-free
+ * months to fill. Separately, any tenant can fail: its yearly default rate x the rent lost before
+ * the space is back and re-let, less the deposits held. All amounts are expected values over the
+ * next 12 months.
+ */
+export interface LeaseOutlook {
+  leaseId: string;
+  propertyId: string;
+  unitIds: string[];
+  tenantId: string;
+  tenantName: string;
+  tenantGroupId: string;
+  tenantKind: string | null;
+  leaseType: string;
+  grade: number | null;
+  event: "break" | "expiry";
+  eventDate: string;
+  monthsTo: number;
+  rentMonth: number;
+  marketMonth: number | null;
+  security: number;
+  stage: string | null;
+  group: ReturnType<typeof leasingGroupOf>;
+  baseChance: number;
+  chance: number;
+  downtime: number;
+  pd: number;
+  voidLoss: number;
+  lettingCost: number;
+  creditLoss: number;
+  total: number;
+  /** A year's rent at market minus today's, if market rent is known. */
+  reversionYear: number | null;
+  /** When renewal talks should start. */
+  talkBy: string;
+}
+
+export function leaseOutlooks(ds: Dataset, propertyIds: Set<string>, settings: RiskSettings = DEFAULT_RISK_SETTINGS): LeaseOutlook[] {
+  const asOf = ds.asOf;
+  const typeOf = new Map(ds.properties.map((p) => [p.id, p.type]));
+  const unitById = new Map(ds.units.map((u) => [u.id, u]));
+  const byLease = new Map<string, LeaseRow[]>();
+  for (const l of ds.leases) {
+    if (!propertyIds.has(l.propertyId)) continue;
+    const xs = byLease.get(l.leaseId) ?? [];
+    xs.push(l);
+    byLease.set(l.leaseId, xs);
+  }
+  const out: LeaseOutlook[] = [];
+  for (const [leaseId, rows] of byLease) {
+    const f = rows[0]!;
+    const rentMonth = m.sum(rows.map((r) => r.contractedRent));
+    const ervs = rows.map((r) => { const u = unitById.get(r.unitId); return u?.ervPerSqm != null ? u.ervPerSqm * u.gla : null; });
+    const marketMonth = ervs.every((x) => x != null) ? m.sum(ervs as number[]) : null;
+    const security = m.sum(rows.map((r) => r.security ?? 0));
+    const ev = eventDate(f);
+    const monthsTo = Math.max(0, daysBetween(asOf, ev) / 30.4375);
+    const group = leasingGroupOf(typeOf.get(f.propertyId) ?? "other", f.leaseType);
+    const a = settings.leasing[group];
+    const chance = renewalChance(a.renewal, f.renewalStage);
+    const leaveChance = 1 - chance;
+    const within = monthsTo <= 12;
+    const voidLoss = within ? leaveChance * Math.min(a.downtime, Math.max(0, 12 - monthsTo)) * rentMonth : 0;
+    const relet = marketMonth ?? rentMonth;
+    const lettingCost = within ? leaveChance * (a.lettingCost * relet * 12 + a.freeRent * relet) : 0;
+    const pd = pdOf(settings, f.tenantKind === "natural_person" ? null : f.creditGrade);
+    const creditLoss = pd * Math.max(0, (settings.recoveryMonths + a.downtime) * rentMonth - security);
+    const talk = f.leaseType === "residential" ? settings.talkMonths.residential : settings.talkMonths.commercial;
+    out.push({
+      leaseId, propertyId: f.propertyId, unitIds: rows.map((r) => r.unitId), tenantId: f.tenantId, tenantName: f.tenantName, tenantGroupId: f.tenantGroupId,
+      tenantKind: f.tenantKind ?? null, leaseType: f.leaseType, grade: f.tenantKind === "natural_person" ? null : f.creditGrade ?? null,
+      event: f.breakDate && f.breakDate < f.end ? "break" : "expiry", eventDate: ev, monthsTo, rentMonth, marketMonth, security,
+      stage: f.renewalStage ?? null, group, baseChance: a.renewal, chance, downtime: a.downtime, pd,
+      voidLoss, lettingCost, creditLoss, total: voidLoss + lettingCost + creditLoss,
+      reversionYear: marketMonth == null ? null : (marketMonth - rentMonth) * 12,
+      talkBy: addMonths(ev, -talk),
+    });
+  }
+  return out.sort((x, y) => x.eventDate.localeCompare(y.eventDate));
+}
+
+export function riskProfile(ds: Dataset, scope?: Set<string>, opts: { refi?: RefiParams; kpis?: Kpis; settings?: RiskSettings } = {}): RiskProfile {
   const refi = opts.refi ?? DEFAULT_REFI;
+  const settings = opts.settings ?? DEFAULT_RISK_SETTINGS;
   const asOf = ds.asOf;
   const ids = scope ?? new Set(ds.properties.map((p) => p.id));
   const kpis = opts.kpis ?? computeKpis(ds, ids);
@@ -388,7 +536,7 @@ export function riskProfile(ds: Dataset, scope?: Set<string>, opts: { refi?: Ref
 
   // ----- debt -----
   const loans = ds.loans.filter((l) => l.propertyIds.some((id) => ids.has(id)));
-  const loanRisks = loans.map((l) => loanRisk(ds, l, refi));
+  const loanRisks = loans.map((l) => loanRisk(ds, l, refi, settings));
   const securedIds = new Set(loans.flatMap((l) => l.propertyIds));
   const securityValue = m.sum(ds.properties.filter((p) => securedIds.has(p.id) && p.value != null).map((p) => p.value!));
   const securedPnl = pnl(ds, securedIds, ttm);
@@ -432,6 +580,9 @@ export function riskProfile(ds: Dataset, scope?: Set<string>, opts: { refi?: Ref
 
   // ----- income -----
   const commercial = leases.filter((l) => l.leaseType !== "residential");
+  const outlooks = leaseOutlooks(ds, operating, settings);
+  const expected = { void: m.sum(outlooks.map((o) => o.voidLoss)), letting: m.sum(outlooks.map((o) => o.lettingCost)), credit: m.sum(outlooks.map((o) => o.creditLoss)), total: 0 };
+  expected.total = expected.void + expected.letting + expected.credit;
   const overdue = overdueByLease(ds);
   const leaseMonthly = new Map<string, number>();
   for (const l of leases) leaseMonthly.set(l.leaseId, (leaseMonthly.get(l.leaseId) ?? 0) + l.passingRent);
@@ -604,7 +755,7 @@ export function riskProfile(ds: Dataset, scope?: Set<string>, opts: { refi?: Ref
     unhedged: share(unhedged, balance),
     icrPlus200: rateShock[1]!.icr,
     fxMismatch,
-    incomeAtRisk: share(atRisk.total, contractedAnnual),
+    expectedLoss: contractedAnnual > 0 ? expected.total / contractedAnnual : null,
     waultBreak: m.wault(commercial.map((l) => ({ rentMonth: l.contractedRent, end: l.end, breakDate: l.breakDate })), asOf, "break"),
     topTenant: tenants[0]?.pct ?? null,
     weakTenants: gradedRent > 0 ? share(weakRent, contractedAnnual) : null,
@@ -621,11 +772,14 @@ export function riskProfile(ds: Dataset, scope?: Set<string>, opts: { refi?: Ref
     flood: floodKnown > 0 ? share(floodIn, totalValue) : null,
   };
   const levels = {} as Record<RiskKey, RiskLevel>;
-  for (const ind of RISK_TAB_INDICATORS) levels[ind.key] = riskLevel(ind, values[ind.key]);
+  for (const ind of RISK_TAB_INDICATORS) levels[ind.key] = levelOf(ind, values[ind.key], settings);
   // Rules that are not a single threshold.
-  if (values.seismic != null) levels.seismic = seismicRsI > 0 ? "bad" : values.seismic > 0 ? "warn" : "good";
-  if (values.epc != null) levels.epc = (share(epcFG, totalValue) ?? 0) >= 0.25 ? "bad" : values.epc >= 0.1 ? "warn" : "good";
-  if (values.insurance != null && levels.insurance === "good" && insuranceEndingSoon.length) levels.insurance = "warn";
+  // The only reds outside lender limits: an RsI building, an ended insurance policy, a funding gap within a year.
+  if (values.seismic != null && seismicRsI > 0) levels.seismic = "bad";
+  if (values.insurance != null && uninsured > 0) levels.insurance = "bad";
+  else if (values.insurance != null && levels.insurance === "good" && insuranceEndingSoon.length) levels.insurance = "warn";
+  if (loanRisks.some((l) => l.monthsLeft <= 12 && l.equityNeeded > 0)) levels.refiGap = "bad";
+  void epcFG;
   // A single-asset scope has no concentration across assets.
   if (values.largestAsset == null) levels.largestAsset = "na";
   // Not applicable is fine, not missing: no debt carries no debt risk, and residential-only space has no commercial lease term.
@@ -652,7 +806,7 @@ export function riskProfile(ds: Dataset, scope?: Set<string>, opts: { refi?: Ref
   ];
 
   return {
-    asOf, currency: ds.currency, kpis, values, levels, families, applies: { debt: loans.length > 0, commercialLeases: commercial.length > 0 },
+    asOf, currency: ds.currency, kpis, values, levels, families, settings, applies: { debt: loans.length > 0, commercialLeases: commercial.length > 0 },
     debt: {
       balance, securityValue, noi: securedNoi, interest, principal, floating, unhedged, avgRate, avgYearsLeft, due12, due24, atMaturity, equityNeeded,
       debtPerSqm: kpis.lettableGla > 0 && balance > 0 ? balance / kpis.lettableGla : null, ltvBand,
@@ -660,7 +814,7 @@ export function riskProfile(ds: Dataset, scope?: Set<string>, opts: { refi?: Ref
       loans: loanRisks.sort((a, b) => a.maturity.localeCompare(b.maturity)), byCurrency, rentByCurrency, rateShock,
     },
     income: {
-      contractedAnnual, atRisk, events12, events24, effectiveTenants: tenantHhi ? 1 / tenantHhi : null,
+      contractedAnnual, atRisk, expected, outlooks, events12, events24, effectiveTenants: tenantHhi ? 1 / tenantHhi : null,
       top10: tenants.length ? m.sum(tenants.slice(0, 10).map((t) => t.pct)) : null,
       tenants, sectors, sectorHhi: hhi(sectors.map((s) => s.pct)), grades, gradedShare: share(gradedRent, contractedAnnual),
       security, noSecurityShare: share(noSecurityRent, contractedAnnual), overRentedAnnual,
@@ -686,12 +840,12 @@ export function riskProfile(ds: Dataset, scope?: Set<string>, opts: { refi?: Ref
 export interface RiskTabRow { id: string; name: string; type: string; city: string | null; value: number | null; levels: Record<RiskKey, RiskLevel>; values: Record<RiskKey, number | null>; bad: number; warn: number }
 
 /** One row per operating property, the most worrying first. */
-export function riskTabMatrix(ds: Dataset, dash: Dashboard, refi: RefiParams = DEFAULT_REFI, scope?: Set<string>): RiskTabRow[] {
+export function riskTabMatrix(ds: Dataset, dash: Dashboard, refi: RefiParams = DEFAULT_REFI, scope?: Set<string>, settings?: RiskSettings): RiskTabRow[] {
   const rows: RiskTabRow[] = [];
   for (const p of dash.properties) {
     if (p.type === "land" || p.type === "development") continue;
     if (scope && !scope.has(p.id)) continue;
-    const prof = riskProfile(ds, new Set([p.id]), { refi, kpis: p.kpis });
+    const prof = riskProfile(ds, new Set([p.id]), { refi, kpis: p.kpis, settings });
     const prop = ds.properties.find((x) => x.id === p.id);
     const heat = RISK_TAB_INDICATORS.filter((i) => i.heat).map((i) => prof.levels[i.key]);
     rows.push({ id: p.id, name: p.name, type: p.type, city: prop?.city ?? null, value: prop?.value ?? null, levels: prof.levels, values: prof.values, bad: heat.filter((l) => l === "bad").length, warn: heat.filter((l) => l === "warn").length });
@@ -699,83 +853,268 @@ export function riskTabMatrix(ds: Dataset, dash: Dashboard, refi: RefiParams = D
   return rows.sort((a, b) => b.bad - a.bad || b.warn - a.warn || (b.value ?? 0) - (a.value ?? 0));
 }
 
-// ---------- watchlist ----------
+// ---------- action plan ----------
 
-export interface WatchItem {
-  level: "bad" | "warn";
-  kind: "property" | "loan" | "tenant" | "unit";
-  id: string;
+/**
+ * Where an item stands. "Planned" and "on track" are normal work; "late" means the usual lead time
+ * has passed with nothing recorded; "decision" means something has to be decided, such as funding
+ * a refinancing gap or re-letting space a tenant is leaving.
+ */
+export type PlanStatus = "decision" | "late" | "now" | "planned" | "on_track";
+
+export interface PlanItem {
+  key: string;
+  kind: "lease" | "leases" | "loan" | "covenant" | "hedge" | "insurance" | "seismic" | "energy" | "tenant" | "arrears" | "vacancy" | "data";
+  status: PlanStatus;
+  /** Colour: red only for a covenant breach, an ended insurance policy, an RsI building or a funding gap within a year. */
+  severity: RiskLevel;
   propertyId: string | null;
+  propertyName: string | null;
+  unitId: string | null;
+  leaseId: string | null;
+  loanId: string | null;
   title: string;
-  text: Txt;
-  /** Money involved, for ordering: rent a year, balance or value. */
-  amount: number;
-  /** A date the text refers to, for the page to print in the reader's format. */
-  date?: string;
+  /** When to act: the usual lead time before the event. */
+  actBy: string | null;
+  /** The event itself: lease end or break, loan maturity, policy end. */
+  eventDate: string | null;
+  /** Money: the expected cost, or the amount at stake. */
+  impact: number;
+  impactKind: "expected" | "at_stake" | "per_year" | "per_month";
+  situation: Txt;
+  next: Txt;
+  stage: string | null;
 }
 
-/** The items a risk committee would ask about first, worst and largest first. */
-export function watchlist(ds: Dataset, profile: RiskProfile, rows: RiskTabRow[], scope?: Set<string>): WatchItem[] {
-  const out: WatchItem[] = [];
+const STATUS_ORDER: Record<PlanStatus, number> = { decision: 0, late: 1, now: 2, planned: 3, on_track: 4 };
+
+const moneyText = (n: number, cur: string): Txt => {
+  const f = (loc: string) => new Intl.NumberFormat(loc, { style: "currency", currency: cur, maximumFractionDigits: 0 }).format(Math.round(n));
+  return { en: f("en-GB"), ro: f("ro-RO") };
+};
+const pctText = (x: number) => `${Math.round(x * 100)}%`;
+
+/** The expected cost of one lease event, in full, whenever it falls: chance of leaving x (empty months x rent + letting costs). */
+export const eventCost = (o: LeaseOutlook, s: RiskSettings) => {
+  const a = s.leasing[o.group];
+  const relet = o.marketMonth ?? o.rentMonth;
+  return (1 - o.chance) * (a.downtime * o.rentMonth + a.lettingCost * relet * 12 + a.freeRent * relet);
+};
+
+/** The plan item for one commercial lease with an end or break ahead. */
+export function leasePlanItem(o: LeaseOutlook, s: RiskSettings, asOf: string, cur: string, propertyName: string | null): PlanItem {
+  const a = s.leasing[o.group];
+  const mt = monthsText(Math.max(0, Math.round(o.monthsTo)));
+  const cost = eventCost(o, s);
+  const costT = moneyText(cost, cur);
+  const ifLeave = moneyText(a.downtime * o.rentMonth + a.lettingCost * (o.marketMonth ?? o.rentMonth) * 12 + a.freeRent * (o.marketMonth ?? o.rentMonth), cur);
+  const what = o.event === "break" ? T(`The tenant can break the lease in ${mt.en}.`, `Chiriașul poate rezilia contractul în ${mt.ro}.`) : T(`The lease ends in ${mt.en}.`, `Contractul expiră în ${mt.ro}.`);
+  const notes: Txt[] = [];
+  if (o.reversionYear != null && o.rentMonth > 0) {
+    const gap = o.reversionYear / (o.rentMonth * 12);
+    if (gap > 0.05) notes.push(T(`Market rent is ${pctText(gap)} above today's: a renewal at market adds ${moneyText(o.reversionYear, cur).en} a year.`, `Chiria de piață este cu ${pctText(gap)} peste cea de azi: o reînnoire la nivelul pieței aduce ${moneyText(o.reversionYear, cur).ro} pe an.`));
+    else if (gap < -0.05) notes.push(T(`Rent is ${pctText(-gap)} above market: expect it to fall at renewal, by about ${moneyText(-o.reversionYear, cur).en} a year.`, `Chiria este cu ${pctText(-gap)} peste piață: așteaptă-te să scadă la reînnoire, cu aproximativ ${moneyText(-o.reversionYear, cur).ro} pe an.`));
+  }
+  if ((o.grade ?? 0) >= 4) notes.push(T(`The tenant is graded ${o.grade}: check its latest accounts before offering a long renewal, and ask for a bank guarantee.`, `Chiriașul are nota ${o.grade}: verifică ultimele situații financiare înainte de o reînnoire lungă și cere o scrisoare de garanție bancară.`));
+  let status: PlanStatus;
+  let severity: RiskLevel;
+  let situation: Txt;
+  let next: Txt;
+  switch (o.stage) {
+    case "signed":
+      status = "on_track"; severity = "good";
+      situation = T(`${what.en} The renewal is signed.`, `${what.ro} Reînnoirea este semnată.`);
+      next = T("Enter the new end date on the lease so the figures follow.", "Introdu noua dată de expirare în contract, ca cifrele să se actualizeze.");
+      break;
+    case "heads_of_terms":
+    case "negotiating":
+    case "contacted":
+      status = "on_track"; severity = "good";
+      situation = T(`${what.en} Renewal talks are under way.`, `${what.ro} Discuțiile de reînnoire sunt în curs.`);
+      next = o.stage === "heads_of_terms"
+        ? T("Terms are agreed: sign before the end date.", "Condițiile sunt agreate: semnează înainte de data de expirare.")
+        : T(`Keep going. Expected cost if the tenant still leaves: ${costT.en}.`, `Continuă. Costul așteptat dacă chiriașul totuși pleacă: ${costT.ro}.`);
+      break;
+    case "lost":
+      status = "decision"; severity = "warn";
+      situation = T(`${what.en} The tenant has said it is leaving.`, `${what.ro} Chiriașul a anunțat că pleacă.`);
+      next = T(`Market the space now and agree the asking rent with your agent. Expect about ${monthsText(a.downtime).en} empty and ${ifLeave.en} in lost rent and letting costs.`, `Scoate spațiul la închiriat acum și stabilește chiria cerută cu agentul. Așteaptă-te la aproximativ ${monthsText(a.downtime).ro} fără chiriaș și ${ifLeave.ro} chirie pierdută și costuri de reînchiriere.`);
+      break;
+    default: {
+      status = asOf < o.talkBy ? "planned" : o.monthsTo <= 3 ? "late" : "now";
+      severity = status === "late" ? "warn" : "na";
+      situation = T(`${what.en} No renewal talks recorded.`, `${what.ro} Nicio discuție de reînnoire înregistrată.`);
+      const open = o.event === "break"
+        ? T("Ask the tenant whether it plans to use the break. A small incentive to give it up often costs less than empty space.", "Întreabă chiriașul dacă vrea să folosească opțiunea de reziliere. Un mic stimulent pentru a renunța la ea costă adesea mai puțin decât un spațiu gol.")
+        : T("Open renewal talks.", "Începe discuțiile de reînnoire.");
+      next = T(
+        `${open.en} With a ${pctText(o.chance)} chance of renewal for this type of space, the expected cost is ${costT.en}: if the tenant leaves, about ${monthsText(a.downtime).en} empty and ${ifLeave.en} in total.`,
+        `${open.ro} Cu o șansă de reînnoire de ${pctText(o.chance)} pentru acest tip de spațiu, costul așteptat este ${costT.ro}: dacă chiriașul pleacă, aproximativ ${monthsText(a.downtime).ro} fără chiriaș și ${ifLeave.ro} în total.`,
+      );
+    }
+  }
+  if (notes.length && o.stage !== "signed") next = T(`${next.en} ${notes.map((n) => n.en).join(" ")}`, `${next.ro} ${notes.map((n) => n.ro).join(" ")}`);
+  return {
+    key: `lease-${o.leaseId}`, kind: "lease", status, severity, propertyId: o.propertyId, propertyName, unitId: o.unitIds[0] ?? null, leaseId: o.leaseId, loanId: null,
+    title: o.tenantName, actBy: o.talkBy, eventDate: o.eventDate, impact: cost, impactKind: "expected", situation, next, stage: o.stage,
+  };
+}
+
+/**
+ * The things to do, each with when to act, why, the next step and the money involved. Ordered by
+ * what needs a decision, then by date. Ordinary lease ends appear as planned work, not as alarms.
+ */
+export function actionPlan(ds: Dataset, profile: RiskProfile, scope?: Set<string>): PlanItem[] {
+  const s = profile.settings;
   const asOf = ds.asOf;
+  const cur = ds.currency;
   const ids = scope ?? new Set(ds.properties.map((p) => p.id));
-  const fmtPct = (x: number) => `${(x * 100).toFixed(0)}%`;
+  const name = new Map(ds.properties.map((p) => [p.id, p.name]));
+  const out: PlanItem[] = [];
+  const base = { unitId: null, leaseId: null, loanId: null, stage: null } as const;
+
+  // Leases. Commercial: one item each from the lead time before the end or break, plus 6 months of notice.
+  // Residential: one item per building for the leases ending within the residential lead time.
+  const horizonC = addMonths(asOf, s.talkMonths.commercial + 6);
+  const horizonR = addMonths(asOf, s.talkMonths.residential);
+  const resi = new Map<string, LeaseOutlook[]>();
+  for (const o of profile.income.outlooks) {
+    if (o.leaseType === "residential") {
+      if (o.eventDate <= horizonR && o.stage !== "signed") resi.set(o.propertyId, [...(resi.get(o.propertyId) ?? []), o]);
+      continue;
+    }
+    if (o.eventDate > horizonC) continue;
+    out.push(leasePlanItem(o, s, asOf, cur, name.get(o.propertyId) ?? null));
+  }
+  for (const [pid, os] of resi) {
+    const rent = m.sum(os.map((o) => o.rentMonth));
+    const cost = m.sum(os.map((o) => eventCost(o, s)));
+    out.push({
+      ...base, key: `resi-${pid}`, kind: "leases", status: "now", severity: "na", propertyId: pid, propertyName: name.get(pid) ?? null, title: name.get(pid) ?? "",
+      actBy: asOf, eventDate: os[0]!.eventDate, impact: cost, impactKind: "expected",
+      situation: T(`${os.length} apartment lease${os.length === 1 ? "" : "s"} end within ${monthsText(s.talkMonths.residential).en}, ${moneyText(rent, cur).en} of rent a month.`, `${os.length} contracte de apartament expiră în ${monthsText(s.talkMonths.residential).ro}, ${moneyText(rent, cur).ro} chirie pe lună.`),
+      next: T(`Ask each tenant whether they will stay and list the flats that will free up. Expected cost: ${moneyText(cost, cur).en}.`, `Întreabă fiecare chiriaș dacă rămâne și pregătește anunțurile pentru apartamentele care se eliberează. Cost așteptat: ${moneyText(cost, cur).ro}.`),
+    });
+  }
+
+  // Loans.
   for (const l of profile.debt.loans) {
-    const mt = monthsText(Math.round(l.monthsLeft));
-    if (l.monthsLeft <= 18 && l.atMaturity > 0) {
-      const short = l.equityNeeded > 0;
-      out.push({ level: l.monthsLeft <= 12 || short ? "bad" : "warn", kind: "loan", id: l.id, propertyId: l.propertyIds[0] ?? null, title: l.name, amount: l.atMaturity,
-        text: short
-          ? T(`Ends in ${mt.en}. A new loan would cover ${fmtPct(1 - l.equityNeeded / l.atMaturity)} of the balance. The rest needs equity or a sale.`, `Se termină în ${mt.ro}. Un credit nou ar acoperi ${fmtPct(1 - l.equityNeeded / l.atMaturity)} din sold. Restul cere capital propriu sau o vânzare.`)
-          : T(`Ends in ${mt.en}. Start refinancing talks now.`, `Se termină în ${mt.ro}. Începe acum discuțiile de refinanțare.`) });
+    const pid = l.propertyIds.find((x) => ids.has(x)) ?? l.propertyIds[0] ?? null;
+    const lb = { ...base, loanId: l.id, propertyId: pid, propertyName: pid ? name.get(pid) ?? null : null, title: l.name };
+    if (l.atMaturity > 0 && l.monthsLeft <= s.refiLeadMonths + 12) {
+      const actBy = addMonths(l.maturity, -s.refiLeadMonths);
+      const gap = l.equityNeeded > 0;
+      const mt = monthsText(Math.round(l.monthsLeft));
+      const status: PlanStatus = gap && asOf >= actBy ? "decision" : asOf >= actBy ? "now" : "planned";
+      out.push({
+        ...lb, key: `loan-${l.id}`, kind: "loan", status, severity: gap && l.monthsLeft <= 12 ? "bad" : gap ? "warn" : "na", actBy, eventDate: l.maturity,
+        impact: gap ? l.equityNeeded : l.atMaturity, impactKind: "at_stake",
+        situation: T(`Ends in ${mt.en} with ${moneyText(l.atMaturity, cur).en} still owed.`, `Se termină în ${mt.ro}, cu ${moneyText(l.atMaturity, cur).ro} de plată.`),
+        next: gap
+          ? T(`Under the refinancing test a new loan would raise ${moneyText(l.maxNewLoan ?? 0, cur).en}. Plan ${moneyText(l.equityNeeded, cur).en} from equity, cash held back from rent or a partial sale, and open talks with lenders ${monthsText(s.refiLeadMonths).en} before the end.`, `La testul de refinanțare, un credit nou ar aduce ${moneyText(l.maxNewLoan ?? 0, cur).ro}. Planifică ${moneyText(l.equityNeeded, cur).ro} din capital propriu, numerar reținut din chirii sau o vânzare parțială și începe discuțiile cu creditorii cu ${monthsText(s.refiLeadMonths).ro} înainte de final.`)
+          : T(`At today's figures a new loan covers the balance. Ask two or three lenders for terms ${monthsText(s.refiLeadMonths).en} before the end.`, `La cifrele de azi, un credit nou acoperă soldul. Cere oferte de la doi-trei creditori cu ${monthsText(s.refiLeadMonths).ro} înainte de final.`),
+      });
     }
     for (const c of l.covenants) {
       if (c.headroom == null || c.headroom >= 0.1) continue;
-      const name = c.kind.toUpperCase();
-      out.push({ level: c.headroom < 0 ? "bad" : "warn", kind: "loan", id: l.id, propertyId: l.propertyIds[0] ?? null, title: l.name, amount: l.balance,
-        text: c.headroom < 0 ? T(`${name} covenant breached.`, `Covenant ${name} încălcat.`) : T(`${name} covenant within ${fmtPct(c.headroom)} of its limit.`, `Covenant ${name} la ${fmtPct(c.headroom)} de limită.`) });
+      const nm = c.kind.toUpperCase();
+      out.push({
+        ...lb, key: `cov-${l.id}-${c.kind}`, kind: "covenant", status: c.headroom < 0 ? "decision" : "now", severity: c.headroom < 0 ? "bad" : "warn", actBy: asOf, eventDate: null,
+        impact: l.balance, impactKind: "at_stake",
+        situation: c.headroom < 0 ? T(`The ${nm} limit in the loan agreement is breached.`, `Limita ${nm} din contractul de credit este depășită.`) : T(`${nm} is ${pctText(c.headroom)} from the limit in the loan agreement.`, `${nm} este la ${pctText(c.headroom)} de limita din contractul de credit.`),
+        next: c.kind === "ltv"
+          ? T("Talk to the bank before the next test date. The usual cures are a partial repayment, extra security or a new valuation.", "Discută cu banca înainte de următoarea dată de testare. Remediile obișnuite sunt o rambursare parțială, garanții suplimentare sau o nouă evaluare.")
+          : T("Talk to the bank before the next test date. The usual cures are cash put aside, a partial repayment or a temporary waiver.", "Discută cu banca înainte de următoarea dată de testare. Remediile obișnuite sunt numerar pus deoparte, o rambursare parțială sau o derogare temporară."),
+      });
     }
-    if (l.hedgeGap) out.push({ level: "warn", kind: "loan", id: l.id, propertyId: l.propertyIds[0] ?? null, title: l.name, amount: l.balance,
-      text: T("The interest-rate hedge ends before the loan.", "Acoperirea dobânzii se termină înaintea creditului.") });
-    if (l.rateType === "floating" && l.balance > 0 && l.unhedged / l.balance > 0.5) out.push({ level: "warn", kind: "loan", id: l.id, propertyId: l.propertyIds[0] ?? null, title: l.name, amount: l.unhedged,
-      text: T(`${fmtPct(l.unhedged / l.balance)} of the balance floats with no hedge.`, `${fmtPct(l.unhedged / l.balance)} din sold are dobândă variabilă fără acoperire.`) });
+    if (l.hedgeGap && l.hedgeEndsOn) {
+      const actBy = addMonths(l.hedgeEndsOn, -6);
+      out.push({
+        ...lb, key: `hedge-${l.id}`, kind: "hedge", status: asOf >= actBy ? "now" : "planned", severity: "na", actBy, eventDate: l.hedgeEndsOn,
+        impact: l.balance * (l.hedgedShare ?? 0) * 0.02, impactKind: "per_year",
+        situation: T("The interest-rate hedge ends before the loan.", "Acoperirea dobânzii se termină înaintea creditului."),
+        next: T(`Ask the bank to price a new cap or swap for the remaining term. Without it, each point of rate rise costs ${moneyText(l.balance * (l.hedgedShare ?? 0) * 0.01, cur).en} a year.`, `Cere băncii o ofertă pentru un nou cap sau swap pe perioada rămasă. Fără el, fiecare punct de creștere a dobânzii costă ${moneyText(l.balance * (l.hedgedShare ?? 0) * 0.01, cur).ro} pe an.`),
+      });
+    }
+    const loan = ds.loans.find((x) => x.id === l.id);
+    if (l.rateType === "floating" && loan?.hedgeKind === "none" && l.balance > 0 && l.unhedged / l.balance > 0.5) {
+      out.push({
+        ...lb, key: `unhedged-${l.id}`, kind: "hedge", status: "planned", severity: "na", actBy: null, eventDate: null, impact: l.unhedged * 0.02, impactKind: "per_year",
+        situation: T(`${pctText(l.unhedged / l.balance)} of the balance floats with no hedge.`, `${pctText(l.unhedged / l.balance)} din sold are dobândă variabilă fără acoperire.`),
+        next: T(`A 2-point rise would cost ${moneyText(l.unhedged * 0.02, cur).en} a year. Ask the bank for cap and swap prices and decide whether to keep the exposure.`, `O creștere de 2 puncte ar costa ${moneyText(l.unhedged * 0.02, cur).ro} pe an. Cere băncii prețuri pentru cap și swap și decide dacă păstrezi expunerea.`),
+      });
+    }
   }
-  // Weak tenants paying 5% of rent or more each get a line; smaller ones are counted together by grade.
-  const small = new Map<number, { n: number; rent: number; pct: number }>();
+
+  // Buildings: insurance, seismic, energy.
+  for (const p of ds.properties) {
+    if (!ids.has(p.id)) continue;
+    const r = p.risk;
+    const pb = { ...base, propertyId: p.id, propertyName: p.name, title: p.name };
+    if (r?.insuranceEndsOn) {
+      const actBy = addDays(r.insuranceEndsOn, -INSURANCE_WARN_DAYS);
+      if (r.insuranceEndsOn < asOf) out.push({ ...pb, key: `ins-${p.id}`, kind: "insurance", status: "decision", severity: "bad", actBy: asOf, eventDate: r.insuranceEndsOn, impact: p.value ?? 0, impactKind: "at_stake",
+        situation: T("The insurance policy has ended.", "Polița de asigurare a expirat."),
+        next: T("Renew it now: a loss would be uninsured, and loan agreements require cover. Then enter the new end date.", "Reînnoiește-o acum: o pagubă nu ar fi acoperită, iar contractele de credit cer asigurare. Apoi introdu noua dată de expirare.") });
+      else if (asOf >= actBy) out.push({ ...pb, key: `ins-${p.id}`, kind: "insurance", status: "now", severity: "na", actBy, eventDate: r.insuranceEndsOn, impact: p.value ?? 0, impactKind: "at_stake",
+        situation: T(`The insurance policy ends within ${INSURANCE_WARN_DAYS} days.`, `Polița de asigurare expiră în ${INSURANCE_WARN_DAYS} de zile.`),
+        next: T("Ask the broker for renewal terms. Check that the sum insured still covers rebuilding.", "Cere brokerului condițiile de reînnoire. Verifică dacă suma asigurată acoperă încă reconstrucția.") });
+    }
+    if (r?.seismic === "RsI") out.push({ ...pb, key: `seis-${p.id}`, kind: "seismic", status: "decision", severity: "bad", actBy: null, eventDate: null, impact: p.value ?? 0, impactKind: "at_stake",
+      situation: T("Seismic class RsI: the building may collapse in a major earthquake.", "Clasa de risc seismic RsI: clădirea se poate prăbuși la un cutremur major."),
+      next: T("Get the strengthening design and its cost, and check the owner's obligations and use restrictions under Law 212/2022 with a lawyer.", "Obține proiectul de consolidare și costul lui și verifică cu un avocat obligațiile proprietarului și restricțiile de folosință conform Legii 212/2022.") });
+    else if ((r?.seismic == null || r.seismic === "not_assessed") && p.yearBuilt != null && p.yearBuilt < SEISMIC_CODE_YEAR) out.push({ ...pb, key: `seis-${p.id}`, kind: "seismic", status: "planned", severity: "na", actBy: null, eventDate: null, impact: p.value ?? 0, impactKind: "at_stake",
+      situation: T(`Built in ${p.yearBuilt}, before the 1978 design code, with no seismic survey recorded.`, `Construită în ${p.yearBuilt}, înainte de normativul din 1978, fără expertiză seismică înregistrată.`),
+      next: T("Commission a technical survey (expertiză tehnică) and record the class. Lenders and buyers will ask for it.", "Comandă o expertiză tehnică și înregistrează clasa. Creditorii și cumpărătorii o vor cere.") });
+    if (r?.epc === "F" || r?.epc === "G") out.push({ ...pb, key: `epc-${p.id}`, kind: "energy", status: "planned", severity: "na", actBy: null, eventDate: null, impact: p.value ?? 0, impactKind: "at_stake",
+      situation: T(`Energy class ${r.epc}.`, `Clasa energetică ${r.epc}.`),
+      next: T("Get a renovation estimate and put it in the capital plan. EU rules require the least efficient buildings to improve first, and tenants and lenders increasingly ask for it.", "Obține o estimare de renovare și include-o în planul de investiții. Regulile UE cer îmbunătățirea mai întâi a clădirilor cele mai puțin eficiente, iar chiriașii și creditorii o cer tot mai des.") });
+  }
+
+  // Tenants: weak grades on a meaningful share of rent, and old debt.
+  const tenantProp = new Map<string, string>();
+  for (const o of profile.income.outlooks) tenantProp.set(o.tenantGroupId, o.propertyId);
   for (const t of profile.income.tenants) {
-    if ((t.grade ?? 0) >= 4 && t.pct >= 0.05) out.push({ level: t.grade === 5 ? "bad" : "warn", kind: "tenant", id: t.key, propertyId: null, title: t.label, amount: t.rent,
-      text: T(`Credit grade ${t.grade}, ${fmtPct(t.pct)} of rent.`, `Nota de credit ${t.grade}, ${fmtPct(t.pct)} din chirie.`) });
-    else if ((t.grade ?? 0) >= 4) {
-      const e = small.get(t.grade!) ?? { n: 0, rent: 0, pct: 0 };
-      e.n += 1; e.rent += t.rent; e.pct += t.pct;
-      small.set(t.grade!, e);
-    } else if (t.pct >= 0.2) out.push({ level: t.pct >= 0.4 ? "bad" : "warn", kind: "tenant", id: t.key, propertyId: null, title: t.label, amount: t.rent,
-      text: T(`Pays ${fmtPct(t.pct)} of rent.`, `Plătește ${fmtPct(t.pct)} din chirie.`) });
-  }
-  for (const [grade, e] of small) {
-    const word = grade === 5 ? T("distressed", "în dificultate") : T("weak", "slabi");
-    out.push({ level: "warn", kind: "tenant", id: `grade-${grade}`, propertyId: null, title: grade === 5 ? "Grade 5" : "Grade 4", amount: e.rent,
-      text: T(`${e.n} ${word.en} tenant${e.n === 1 ? "" : "s"} with less than 5% of rent each, ${fmtPct(e.pct)} together. See the largest tenants table.`, `${e.n} chiriași ${word.ro} cu sub 5% din chirie fiecare, ${fmtPct(e.pct)} împreună. Vezi tabelul cu cei mai mari chiriași.`) });
-  }
-  const tenantProps = new Map<string, string>();
-  for (const l of ds.leases) if (ids.has(l.propertyId)) tenantProps.set(l.tenantGroupId, l.propertyId);
-  for (const w of out) if (w.kind === "tenant") w.propertyId = tenantProps.get(w.id) ?? null;
-  for (const r of rows) {
-    if (r.levels.seismic === "bad") out.push({ level: "bad", kind: "property", id: r.id, propertyId: r.id, title: r.name, amount: r.value ?? 0, text: T("Seismic class RsI: the building may collapse in a major earthquake.", "Clasa de risc seismic RsI: clădirea se poate prăbuși la un cutremur major.") });
-    const p = ds.properties.find((x) => x.id === r.id);
-    if (p?.risk?.insuranceEndsOn && p.risk.insuranceEndsOn < asOf) out.push({ level: "bad", kind: "property", id: r.id, propertyId: r.id, title: r.name, amount: r.value ?? 0, text: T("Insurance has ended.", "Asigurarea a expirat.") });
-    else if (p?.risk?.insuranceEndsOn && p.risk.insuranceEndsOn <= addDays(asOf, INSURANCE_WARN_DAYS)) out.push({ level: "warn", kind: "property", id: r.id, propertyId: r.id, title: r.name, amount: r.value ?? 0, text: T("Insurance ends within 60 days.", "Asigurarea expiră în 60 de zile."), date: p.risk.insuranceEndsOn });
-    if (r.levels.vacancy === "bad") out.push({ level: "bad", kind: "property", id: r.id, propertyId: r.id, title: r.name, amount: r.value ?? 0, text: T(`${fmtPct(r.values.vacancy ?? 0)} of the space is empty.`, `${fmtPct(r.values.vacancy ?? 0)} din spațiu este liber.`) });
-    if (r.levels.incomeAtRisk === "bad") out.push({ level: "bad", kind: "property", id: r.id, propertyId: r.id, title: r.name, amount: r.value ?? 0, text: T(`${fmtPct(r.values.incomeAtRisk ?? 0)} of rent is at risk within 12 months.`, `${fmtPct(r.values.incomeAtRisk ?? 0)} din chirie este expusă în 12 luni.`) });
-    if (r.levels.epc === "bad") out.push({ level: "bad", kind: "property", id: r.id, propertyId: r.id, title: r.name, amount: r.value ?? 0, text: T("Energy class F or G: in the group EU rules require to be renovated first.", "Clasa energetică F sau G: în grupul pe care regulile UE îl obligă primul la renovare.") });
-  }
-  for (const u of unitViews(ds, ids)) {
-    if (u.lettable && !u.lease && u.vacantDays != null && u.vacantDays > 365) {
-      out.push({ level: "warn", kind: "unit", id: u.id, propertyId: u.propertyId, title: u.code, amount: (u.ervPerSqm ?? 0) * u.gla * 12,
-        text: (() => { const mt = monthsText(Math.round(u.vacantDays! / 30.4375)); return T(`Empty for ${mt.en}.`, `Liber de ${mt.ro}.`); })() });
+    const pid = tenantProp.get(t.key) ?? null;
+    if ((t.grade ?? 0) >= 4 && t.pct >= 0.05) {
+      const months = t.rent > 0 ? t.security / (t.rent / 12) : 0;
+      out.push({ ...base, key: `grade-${t.key}`, kind: "tenant", status: "now", severity: t.grade === 5 ? "warn" : "na", propertyId: pid, propertyName: pid ? name.get(pid) ?? null : null, title: t.label, actBy: null, eventDate: null,
+        impact: t.rent, impactKind: "at_stake",
+        situation: T(`Credit grade ${t.grade}, ${pctText(t.pct)} of rent, ${monthsText(Math.round(months)).en} of rent held as security.`, `Nota de credit ${t.grade}, ${pctText(t.pct)} din chirie, garanții de ${monthsText(Math.round(months)).ro} de chirie.`),
+        next: T("Ask for a bank guarantee or a parent company guarantee to cover at least three months, and check payments every month.", "Cere o scrisoare de garanție bancară sau garanția companiei-mamă pentru cel puțin trei luni și verifică plățile lunar.") });
     }
   }
-  return out.sort((a, b) => (a.level === b.level ? b.amount - a.amount : a.level === "bad" ? -1 : 1));
+  const old = new Map<string, number>();
+  for (const c of ds.openCharges) if (ids.has(c.propertyId) && daysBetween(c.dueDate, asOf) > 90) old.set(c.tenantId, (old.get(c.tenantId) ?? 0) + c.gross - c.paid);
+  const tenantName = new Map(ds.leases.map((l) => [l.tenantId, { name: l.tenantName, pid: l.propertyId }]));
+  for (const [tid, amt] of old) {
+    if (amt < 1) continue;
+    const tn = tenantName.get(tid);
+    out.push({ ...base, key: `arr-${tid}`, kind: "arrears", status: "now", severity: "warn", propertyId: tn?.pid ?? null, propertyName: tn ? name.get(tn.pid) ?? null : null, title: tn?.name ?? "", actBy: null, eventDate: null,
+      impact: amt, impactKind: "at_stake",
+      situation: T(`${moneyText(amt, cur).en} more than 90 days late.`, `${moneyText(amt, cur).ro} cu peste 90 de zile întârziere.`),
+      next: T("Draw on the deposit or guarantee, agree a written payment plan, or start recovery. Old debt is rarely paid in full.", "Execută garanția, convine în scris un plan de plată sau începe recuperarea. Datoriile vechi se recuperează rar integral.") });
+  }
+
+  // Space empty for more than a year.
+  for (const u of unitViews(ds, ids)) {
+    if (!u.lettable || u.lease || u.vacantDays == null || u.vacantDays <= 365) continue;
+    const cost = (u.ervPerSqm ?? 0) * u.gla;
+    out.push({ ...base, key: `vac-${u.id}`, kind: "vacancy", status: "now", severity: "na", propertyId: u.propertyId, propertyName: name.get(u.propertyId) ?? null, unitId: u.id, title: u.code, actBy: null, eventDate: null,
+      impact: cost, impactKind: "per_month",
+      situation: T(`Empty for ${monthsText(Math.round(u.vacantDays / 30.4375)).en}.`, `Liber de ${monthsText(Math.round(u.vacantDays / 30.4375)).ro}.`),
+      next: T("Review the asking rent, the incentives and the fit-out with your agent. Space that has not let in a year usually needs one of the three to change.", "Revizuiește cu agentul chiria cerută, stimulentele și amenajarea. Spațiul neînchiriat de un an cere de obicei schimbarea uneia dintre ele.") });
+  }
+
+  // Data that the figures above rely on.
+  for (const c of profile.coverage) {
+    if (c.share == null || c.share >= 0.8) continue;
+    out.push({ ...base, key: `data-${c.key}`, kind: "data", status: "planned", severity: "na", propertyId: null, propertyName: null, title: c.name.en, actBy: null, eventDate: null, impact: 0, impactKind: "at_stake",
+      situation: T(`${c.name.en}: ${pctText(c.share)} filled in.`, `${c.name.ro}: ${pctText(c.share)} completat.`),
+      next: T("Fill it in on each property's risk page or import it from Excel. Until then, Trackr uses its default assumptions.", "Completează pe pagina de risc a fiecărei proprietăți sau importă din Excel. Până atunci, Trackr folosește ipotezele implicite.") });
+  }
+
+  return out.sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || (a.actBy ?? "9999").localeCompare(b.actBy ?? "9999") || b.impact - a.impact);
 }
 
 // ---------- stress test ----------
@@ -853,12 +1192,15 @@ export interface UnitRisk {
   lettable: boolean;
   status: string;
   lease: LeaseRow | null;
+  /** The lease's outlook: renewal chance used and expected costs. */
+  outlook: LeaseOutlook | null;
+  /** The lease's plan item, for a commercial lease with an end or break ahead. */
+  plan: PlanItem | null;
   /** Share of the property's contracted rent. */
   shareOfProperty: number | null;
   monthsToEvent: number | null;
   event: "break" | "expiry" | null;
   eventDate: string | null;
-  breakNoticeBy: string | null;
   rentPerSqm: number | null;
   ervPerSqm: number | null;
   ervGapPct: number | null;
@@ -868,22 +1210,30 @@ export interface UnitRisk {
   payTrend: { recent: number | null; before: number | null };
   vacantDays: number | null;
   vacancyCostMonth: number | null;
-  flags: { level: "bad" | "warn"; text: Txt }[];
+  /** Points worth a look. Never red: a unit's own events are ordinary work. */
+  notes: { level: "warn" | "na"; text: Txt }[];
 }
 
-export function unitRisk(ds: Dataset, unitId: string): UnitRisk | null {
+export function unitRisk(ds: Dataset, unitId: string, settings: RiskSettings = DEFAULT_RISK_SETTINGS): UnitRisk | null {
   const unit = ds.units.find((x) => x.id === unitId);
   if (!unit) return null;
-  return unitRiskList(ds, unit.propertyId).find((x) => x.unitId === unitId) ?? null;
+  return unitRiskList(ds, unit.propertyId, settings).find((x) => x.unitId === unitId) ?? null;
 }
 
-/** Units of one property with their risk flags, for the property risk page. */
-export function unitRiskList(ds: Dataset, propertyId: string): UnitRisk[] {
+/** Units of one property with their outlook and notes, for the property risk page. */
+export function unitRiskList(ds: Dataset, propertyId: string, settings: RiskSettings = DEFAULT_RISK_SETTINGS): UnitRisk[] {
   const propRent = m.sum(ds.leases.filter((l) => l.propertyId === propertyId).map((l) => l.contractedRent));
-  return unitViews(ds, new Set([propertyId])).map((u) => buildUnitRisk(ds, u, propRent));
+  const outlooks = new Map(leaseOutlooks(ds, new Set([propertyId]), settings).map((o) => [o.leaseId, o]));
+  const pname = ds.properties.find((p) => p.id === propertyId)?.name ?? null;
+  const horizon = addMonths(ds.asOf, settings.talkMonths.commercial + 6);
+  return unitViews(ds, new Set([propertyId])).map((u) => {
+    const o = u.lease ? outlooks.get(u.lease.leaseId) ?? null : null;
+    const plan = o && o.leaseType !== "residential" && o.eventDate <= horizon ? leasePlanItem(o, settings, ds.asOf, ds.currency, pname) : null;
+    return buildUnitRisk(ds, u, propRent, o, plan);
+  });
 }
 
-function buildUnitRisk(ds: Dataset, u: ReturnType<typeof unitViews>[number], propRent: number): UnitRisk {
+function buildUnitRisk(ds: Dataset, u: ReturnType<typeof unitViews>[number], propRent: number, outlook: LeaseOutlook | null, plan: PlanItem | null): UnitRisk {
   const asOf = ds.asOf;
   const lease = u.lease;
   const ev = lease ? eventDate(lease) : null;
@@ -899,33 +1249,23 @@ function buildUnitRisk(ds: Dataset, u: ReturnType<typeof unitViews>[number], pro
   const payTrend = { recent: avg(months.slice(-3)), before: avg(months.slice(0, 9)) };
   const securityMonths = lease && lease.contractedRent > 0 ? (lease.security ?? 0) / lease.contractedRent : null;
   const monthsToEvent = ev ? daysBetween(asOf, ev) / 30.4375 : null;
-  const flags: UnitRisk["flags"] = [];
+  const notes: UnitRisk["notes"] = [];
   if (lease) {
-    // One-year residential leases are normal: only the last 3 months before the end need a look.
-    const horizon = lease.leaseType === "residential" ? 3 : 12;
-    if (monthsToEvent != null && monthsToEvent <= horizon) {
-      const mt = monthsText(Math.max(0, Math.round(monthsToEvent)));
-      flags.push({
-        level: lease.leaseType !== "residential" && monthsToEvent <= 6 ? "bad" : "warn",
-        text: event === "break" ? T(`The tenant can break the lease in ${mt.en}.`, `Chiriașul poate rezilia în ${mt.ro}.`) : T(`The lease ends in ${mt.en}.`, `Contractul expiră în ${mt.ro}.`),
-      });
-    }
-    if ((lease.creditGrade ?? 0) >= 4) flags.push({ level: lease.creditGrade === 5 ? "bad" : "warn", text: T(`Tenant credit grade ${lease.creditGrade}.`, `Nota de credit a chiriașului: ${lease.creditGrade}.`) });
-    if (arrears.d90plus > 0) flags.push({ level: "bad", text: T("Rent more than 90 days late.", "Chirie cu peste 90 de zile întârziere.") });
-    else if (arrears.d31_60 + arrears.d61_90 > 0) flags.push({ level: "warn", text: T("Rent more than 30 days late.", "Chirie cu peste 30 de zile întârziere.") });
-    if (securityMonths != null && securityMonths < 1) flags.push({ level: securityMonths === 0 ? "bad" : "warn", text: securityMonths === 0 ? T("No deposit or guarantee held.", "Nicio garanție deținută.") : T("Less than one month of rent held as security.", "Garanție mai mică de o lună de chirie.") });
-    if (u.ervGapPct != null && u.ervGapPct > 0.15) flags.push({ level: "warn", text: T(`Rent is ${Math.round(u.ervGapPct * 100)}% above market: at risk at renewal.`, `Chiria este cu ${Math.round(u.ervGapPct * 100)}% peste piață: expusă la reînnoire.`) });
-    if (payTrend.recent != null && payTrend.before != null && payTrend.recent - payTrend.before > 10) flags.push({ level: "warn", text: T(`Pays ${Math.round(payTrend.recent - payTrend.before)} days later than before.`, `Plătește cu ${Math.round(payTrend.recent - payTrend.before)} zile mai târziu decât înainte.`) });
+    if (arrears.d90plus > 0) notes.push({ level: "warn", text: T("Rent more than 90 days late.", "Chirie cu peste 90 de zile întârziere.") });
+    else if (arrears.d31_60 + arrears.d61_90 > 0) notes.push({ level: "na", text: T("Rent more than 30 days late.", "Chirie cu peste 30 de zile întârziere.") });
+    if (lease.tenantKind !== "natural_person" && (lease.creditGrade ?? 0) >= 4) notes.push({ level: "warn", text: T(`Tenant credit grade ${lease.creditGrade}.`, `Nota de credit a chiriașului: ${lease.creditGrade}.`) });
+    if (securityMonths != null && securityMonths < 1 && lease.leaseType !== "residential") notes.push({ level: "na", text: securityMonths === 0 ? T("No deposit or guarantee recorded.", "Nicio garanție înregistrată.") : T("Less than one month of rent held as security.", "Garanție mai mică de o lună de chirie.") });
+    if (u.ervGapPct != null && u.ervGapPct > 0.15) notes.push({ level: "na", text: T(`Rent is ${Math.round(u.ervGapPct * 100)}% above market: expect it to fall at renewal.`, `Chiria este cu ${Math.round(u.ervGapPct * 100)}% peste piață: așteaptă-te să scadă la reînnoire.`) });
+    if (payTrend.recent != null && payTrend.before != null && payTrend.recent - payTrend.before > 10) notes.push({ level: "warn", text: T(`Pays ${Math.round(payTrend.recent - payTrend.before)} days later than before.`, `Plătește cu ${Math.round(payTrend.recent - payTrend.before)} zile mai târziu decât înainte.`) });
   } else if (u.lettable && u.vacantDays != null && u.vacantDays > 180) {
     const mt = monthsText(Math.round(u.vacantDays / 30.4375));
-    flags.push({ level: u.vacantDays > 365 ? "bad" : "warn", text: T(`Empty for ${mt.en}.`, `Liber de ${mt.ro}.`) });
+    notes.push({ level: u.vacantDays > 365 ? "warn" : "na", text: T(`Empty for ${mt.en}.`, `Liber de ${mt.ro}.`) });
   }
   return {
-    unitId: u.id, propertyId: u.propertyId, code: u.code, floor: u.floorLabel, gla: u.gla, lettable: u.lettable, status: u.status, lease,
-    shareOfProperty: lease && propRent > 0 ? lease.contractedRent / propRent : null, monthsToEvent, event, eventDate: ev, breakNoticeBy: null,
+    unitId: u.id, propertyId: u.propertyId, code: u.code, floor: u.floorLabel, gla: u.gla, lettable: u.lettable, status: u.status, lease, outlook, plan,
+    shareOfProperty: lease && propRent > 0 ? lease.contractedRent / propRent : null, monthsToEvent, event, eventDate: ev,
     rentPerSqm: u.rentPerSqm, ervPerSqm: u.ervPerSqm, ervGapPct: u.ervGapPct, securityMonths, arrears, payTrend,
     vacantDays: u.vacantDays, vacancyCostMonth: !lease && u.lettable && u.ervPerSqm != null ? u.ervPerSqm * u.gla : null,
-    flags: flags.sort((a, b) => (a.level === b.level ? 0 : a.level === "bad" ? -1 : 1)),
+    notes: notes.sort((a, b) => (a.level === b.level ? 0 : a.level === "warn" ? -1 : 1)),
   };
 }
-

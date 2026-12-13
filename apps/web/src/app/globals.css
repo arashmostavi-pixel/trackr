@@ -674,3 +674,18 @@ mark, .hl {
 @media (max-width: 860px) {
   .watch { grid-template-columns: 1fr; gap: 4px; }
 }
+.badge.accent { background: color-mix(in oklch, var(--accent) 10%, var(--panel)); color: var(--accent); border-color: color-mix(in oklch, var(--accent) 30%, var(--line)); }
+.plan { list-style: none; margin: 0 0 8px; padding: 0; }
+.plan-item { display: grid; grid-template-columns: 132px minmax(0, 1fr) 150px; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line-2); }
+.plan-item:first-child { border-top: 0; }
+.plan-when { display: grid; gap: 4px; align-content: start; justify-items: start; }
+.plan-what { display: grid; gap: 3px; min-width: 0; }
+.plan-next { color: var(--ink-2); max-width: 86ch; }
+.plan-money { text-align: right; color: var(--ink-2); }
+.stage-form { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.stage-form select { height: 28px; }
+@media (max-width: 860px) {
+  .plan-item { grid-template-columns: 1fr; gap: 4px; }
+  .plan-money { text-align: left; }
+}
+.num-in { width: 84px; height: 28px !important; min-height: 0; text-align: right; font-variant-numeric: tabular-nums; }

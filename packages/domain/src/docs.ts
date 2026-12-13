@@ -5,6 +5,7 @@ import { METRICS } from "./definitions";
 import { RULES } from "./insights/index";
 import { RISK_INDICATORS } from "./risk";
 import { DEFAULT_REFI, INSURANCE_WARN_DAYS, RISK_FAMILIES, RISK_TAB_INDICATORS, SEISMIC_CODE_YEAR, STRESS_PRESETS } from "./risk-profile";
+import { DEFAULT_RISK_SETTINGS } from "./risk-settings";
 
 const UNIT: Record<string, string> = { money: "currency", pct: "%", years: "years", ratio: "x", days: "days", moneyPerSqm: "currency / sqm / year", sqm: "sqm", count: "count" };
 
@@ -66,6 +67,15 @@ const lines = [
   "Every signal is measured for the whole portfolio, for one property and, where it applies, for one unit. A missing input is \"no data\", never fine.",
   "A signal that does not apply is fine: no debt carries no debt risk, and residential leases are left out of lease-term signals because one-year leases are normal.",
   "",
+  "### Limits and targets",
+  "",
+  "A signal is one of two kinds.",
+  "",
+  "- A lender limit comes from a loan agreement or a lender's credit policy: LTV, ICR, DSCR, debt yield and covenant headroom. It reads within limit, close to limit or over limit. Over limit is red.",
+  "- A target is the owner's own comfort level. It reads on target, or above or below target, which means review it. A target never turns red: a lease ending or a tenant concentration is part of running property, not a breach.",
+  "",
+  "Red is used for a lender limit that is crossed and for three matters that are breaches in themselves: a building in seismic class RsI, an insurance policy that has ended, and a loan ending within 12 months whose balance its security can no longer refinance. The organization sets its own targets, limits and assumptions under Risks, Targets and assumptions; the values below are Trackr's defaults.",
+  "",
   ...RISK_FAMILIES.flatMap((f) => [
     `### ${f.name.en}`,
     "",
@@ -76,6 +86,33 @@ const lines = [
     ...RISK_TAB_INDICATORS.filter((i) => i.family === f.key).map((i) => `| ${i.name.en} | ${i.rule.en} |`),
     "",
   ]),
+  "### Expected rent loss",
+  "",
+  "Instead of counting all rent with a lease end as lost, each lease is weighted by what is likely to happen, the way valuers weight renewal and re-letting in a cash-flow model. Over the next 12 months, per lease:",
+  "",
+  "- chance of staying: the default for the type of space, replaced by the renewal stage recorded (signed 100%, terms agreed at least 90%, negotiating at least 75%, tenant leaving 0%);",
+  "- months empty: (1 - chance of staying) x the months a space usually stays empty, counted only inside the 12 months;",
+  "- letting: (1 - chance of staying) x (letting cost x a year's rent + rent-free months x a month's rent), at market rent where it is known;",
+  "- tenant failing: the yearly default rate for the tenant's credit grade x (months of rent lost + months empty) x a month's rent, less the deposit and guarantee held.",
+  "",
+  "Expected loss = the sum over leases, as a share of contracted rent a year. Defaults:",
+  "",
+  "| Space type | Chance of staying | Months empty | Rent-free months | Letting cost, share of a year's rent |",
+  "| --- | --- | --- | --- | --- |",
+  ...Object.entries(DEFAULT_RISK_SETTINGS.leasing).map(([g, a]) => `| ${g} | ${a.renewal * 100}% | ${a.downtime} | ${a.freeRent} | ${a.lettingCost * 100}% |`),
+  "",
+  `Yearly default rate by credit grade: ${Object.entries(DEFAULT_RISK_SETTINGS.pd).map(([g, v]) => `${g} ${+(v * 100).toFixed(2)}%`).join(", ")}. Months of rent lost when a tenant fails: ${DEFAULT_RISK_SETTINGS.recoveryMonths}.`,
+  "",
+  "### Action plan",
+  "",
+  `Each item has a status, a date to act by, the date of the event, what is happening, the next step and the money involved. Commercial renewal talks are planned ${DEFAULT_RISK_SETTINGS.talkMonths.commercial} months before a lease end or break, residential renewals ${DEFAULT_RISK_SETTINGS.talkMonths.residential} months before, refinancing ${DEFAULT_RISK_SETTINGS.refiLeadMonths} months before a loan ends.`,
+  "",
+  "- Planned: the date to act has not come yet.",
+  "- To do: the date to act has passed and nothing is recorded yet.",
+  "- Late: under 3 months to the event and nothing recorded.",
+  "- On track: renewal talks or a signed renewal are recorded.",
+  "- Decision needed: something has to be decided, such as funding a refinancing gap, re-letting space a tenant is leaving, or curing a covenant breach.",
+  "",
   "### Refinancing test",
   "",
   `For each loan, the balance still owed just before the final repayment is compared with the largest new loan its security would raise today: the lowest of value x maximum LTV (default ${DEFAULT_REFI.maxLtv * 100}%), NOI / (minimum ICR (default ${DEFAULT_REFI.minIcr}x) x test rate) and NOI / minimum debt yield (default ${DEFAULT_REFI.minDebtYield * 100}%). The test rate is the loan's rate today plus ${DEFAULT_REFI.rateUp * 100} percentage points. Values are held at today's level. The defaults can be changed on the page.`,

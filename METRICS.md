@@ -94,18 +94,27 @@ Generated from `packages/domain/src/risk-profile.ts`. Research and sources: `doc
 Every signal is measured for the whole portfolio, for one property and, where it applies, for one unit. A missing input is "no data", never fine.
 A signal that does not apply is fine: no debt carries no debt risk, and residential leases are left out of lease-term signals because one-year leases are normal.
 
+### Limits and targets
+
+A signal is one of two kinds.
+
+- A lender limit comes from a loan agreement or a lender's credit policy: LTV, ICR, DSCR, debt yield and covenant headroom. It reads within limit, close to limit or over limit. Over limit is red.
+- A target is the owner's own comfort level. It reads on target, or above or below target, which means review it. A target never turns red: a lease ending or a tenant concentration is part of running property, not a breach.
+
+Red is used for a lender limit that is crossed and for three matters that are breaches in themselves: a building in seismic class RsI, an insurance policy that has ended, and a loan ending within 12 months whose balance its security can no longer refinance. The organization sets its own targets, limits and assumptions under Risks, Targets and assumptions; the values below are Trackr's defaults.
+
 ### Leverage and debt service
 
 Does the rent pay the debt, and how far can value fall?
 
 | Signal | Rule |
 | --- | --- |
-| Loan to value (LTV) | Loan balance / value of the properties securing it. Watch from 60%, act above 75%. |
-| Interest cover (ICR) | NOI / interest paid over the last 12 months. Watch below 2.0x, act below 1.5x. |
-| Debt service cover (DSCR) | NOI / principal and interest paid over the last 12 months. Watch below 1.25x, act below 1.10x. |
-| Debt yield | NOI over 12 months / loan balance. It does not depend on the interest rate. Watch below 10%, act below 8%. |
-| Break-even occupancy | Operating costs and loan payments over 12 months / income with every space let at market rent. Watch above 80%, act above 90%. |
-| Tightest covenant headroom | Distance to the closest bank limit, as a share of the limit. Watch below 10%, act when the limit is breached. |
+| Loan to value (LTV) | Loan balance / value of the properties securing it. |
+| Interest cover (ICR) | NOI / interest paid over the last 12 months. |
+| Debt service cover (DSCR) | NOI / principal and interest paid over the last 12 months. |
+| Debt yield | NOI over 12 months / loan balance. |
+| Break-even occupancy | Operating costs and loan payments over 12 months / income with every space let at market rent. |
+| Tightest covenant headroom | Distance to the closest limit in a loan agreement, as a share of the limit. |
 
 ### Refinancing
 
@@ -113,9 +122,9 @@ Can each loan be repaid or refinanced when it ends?
 
 | Signal | Rule |
 | --- | --- |
-| Debt due within 24 months | Balance of loans that end within 24 months / total balance. Watch from 25%, act above 50%. |
-| LTV at maturity | Balance still owed when the loan ends / today's value of its security. Watch from 60%, act above 75%. |
-| Equity needed to refinance | Balance at maturity that a new loan would not cover under the refinancing test, as a share of that balance. Watch when above 0, act above 10%. |
+| Debt due within 24 months | Balance of loans that end within 24 months / total balance. |
+| LTV at maturity | Balance still owed when the loan ends / today's value of its security. |
+| Equity needed to refinance | Balance at maturity that a new loan would not cover under the refinancing test, as a share of that balance. |
 
 ### Interest rates and currency
 
@@ -123,23 +132,23 @@ What happens when rates rise or the currency moves?
 
 | Signal | Rule |
 | --- | --- |
-| Unhedged floating debt | Floating-rate balance with no swap or cap / total balance. A loan with no hedge recorded counts as unhedged. Watch from 25%, act above 50%. |
-| Interest cover if rates rise 2 points | ICR with unhedged floating debt repriced 2 percentage points higher. Watch below 1.5x, act below 1.2x. |
-| Currency mismatch | Share of debt in a currency the rent is not set in. Watch from 25%, act above 50%. |
+| Unhedged floating debt | Floating-rate balance with no swap or cap / total balance. A floating loan with no hedge recorded counts as unhedged. |
+| Interest cover if rates rise 2 points | ICR with unhedged floating debt repriced 2 percentage points higher. |
+| Currency mismatch | Share of debt in a currency the rent is not set in. |
 
 ### Income and tenants
 
-Where could rent stop?
+How much rent should you expect to lose, and to whom are you exposed?
 
 | Signal | Rule |
 | --- | --- |
-| Income at risk in 12 months | Rent of commercial leases that end or can break within 12 months, and of any lease whose tenant is graded 4 or 5 or owes more than a month's rent. Each lease counts once. One-year residential leases are normal, so their end dates do not count. Watch from 15%, act above 30%. |
-| Lease length to first break | Rent-weighted years until each commercial lease ends or the tenant can first break it. Residential leases are left out. Watch below 3 years, act below 1.5. |
-| Largest tenant | Share of rent paid by the largest tenant group. Watch from 20%, act above 40%. |
-| Rent from weak tenants | Share of rent from tenants graded 4 (weak) or 5 (distressed). Watch from 10%, act above 25%. |
-| Deposits and guarantees held | Deposits and bank or parent guarantees held / monthly rent, in months of rent. Watch below 3 months, act below 1. |
-| Rent above market | Rent above market rent, at risk when the lease is renewed, as a share of rent. Watch from 5%, act above 15%. |
-| Rent more than 90 days late | Unpaid amounts more than 90 days past due / a year's rent. Watch from 1%, act above 3%. |
+| Expected rent loss, next 12 months | For each lease that ends or can break within 12 months: the chance the tenant leaves x months empty x rent, plus the letting costs. For each tenant: its yearly default rate x the rent lost if it fails, less deposits held. Divided by a year's rent. |
+| Lease length to first break | Rent-weighted years until each commercial lease ends or the tenant can first break it. Residential leases are left out. |
+| Largest tenant | Share of rent paid by the largest tenant group. |
+| Rent from weak tenants | Share of rent from tenants graded 4 (weak) or 5 (distressed). |
+| Deposits and guarantees held | Deposits and bank or parent guarantees held / monthly rent, in months of rent. |
+| Rent above market | Rent above market rent, as a share of rent. |
+| Rent more than 90 days late | Unpaid amounts more than 90 days past due / a year's rent. |
 
 ### Asset and collateral
 
@@ -147,10 +156,10 @@ Is the value reliable and spread out?
 
 | Signal | Rule |
 | --- | --- |
-| Empty space | Lettable area that is not let. Watch from 5%, act above 15%. |
-| Empty for more than 12 months | Lettable area empty for more than 12 months / lettable area. Watch from 2%, act above 5%. |
-| Age of valuation | Months since the latest valuation, weighted by value. Watch beyond 12 months, act beyond 24. |
-| Largest asset | Share of total value in the single most valuable property. Watch from 25%, act above 40%. |
+| Empty space | Lettable area that is not let. |
+| Empty for more than 12 months | Lettable area empty for more than 12 months / lettable area. |
+| Age of valuation | Months since the latest valuation, weighted by value. |
+| Largest asset | Share of total value in the single most valuable property. |
 
 ### Physical and regulatory
 
@@ -158,10 +167,41 @@ Could an earthquake, flood or energy rule hit the buildings?
 
 | Signal | Rule |
 | --- | --- |
-| Seismic exposure | Share of value in seismic class RsI or RsII, or built before 1978 with no survey. Act now on any RsI building. Watch on any other exposure. |
-| Energy class E to G | Share of value in energy class E, F or G, the group EU rules require to be renovated first. Watch from 10%. Act when classes F and G alone reach 25%. |
-| Value without insurance in force | Share of value with no insurance on record or with a policy that has ended. A policy ending within 60 days is a watch. Act above 25%. |
-| Value in flood zones | Share of value in a flood risk zone. Watch on any exposure: check the flood cover in the insurance policy. |
+| Seismic exposure | Share of value in seismic class RsI or RsII, or built before 1978 with no technical survey. |
+| Energy class E to G | Share of value in energy class E, F or G. |
+| Value without insurance in force | Share of value with no insurance on record or with a policy that has ended. |
+| Value in flood zones | Share of value in a flood risk zone. |
+
+### Expected rent loss
+
+Instead of counting all rent with a lease end as lost, each lease is weighted by what is likely to happen, the way valuers weight renewal and re-letting in a cash-flow model. Over the next 12 months, per lease:
+
+- chance of staying: the default for the type of space, replaced by the renewal stage recorded (signed 100%, terms agreed at least 90%, negotiating at least 75%, tenant leaving 0%);
+- months empty: (1 - chance of staying) x the months a space usually stays empty, counted only inside the 12 months;
+- letting: (1 - chance of staying) x (letting cost x a year's rent + rent-free months x a month's rent), at market rent where it is known;
+- tenant failing: the yearly default rate for the tenant's credit grade x (months of rent lost + months empty) x a month's rent, less the deposit and guarantee held.
+
+Expected loss = the sum over leases, as a share of contracted rent a year. Defaults:
+
+| Space type | Chance of staying | Months empty | Rent-free months | Letting cost, share of a year's rent |
+| --- | --- | --- | --- | --- |
+| office | 65% | 9 | 3 | 15% |
+| retail | 70% | 6 | 2 | 12% |
+| industrial | 70% | 6 | 1 | 10% |
+| residential | 60% | 1 | 0 | 8% |
+| other | 65% | 6 | 2 | 12% |
+
+Yearly default rate by credit grade: g1 0.1%, g2 0.3%, g3 1%, g4 4%, g5 25%, unrated 2%. Months of rent lost when a tenant fails: 3.
+
+### Action plan
+
+Each item has a status, a date to act by, the date of the event, what is happening, the next step and the money involved. Commercial renewal talks are planned 12 months before a lease end or break, residential renewals 3 months before, refinancing 12 months before a loan ends.
+
+- Planned: the date to act has not come yet.
+- To do: the date to act has passed and nothing is recorded yet.
+- Late: under 3 months to the event and nothing recorded.
+- On track: renewal talks or a signed renewal are recorded.
+- Decision needed: something has to be decided, such as funding a refinancing gap, re-letting space a tenant is leaving, or curing a covenant breach.
 
 ### Refinancing test
 

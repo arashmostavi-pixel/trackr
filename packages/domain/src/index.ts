@@ -14,3 +14,4 @@ export * from "./sales";
 export * from "./geo";
 export * from "./risk";
 export * from "./risk-profile";
+export * from "./risk-settings";
