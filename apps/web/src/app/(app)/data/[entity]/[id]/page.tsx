@@ -37,7 +37,7 @@ export default async function EntityForm({ params, searchParams }: { params: Pro
         <div className="form-grid">
           {fields.map((f) => (
             <label className="field" key={f.name}>
-              <span>{f.label} {f.required && <b className="neg">*</b>}</span>
+              <span>{f.label} {f.required && <span className="req">{ctx.locale === "ro" ? "obligatoriu" : "required"}</span>}</span>
               {f.kind === "parent" ? (
                 <select name={f.name} defaultValue={val(f.name)} required={f.required}>
                   <option value="">–</option>

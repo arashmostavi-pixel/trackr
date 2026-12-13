@@ -1,5 +1,6 @@
 "use client";
 
+import type React from "react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./icons";
@@ -16,6 +17,33 @@ export interface SearchLabels {
 }
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/** The label with the typed words marked; matching ignores accents (ș, ț, ă). */
+function Marked({ text, words }: { text: string; words: string[] }) {
+  if (!words.length) return <>{text}</>;
+  // Fold each character on its own so positions in the folded text map back to the original.
+  const chars = [...text];
+  const folded = chars.map((c) => fold(c));
+  const flat = folded.join("");
+  const owner: number[] = [];
+  folded.forEach((f, i) => { for (let k = 0; k < f.length; k++) owner.push(i); });
+  const on = new Array<boolean>(chars.length).fill(false);
+  for (const w of words) {
+    const at = flat.indexOf(w);
+    if (at < 0) continue;
+    for (let k = at; k < at + w.length; k++) on[owner[k]!] = true;
+  }
+  const out: React.ReactNode[] = [];
+  let i = 0;
+  while (i < chars.length) {
+    let j = i;
+    while (j < chars.length && on[j] === on[i]) j++;
+    const piece = chars.slice(i, j).join("");
+    out.push(on[i] ? <mark key={i}>{piece}</mark> : piece);
+    i = j;
+  }
+  return <>{out}</>;
+}
 
 /** Ranks by where the words match: start of the name, a word start, anywhere in the name, then the second line. */
 function score(item: Item, words: string[]): number {
@@ -104,7 +132,7 @@ export function CommandSearch({ pages, labels }: { pages: { label: string; href:
             {results.map((r, i) => (
               <li key={`${r.kind}-${r.href}-${r.label}`} id={`sr-${i}`} role="option" aria-selected={i === at} className={i === at ? "on" : undefined} onMouseEnter={() => setAt(i)} onClick={() => go(r)}>
                 <span className="sr-kind">{labels.kinds[r.kind] ?? r.kind}</span>
-                <span className="sr-label">{r.label}</span>
+                <span className="sr-label"><Marked text={r.label} words={fold(q).split(/\s+/).filter(Boolean)} /></span>
                 {r.sub && <span className="sr-sub">{r.sub}</span>}
               </li>
             ))}

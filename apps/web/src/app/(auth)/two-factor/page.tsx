@@ -39,11 +39,11 @@ export default function TwoFactorPage() {
             <input type="text" name="code" inputMode={backup ? "text" : "numeric"} autoComplete="one-time-code" required autoFocus />
           </label>
           {!backup && (
-            <label style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 12 }}>
+            <label className="check" style={{ marginBottom: 12 }}>
               <input type="checkbox" name="trust" /> Trust this device for 30 days
             </label>
           )}
-          <button className="btn primary" type="submit" disabled={busy} style={{ width: "100%", justifyContent: "center" }}>
+          <button className="btn primary block" type="submit" disabled={busy}>
             Verify
           </button>
           <p style={{ marginBottom: 0 }}>

@@ -11,7 +11,7 @@ export function PrintButton({ label }: { label: string }) {
 /** Ticks or clears every checkbox with the given name in the surrounding form. */
 export function TickAll({ name, label }: { name: string; label: string }) {
   return (
-    <label style={{ display: "inline-flex", gap: 6, alignItems: "center", color: "var(--ink)" }}>
+    <label className="check">
       <input
         type="checkbox"
         onChange={(e) => {

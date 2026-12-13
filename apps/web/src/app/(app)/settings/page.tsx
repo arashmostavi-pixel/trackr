@@ -157,10 +157,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <option value="">{t("label.portfolio")}</option>
                 {data.properties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
-              <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              <label className="check">
                 <input type="number" name="days" defaultValue={30} min={1} max={365} style={{ width: 70 }} /> {t("label.days")}
               </label>
-              <label style={{ display: "flex", gap: 6, alignItems: "center", color: "var(--ink)" }}>
+              <label className="check">
                 <input type="checkbox" name="mask" defaultChecked /> Hide tenant names
               </label>
               <button className="btn primary" type="submit">{t("action.new")}</button>

@@ -78,7 +78,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           return <Link key={k} href={filter("show", k!)} className={show === k ? "on" : undefined}>{label} ({n})</Link>;
         })}
         {types.length > 1 && (
-          <span style={{ marginLeft: "auto", display: "flex", gap: 4, alignItems: "center" }}>
+          <span className="bar" style={{ marginLeft: "auto", gap: 4 }}>
             <Link href={filter("type", "")} className={!kind ? "on" : undefined}>{say("All types", "Toate tipurile")}</Link>
             {types.map((t) => <Link key={t} href={filter("type", t)} className={kind === t ? "on" : undefined}>{typeName(ctx.locale, t)}</Link>)}
           </span>

@@ -30,7 +30,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
       <p className="muted" style={{ maxWidth: 760 }}>{t("import.intro")}</p>
       {typeof error === "string" && <div className="notice err" role="alert">{error}</div>}
 
-      <div className="grid g23" style={{ alignItems: "start" }}>
+      <div className="grid g23 top-aligned">
         <form className="card" action={uploadAction}>
           <label className="field">
             <span>{L === "ro" ? "Ce importezi" : "What are you importing"}</span>

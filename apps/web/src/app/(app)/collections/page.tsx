@@ -121,7 +121,7 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
                     <td className="muted">{r.unit ?? "–"}</td>
                     <td>{r.type.replace(/_/g, " ")}</td>
                     <td>{r.period}</td>
-                    <td className={r.due < now ? "neg" : ""}>{date(r.due, ctx.locale)}</td>
+                    <td className={r.due < now ? "neg" : ""}>{date(r.due, ctx.locale)}{r.due < now && <span className="urgent">{ctx.locale === "ro" ? "restant" : "overdue"}</span>}</td>
                     <td className="num">{num(r.gross, ctx.locale, 2)}</td>
                     <td className="num">{num(r.open, ctx.locale, 2)}</td>
                   </tr>

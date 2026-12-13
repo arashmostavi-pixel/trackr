@@ -115,7 +115,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
           <PrintButton label={t("action.print")} />
         </div>
       </div>
-      <div className="grid g2" style={{ marginTop: 14, alignItems: "start" }}>
+      <div className="grid g2 top-aligned" style={{ marginTop: 14 }}>
         {list("opportunity")}
         {list("risk")}
       </div>

@@ -3,11 +3,12 @@ import Link from "next/link";
 import { money, num, pct } from "@/lib/format";
 import type { Locale } from "@/lib/i18n";
 
+/** Every coloured cell also says in words how urgent it is; colour is never the only signal. */
 const LEVEL = {
-  good: { en: "fine", ro: "în regulă", mark: "" },
-  warn: { en: "watch", ro: "de urmărit", mark: "!" },
-  bad: { en: "problem", ro: "problemă", mark: "!!" },
-  na: { en: "no data", ro: "fără date", mark: "" },
+  good: { en: "fine", ro: "în regulă", word: false },
+  warn: { en: "watch", ro: "atenție", word: true },
+  bad: { en: "act now", ro: "acționează", word: true },
+  na: { en: "no data", ro: "fără date", word: false },
 } as const;
 
 function show(format: "pct" | "years" | "ratio", v: number | null, locale: Locale) {
@@ -45,8 +46,7 @@ export function RiskHeatmap({ rows, locale, propertyHref }: { rows: RiskRow[]; l
                   return (
                     <td key={c.key} className={`hm ${c.level}`} title={ind.rule[locale]}>
                       <span className="hm-v">{show(ind.format, c.value, locale)}</span>
-                      {LEVEL[c.level].mark && <span className="hm-m" aria-hidden="true">{LEVEL[c.level].mark}</span>}
-                      <span className="sr">{LEVEL[c.level][locale]}</span>
+                      {LEVEL[c.level].word ? <span className="hm-w">{LEVEL[c.level][locale]}</span> : <span className="sr">{LEVEL[c.level][locale]}</span>}
                     </td>
                   );
                 })}
@@ -57,8 +57,8 @@ export function RiskHeatmap({ rows, locale, propertyHref }: { rows: RiskRow[]; l
       </div>
       <div className="legend" style={{ marginTop: 10 }}>
         <span><span className="dot hm good" />{ro ? "În regulă" : "Fine"}</span>
-        <span><span className="dot hm warn" />{ro ? "De urmărit (!)" : "Watch (!)"}</span>
-        <span><span className="dot hm bad" />{ro ? "Problemă (!!)" : "Problem (!!)"}</span>
+        <span><span className="dot hm warn" />{ro ? "Atenție" : "Watch"}</span>
+        <span><span className="dot hm bad" />{ro ? "Acționează" : "Act now"}</span>
         <span><span className="dot hm na" />{ro ? "Fără date" : "No data"}</span>
       </div>
       <details className="more" style={{ marginTop: 8 }}>

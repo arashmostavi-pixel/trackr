@@ -18,9 +18,13 @@ export function mapPoints(places: PropertyPlace[], dash: Dashboard, risk: RiskRo
       lines.push(`${ro ? "Ocupare" : "Occupancy"} ${pct(k.occPhysical, locale)}`, `${ro ? "Chirie pe an" : "Rent a year"} ${money(k.passingRent, dash.currency, locale)}`);
       if (k.arrears.total > 0) lines.push(`${ro ? "Restanțe" : "Arrears"} ${money(k.arrears.total, dash.currency, locale)}`);
     } else if (k.gav != null) lines.push(`${ro ? "Valoare" : "Value"} ${money(k.gav, dash.currency, locale)}`);
+    const state = !row ? "none" : row.bad > 0 ? "bad" : row.warn > 0 ? "warn" : "good";
+    // The pin's colour is repeated in words on its card.
+    if (state === "bad") lines.unshift(ro ? `Acționează: ${row!.bad} semne de risc` : `Act now: ${row!.bad} risk sign${row!.bad > 1 ? "s" : ""}`);
+    else if (state === "warn") lines.unshift(ro ? `Atenție: ${row!.warn} semne de urmărit` : `Watch: ${row!.warn} sign${row!.warn > 1 ? "s" : ""} to watch`);
     out.push({
       id: pl.id, name: pl.name, lat: pl.place.lat, lng: pl.place.lng, approximate: pl.place.approximate,
-      state: !row ? "none" : row.bad > 0 ? "bad" : row.warn > 0 ? "warn" : "good",
+      state,
       lines, href: href(pl.id), photo: pl.coverId ? `/api/files/${pl.coverId}` : undefined,
     });
   }
@@ -42,8 +46,8 @@ export function MapLegendText(locale: Locale) {
   const ro = locale === "ro";
   return {
     good: ro ? "În regulă" : "Fine",
-    warn: ro ? "De urmărit" : "Watch",
-    bad: ro ? "Problemă" : "Problem",
+    warn: ro ? "Atenție" : "Watch",
+    bad: ro ? "Acționează" : "Act now",
     none: ro ? "Dezvoltare sau teren" : "Development or land",
     approx: ro ? "Poziție aproximativă (centrul orașului)" : "Approximate position (city centre)",
   };

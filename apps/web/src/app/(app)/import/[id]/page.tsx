@@ -105,7 +105,7 @@ export default async function ImportBatchPage({ params, searchParams }: { params
             {template.fields.map((f) => (
               <label className="field" key={f.key}>
                 <span title={f.hint?.[L]}>
-                  {f.label[L]} {f.required && <b className="neg">*</b>}
+                  {f.label[L]} {f.required && <span className="req">{L === "ro" ? "obligatoriu" : "required"}</span>}
                 </span>
                 <select name={`map_${f.key}`} defaultValue={state.mapping[f.key] ?? ""} disabled={applied}>
                   <option value="">{t("import.notMapped")}</option>
@@ -123,7 +123,7 @@ export default async function ImportBatchPage({ params, searchParams }: { params
           )}
           {!applied && (
             <div className="bar">
-              <label style={{ display: "flex", gap: 6, alignItems: "center", color: "var(--ink)" }}>
+              <label className="check">
                 <input type="checkbox" name="remember" defaultChecked /> {t("import.saveMapping")}
               </label>
               <button className="btn" type="submit" name="intent" value="validate">{t("import.validate")}</button>

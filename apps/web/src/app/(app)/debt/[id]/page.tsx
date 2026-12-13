@@ -85,7 +85,7 @@ export default async function LoanPage({ params, searchParams }: { params: Promi
                 <div className="what">{say("Limit", "Limită")} {c.operator === "max" ? "≤" : "≥"} {fmtCond(c.kind, c.threshold)} · {say("now", "acum")} <b>{fmtCond(c.kind, c.actual)}</b></div>
                 {c.actual == null && <div className="muted small">{c.kind === "ltv" ? say("Link the buildings used as security (Edit) and add their valuation to measure it.", "Leagă clădirile aduse în garanție (Editează) și adaugă evaluarea lor ca să se poată calcula.") : say("Needs the buildings used as security and a repayment schedule.", "Necesită clădirile aduse în garanție și graficul de rambursare.")}</div>}
               </div>
-              <div style={{ textAlign: "right" }}>
+              <div className="stack-v">
                 <HealthLabel h={c.health} locale={ctx.locale} />
                 {ctx.canWrite && <form action={deleteCovenantAction} style={{ marginTop: 6 }}><input type="hidden" name="id" value={id} /><input type="hidden" name="covenantId" value={c.covenantId} /><button className="btn sm" type="submit">{say("Remove", "Elimină")}</button></form>}
               </div>
@@ -144,7 +144,7 @@ export default async function LoanPage({ params, searchParams }: { params: Promi
           <h3>{say("No schedule yet", "Niciun grafic încă")}</h3>
           <p>{say("Build one from the loan's terms, or import the schedule the bank sent you (Excel) for exact figures.", "Construiește-l din datele creditului sau importă graficul primit de la bancă (Excel) pentru cifre exacte.")}</p>
           {ctx.canWrite && (
-            <div className="bar" style={{ justifyContent: "center" }}>
+            <div className="bar">
               {loan.amortisation !== "custom" && <form action={rebuildScheduleAction}><input type="hidden" name="id" value={id} /><button className="btn primary" type="submit">{say("Build from terms", "Construiește din date")}</button></form>}
               <Link className="btn" href="/import">{say("Import bank schedule", "Importă graficul băncii")}</Link>
             </div>

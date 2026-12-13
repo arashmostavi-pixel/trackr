@@ -193,6 +193,9 @@ set aside:
 - Font: Inter Variable, self-hosted from `apps/web/public/fonts` (SIL OFL), so no request goes to a font service.
 - Search: `GET /api/search` returns the names the person may open (properties, tenants, loans, bank accounts, projects). Row-level security limits it to their organization; matching happens in the browser, so typing sends nothing.
 - The property list sorts and filters in the browser.
+- Colours are OKLCH. Charts (ECharts) and the map (MapLibre) read tokens through `lib/css-color.ts`, which paints each colour on a 1-pixel canvas and returns plain RGB.
+- Heavy browser work (starting the map, drawing each chart) waits for the page to paint and then runs one piece per idle moment (`lib/idle.ts`), so the loading animation never drops below 24 fps.
+- Checks: `scripts/perf/tab-timing.mjs` (tab switch speed), `scripts/perf/frame-rate.mjs` (frames during tab switches and scrolling), `scripts/perf/contrast.mjs` (text contrast in both themes). Each needs the app running and DEMO_PASSWORD set.
 
 ## Speed
 

@@ -39,7 +39,7 @@ export default async function DebtPage({ searchParams }: { searchParams: Promise
           <h3>{say("No loans yet", "Niciun credit încă")}</h3>
           <p>{say("Add your first loan with a few details from the contract (amount, rate, final date) and upload the signed contract. Trackr builds the repayment schedule for you.", "Adaugă primul credit cu câteva date din contract (sumă, dobândă, data finală) și încarcă contractul semnat. Trackr construiește graficul de rambursare.")}</p>
           {ctx.canWrite && (
-            <div className="bar" style={{ justifyContent: "center" }}>
+            <div className="bar">
               <Link className="btn primary" href="/debt/new">+ {say("Add a loan", "Adaugă un credit")}</Link>
               <Link className="btn" href="/import">{say("Import from Excel", "Importă din Excel")}</Link>
             </div>

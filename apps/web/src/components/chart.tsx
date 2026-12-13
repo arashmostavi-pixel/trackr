@@ -5,6 +5,8 @@ import { GridComponent, LegendComponent, TooltipComponent } from "echarts/compon
 import * as echarts from "echarts/core";
 import { SVGRenderer } from "echarts/renderers";
 import { useEffect, useRef, useState } from "react";
+import { cssColor } from "@/lib/css-color";
+import { whenIdle } from "@/lib/idle";
 import { onThemeChange } from "./theme-toggle";
 
 echarts.use([BarChart, LineChart, PieChart, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);
@@ -13,8 +15,7 @@ const FONT = '"Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Robo
 
 /** Chart colours come from the stylesheet, so charts follow the light or dark theme. */
 function colours() {
-  const s = getComputedStyle(document.documentElement);
-  const v = (n: string) => s.getPropertyValue(n).trim();
+  const v = (n: string) => cssColor(n);
   return {
     accent: v("--c-1"), teal: v("--c-2"), amber: v("--c-3"), violet: v("--c-4"), ink: v("--ink-2"), line: v("--line"), grid: v("--line-2"), panel: v("--panel"),
     rent: v("--c-rent"), opex: v("--c-opex"), inflow: v("--c-in"), debt: v("--c-debt"), capex: v("--c-capex"), brk: v("--c-brk"),
@@ -39,15 +40,15 @@ function compact(locale: string, currency: string) {
 function build(spec: ChartSpec, locale: string, currency: string, C: Colours, width = 800): echarts.EChartsCoreOption {
   const money = compact(locale, currency);
   const pct = (v: number) => `${(v * 100).toFixed(0)}%`;
-  const axis = { axisLine: { lineStyle: { color: C.line } }, axisTick: { show: false }, axisLabel: { color: C.ink, fontSize: 11 } };
-  const yMoney = { type: "value", splitLine: { lineStyle: { color: C.grid } }, axisLabel: { color: C.ink, fontSize: 11, formatter: money } };
+  const axis = { axisLine: { lineStyle: { color: C.line } }, axisTick: { show: false }, axisLabel: { color: C.ink, fontSize: 11, fontWeight: 500 } };
+  const yMoney = { type: "value", splitLine: { lineStyle: { color: C.grid } }, axisLabel: { color: C.ink, fontSize: 11, fontWeight: 500, formatter: money } };
   const base = {
     animation: false,
     textStyle: { fontFamily: FONT },
     // Narrow charts: the legend wraps to two or three lines, so the plot starts lower.
     grid: { left: 8, right: 12, top: width < 420 ? 74 : width < 640 ? 52 : 30, bottom: 4, containLabel: true },
-    legend: { top: 0, left: 0, right: 0, itemWidth: 10, itemHeight: 10, itemGap: 18, icon: "rect", textStyle: { color: C.ink, fontSize: 11.5, fontFamily: FONT } },
-    tooltip: { trigger: "axis", confine: true, backgroundColor: C.tipBg, borderColor: C.tipLine, textStyle: { fontSize: 12, color: C.tipInk }, valueFormatter: (v: unknown) => (typeof v === "number" ? money(v) : "–") },
+    legend: { top: 0, left: 0, right: 0, itemWidth: 10, itemHeight: 10, itemGap: 18, icon: "rect", textStyle: { color: C.ink, fontSize: 12, fontWeight: 500, fontFamily: FONT } },
+    tooltip: { trigger: "axis", confine: true, backgroundColor: C.tipBg, borderColor: C.tipLine, textStyle: { fontSize: 12, fontWeight: 500, color: C.tipInk }, valueFormatter: (v: unknown) => (typeof v === "number" ? money(v) : "–") },
   };
   switch (spec.kind) {
     case "pnl":
@@ -67,9 +68,9 @@ function build(spec: ChartSpec, locale: string, currency: string, C: Colours, wi
         ...base,
         tooltip: { ...base.tooltip, valueFormatter: (v: unknown) => (typeof v === "number" ? pct(v) : "–") },
         xAxis: { type: "category", data: spec.labels, ...axis },
-        yAxis: { ...yMoney, axisLabel: { color: C.ink, fontSize: 11, formatter: pct } },
+        yAxis: { ...yMoney, axisLabel: { color: C.ink, fontSize: 11, fontWeight: 500, formatter: pct } },
         series: [
-          { name: spec.names.expiry, type: "bar", data: spec.expiry, itemStyle: { color: C.accent, borderRadius: [2, 2, 0, 0] }, barMaxWidth: 26, label: { show: true, position: "top", fontSize: 10.5, color: C.ink, formatter: (p: { value: number }) => pct(p.value) } },
+          { name: spec.names.expiry, type: "bar", data: spec.expiry, itemStyle: { color: C.accent, borderRadius: [2, 2, 0, 0] }, barMaxWidth: 26, label: { show: true, position: "top", fontSize: 11, fontWeight: 500, color: C.ink, formatter: (p: { value: number }) => pct(p.value) } },
           { name: spec.names.brk, type: "bar", data: spec.brk, itemStyle: { color: C.brk, borderRadius: [2, 2, 0, 0] }, barMaxWidth: 26 },
         ],
       };
@@ -93,15 +94,15 @@ function build(spec: ChartSpec, locale: string, currency: string, C: Colours, wi
         grid: { ...base.grid, top: 14 },
         xAxis: { type: "category", data: spec.years, ...axis },
         yAxis: yMoney,
-        series: [{ name: spec.label, type: "bar", data: spec.principal, itemStyle: { color: C.violet, borderRadius: [2, 2, 0, 0] }, barMaxWidth: 30, label: { show: true, position: "top", fontSize: 10.5, color: C.ink, formatter: (p: { value: number }) => (p.value === Math.max(...spec.principal) ? money(p.value) : "") } }],
+        series: [{ name: spec.label, type: "bar", data: spec.principal, itemStyle: { color: C.violet, borderRadius: [2, 2, 0, 0] }, barMaxWidth: 30, label: { show: true, position: "top", fontSize: 11, fontWeight: 500, color: C.ink, formatter: (p: { value: number }) => (p.value === Math.max(...spec.principal) ? money(p.value) : "") } }],
       };
     case "donut":
       return {
         animation: false,
         textStyle: { fontFamily: FONT },
         color: C.palette,
-        tooltip: { trigger: "item", confine: true, backgroundColor: C.tipBg, borderColor: C.tipLine, textStyle: { fontSize: 12, color: C.tipInk }, formatter: (p: { name: string; percent: number }) => `${p.name}: ${p.percent.toFixed(1)}%` },
-        legend: { orient: "vertical", right: 0, top: "middle", itemWidth: 10, itemHeight: 10, icon: "rect", textStyle: { color: C.ink, fontSize: 11.5, fontFamily: FONT } },
+        tooltip: { trigger: "item", confine: true, backgroundColor: C.tipBg, borderColor: C.tipLine, textStyle: { fontSize: 12, fontWeight: 500, color: C.tipInk }, formatter: (p: { name: string; percent: number }) => `${p.name}: ${p.percent.toFixed(1)}%` },
+        legend: { orient: "vertical", right: 0, top: "middle", itemWidth: 10, itemHeight: 10, icon: "rect", textStyle: { color: C.ink, fontSize: 12, fontWeight: 500, fontFamily: FONT } },
         series: [{ type: "pie", radius: ["52%", "80%"], center: ["30%", "50%"], label: { show: false }, data: spec.items, itemStyle: { borderColor: C.panel, borderWidth: 2 } }],
       };
   }
@@ -112,17 +113,25 @@ export function Chart({ spec, locale, currency, height = 240 }: { spec: ChartSpe
   const [themeTick, setThemeTick] = useState(0);
   useEffect(() => onThemeChange(() => setThemeTick((n) => n + 1)), []);
   useEffect(() => {
-    if (!ref.current) return;
-    const chart = echarts.init(ref.current, undefined, { renderer: "svg" });
-    chart.setOption(build(spec, locale, currency, colours(), ref.current.clientWidth));
-    const ro = new ResizeObserver(() => chart.resize());
-    ro.observe(ref.current);
-    const beforePrint = () => chart.resize();
-    window.addEventListener("beforeprint", beforePrint);
+    const el = ref.current;
+    if (!el) return;
+    let chart: ReturnType<typeof echarts.init> | null = null;
+    let ro: ResizeObserver | null = null;
+    const beforePrint = () => chart?.resize();
+    // Each chart is drawn in its own idle moment after the page paints, so several charts
+    // never stall a frame together.
+    const cancel = whenIdle(() => {
+      chart = echarts.init(el, undefined, { renderer: "svg" });
+      chart.setOption(build(spec, locale, currency, colours(), el.clientWidth));
+      ro = new ResizeObserver(() => chart?.resize());
+      ro.observe(el);
+      window.addEventListener("beforeprint", beforePrint);
+    });
     return () => {
+      cancel();
       window.removeEventListener("beforeprint", beforePrint);
-      ro.disconnect();
-      chart.dispose();
+      ro?.disconnect();
+      chart?.dispose();
     };
   }, [spec, locale, currency, themeTick]);
   return <div ref={ref} style={{ width: "100%", height }} role="img" aria-label={spec.kind} />;

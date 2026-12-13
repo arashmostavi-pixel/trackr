@@ -172,10 +172,10 @@ export function PropertyView({ ds, prevDs, propertyId, portfolio, compareLabel, 
                       <td className="muted">{t("col.rentSqm")}</td>
                       <td>
                         {money(sel.rentPerSqm, cur, locale, { compact: false, digits: 2 })} <span className="muted">· ERV {money(sel.ervPerSqm, cur, locale, { compact: false, digits: 2 })}</span>{" "}
-                        {sel.ervGapPct != null && <b className={sel.ervGapPct < -0.15 ? "neg" : ""}>{pct(sel.ervGapPct, locale, 0)}</b>}
+                        {sel.ervGapPct != null && <b className={sel.ervGapPct < -0.15 ? "neg" : ""}>{pct(sel.ervGapPct, locale, 0)}</b>}{sel.ervGapPct != null && sel.ervGapPct < -0.15 && <span className="urgent warn">{locale === "ro" ? "sub piață" : "below market"}</span>}
                       </td>
                       <td className="muted">{t("col.arrears")}</td>
-                      <td className={sel.arrears > 0 ? "neg" : ""}>{money(sel.arrears, cur, locale, { compact: false })}</td>
+                      <td className={sel.arrears > 0 ? "neg" : ""}>{money(sel.arrears, cur, locale, { compact: false })}{sel.arrears > 0 && <span className="urgent">{locale === "ro" ? "restant" : "overdue"}</span>}</td>
                     </tr>
                     <tr>
                       <td className="muted">{t("col.leaseEnd")}</td>
@@ -238,9 +238,9 @@ export function PropertyView({ ds, prevDs, propertyId, portfolio, compareLabel, 
                         <td className="num">{u.lease ? money(u.lease.passingRent, cur, locale, { compact: false }) : "–"}</td>
                         <td className="num">{u.rentPerSqm == null ? "–" : num(u.rentPerSqm, locale, 2)}</td>
                         <td className="num">{u.ervPerSqm == null ? "–" : num(u.ervPerSqm, locale, 2)}</td>
-                        <td className={`num ${u.ervGapPct != null && u.ervGapPct < -0.15 ? "neg" : ""}`}>{u.ervGapPct == null ? "–" : pct(u.ervGapPct, locale, 0)}</td>
+                        <td className={`num ${u.ervGapPct != null && u.ervGapPct < -0.15 ? "neg" : ""}`}>{u.ervGapPct == null ? "–" : pct(u.ervGapPct, locale, 0)}{u.ervGapPct != null && u.ervGapPct < -0.15 && <span className="urgent warn">{locale === "ro" ? "mică" : "low"}</span>}</td>
                         <td>{u.lease ? date(u.lease.end, locale) : u.vacantSince ? <span className="muted">{num(u.vacantDays, locale)} {t("label.days")}</span> : "–"}</td>
-                        <td className={`num ${u.arrears > 0 ? "neg" : ""}`}>{u.arrears > 0 ? money(u.arrears, cur, locale, { compact: false }) : "–"}</td>
+                        <td className={`num ${u.arrears > 0 ? "neg" : ""}`}>{u.arrears > 0 ? <>{money(u.arrears, cur, locale, { compact: false })}<span className="urgent">{locale === "ro" ? "restant" : "overdue"}</span></> : "–"}</td>
                         <td>
                           <span className={`badge ${u.status}`}>{t(`status.${u.status}` as Key)}</span>
                         </td>
@@ -319,7 +319,7 @@ export function PropertyView({ ds, prevDs, propertyId, portfolio, compareLabel, 
                       <td>{c.kind.toUpperCase()}</td>
                       <td className="num">{f(c.actual)}</td>
                       <td className="num">{f(c.threshold)}</td>
-                      <td className={`num ${c.headroom != null && c.headroom < 0 ? "neg" : ""}`}>{pct(c.headroom, locale)}</td>
+                      <td className={`num ${c.headroom != null && c.headroom < 0 ? "neg" : ""}`}>{pct(c.headroom, locale)}{c.headroom != null && c.headroom < 0 && <span className="urgent">{locale === "ro" ? "încălcat" : "breached"}</span>}</td>
                     </tr>
                   );
                 })}

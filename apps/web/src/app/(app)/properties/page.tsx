@@ -24,6 +24,11 @@ export default async function PropertiesPage({ searchParams }: { searchParams: P
   const placeById = new Map(places.map((p) => [p.id, p]));
   const unplaced = dash.properties.filter((p) => !placeById.get(p.id)?.place);
   const legend = MapLegendText(ctx.locale);
+  // Late rent is flagged by the same published rule as the risk table (over 30 days, share of a year's rent).
+  const lateFlag = (id: string): { neg?: boolean; flag?: "bad" | "warn" } => {
+    const lvl = risk.find((r) => r.id === id)?.cells.find((c) => c.key === "arrears")?.level;
+    return lvl === "bad" ? { neg: true, flag: "bad" } : lvl === "warn" ? { flag: "warn" } : {};
+  };
   const state = (id: string) => {
     const r = risk.find((x) => x.id === id);
     return !r ? null : r.bad > 0 ? "bad" : r.warn > 0 ? "warn" : "good";
@@ -58,7 +63,7 @@ export default async function PropertiesPage({ searchParams }: { searchParams: P
             )}
           </section>
 
-          <div className="bar" style={{ marginTop: 22, justifyContent: "space-between" }}>
+          <div className="bar split" style={{ marginTop: 22 }}>
             <h2 style={{ margin: 0 }}>{say("All properties", "Toate proprietățile")}</h2>
             {ctx.canWrite && <Link className="btn noprint" href="/data/property/new">{t("action.new")}</Link>}
           </div>
@@ -77,7 +82,7 @@ export default async function PropertiesPage({ searchParams }: { searchParams: P
                   { text: rental ? money(k.passingRent || null, cur, ctx.locale) : "–", sort: rental ? k.passingRent : null },
                   { text: rental ? pct(k.netYield, ctx.locale, 2) : "–", sort: rental ? k.netYield : null },
                   { text: k.waultExpiry == null ? "–" : num(k.waultExpiry, ctx.locale, 1), sort: k.waultExpiry },
-                  { text: money(k.arrears.total || null, cur, ctx.locale, { compact: false }), sort: k.arrears.total || null, neg: k.arrears.total > 0.02 * k.passingRent },
+                  { text: money(k.arrears.total || null, cur, ctx.locale, { compact: false }), sort: k.arrears.total || null, ...lateFlag(p.id) },
                 ],
               };
             })}
@@ -89,6 +94,8 @@ export default async function PropertiesPage({ searchParams }: { searchParams: P
               count: say("{n} of {total} shown", "{n} din {total} afișate"),
               none: say("No property matches these filters.", "Nicio proprietate nu corespunde filtrelor."), clear: say("Clear filters", "Șterge filtrele"),
               sortBy: say("Sort by {col}", "Sortează după {col}"),
+              high: say("act now", "acționează"),
+              watch: say("watch", "atenție"),
             }}
           />
         </>

@@ -32,14 +32,14 @@ export default async function RulesPage({ searchParams }: { searchParams: Promis
                 <h3>
                   {rule.title[ctx.locale]} <span className={`badge ${rule.impactClass}`}>{t(rule.impactClass === "risk" ? "insights.risks" : "insights.opportunities")}</span>
                 </h3>
-                <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <label className="check">
                   <input type="checkbox" name="enabled" defaultChecked={cfg?.enabled ?? true} disabled={!ctx.canAdmin} /> {t("insights.enabled")}
                 </label>
               </header>
               <p className="muted" style={{ marginTop: 0 }}>{rule.why[ctx.locale]}</p>
               <div className="bar">
                 {(Object.entries(rule.params) as [string, ParamSpec][]).map(([name, spec]) => (
-                  <label key={name} style={{ display: "flex", gap: 6, alignItems: "center", color: "var(--ink)" }}>
+                  <label key={name} className="check">
                     {spec.label[ctx.locale]}
                     <input type="number" name={`p_${name}`} defaultValue={params[name]} min={spec.min} max={spec.max} step="any" style={{ width: 90 }} disabled={!ctx.canAdmin} />
                     <span className="muted small">({spec.default})</span>

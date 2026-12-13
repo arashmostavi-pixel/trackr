@@ -43,7 +43,7 @@ export default function SignInPage() {
             <span>{ro ? "Parolă" : "Password"}</span>
             <input type="password" name="password" autoComplete="current-password" required />
           </label>
-          <button className="btn primary" type="submit" disabled={busy} style={{ width: "100%", justifyContent: "center" }}>
+          <button className="btn primary block" type="submit" disabled={busy}>
             {busy ? "…" : ro ? "Intră în cont" : "Sign in"}
           </button>
         </form>

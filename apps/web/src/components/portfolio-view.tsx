@@ -299,6 +299,8 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
                           <td className="num">{f(c.threshold)}</td>
                           <td className={`num ${tone === "warn" ? "" : tone}`} style={tone === "warn" ? { color: "var(--warn)", fontWeight: 650 } : { fontWeight: 650 }}>
                             {pct(c.headroom, locale)}
+                            {tone === "neg" && <span className="urgent">{locale === "ro" ? "încălcat" : "breached"}</span>}
+                            {tone === "warn" && <span className="urgent warn">{locale === "ro" ? "aproape de limită" : "close to limit"}</span>}
                           </td>
                           <td className="num">{money(c.cushion, cur, locale)}</td>
                         </tr>
@@ -414,7 +416,16 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
                   <td className="num">{money(x.kpis.noiTtm || null, cur, locale)}</td>
                   <td className="num">{pct(x.kpis.netYield, locale, 2)}</td>
                   <td className="num">{x.kpis.waultExpiry == null ? "–" : num(x.kpis.waultExpiry, locale, 1)}</td>
-                  <td className={`num ${x.kpis.arrears.total > 0.02 * x.kpis.passingRent ? "neg" : ""}`}>{money(x.kpis.arrears.total || null, cur, locale, { compact: false })}</td>
+                  {(() => {
+                    const lvl = risk?.find((r) => r.id === x.id)?.cells.find((c) => c.key === "arrears")?.level;
+                    return (
+                      <td className={`num ${lvl === "bad" ? "neg" : ""}`}>
+                        {money(x.kpis.arrears.total || null, cur, locale, { compact: false })}
+                        {lvl === "bad" && <span className="urgent">{locale === "ro" ? "acționează" : "act now"}</span>}
+                        {lvl === "warn" && <span className="urgent warn">{locale === "ro" ? "atenție" : "watch"}</span>}
+                      </td>
+                    );
+                  })()}
                 </tr>
               ))}
             </tbody>

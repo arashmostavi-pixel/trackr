@@ -99,7 +99,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
                         </td>
                         <td>
                           {ctx.canWrite && (
-                            <div className="bar nowrap" style={{ justifyContent: "flex-end" }}>
+                            <div className="bar nowrap end">
                               {p && (
                                 <>
                                   <form action={confirmMatchesAction}><input type="hidden" name="accountId" value={id} /><input type="hidden" name="txId" value={t.id} /><button className="btn primary sm" type="submit">{say("Confirm", "Confirmă")}</button></form>

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { cssColor } from "@/lib/css-color";
+import { whenIdle } from "@/lib/idle";
 
 export interface MapPoint {
   id: string;
@@ -73,7 +75,7 @@ function loadLibrary(): Promise<Ml> {
   return loading;
 }
 
-const token = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+const token = (name: string, fallback: string) => cssColor(name, fallback);
 
 /** A map with no outside requests: the county outlines of Romania, drawn in the sheet's ink. */
 function outlineStyle() {
@@ -133,7 +135,11 @@ export function PropertyMap({ points, height, streets, labels, pickField }: Prop
     let dead = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const pts: MapPoint[] = JSON.parse(key);
-    loadLibrary()
+    // The map library is large; it is fetched and started once the page has painted and the
+    // browser is idle, so it never freezes the loading animation.
+    let cancelStart = () => {};
+    new Promise<void>((resolve) => { cancelStart = whenIdle(resolve); })
+      .then(() => (dead ? Promise.reject(new Error("unmounted")) : loadLibrary()))
       .then((ml) => {
         if (dead || !box.current) return;
         let loaded = false;
@@ -188,6 +194,7 @@ export function PropertyMap({ points, height, streets, labels, pickField }: Prop
       .catch(() => !dead && setNote("failed"));
     return () => {
       dead = true;
+      cancelStart();
       if (timer) clearTimeout(timer);
       map?.remove();
     };

@@ -13,7 +13,7 @@ export interface PropertyLine {
   photo: string | null;
   state: "good" | "warn" | "bad" | null;
   /** Each figure as the text to show and the number to sort by (null sorts last). */
-  cols: { text: string; sort: number | null; neg?: boolean }[];
+  cols: { text: string; sort: number | null; neg?: boolean; flag?: "bad" | "warn" }[];
 }
 
 export interface TableLabels {
@@ -23,6 +23,9 @@ export interface TableLabels {
   /** Templates: "{n} of {total} properties", "Sort by {col}". */
   count: string;
   none: string; clear: string; sortBy: string;
+  /** Written next to a figure shown in red, so the colour is never the only signal. */
+  high: string;
+  watch: string;
 }
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -104,7 +107,7 @@ export function PropertiesTable({ rows, labels }: { rows: PropertyLine[]; labels
                     <span><b>{r.name}</b><small>{[r.typeLabel, r.city].filter(Boolean).join(", ")}</small></span>
                   </Link>
                 </td>
-                {r.cols.map((c, i) => <td key={i} className={c.neg ? "num neg" : "num"}>{c.text}</td>)}
+                {r.cols.map((c, i) => <td key={i} className={c.neg ? "num neg" : "num"}>{c.text}{c.flag && <span className={c.flag === "bad" ? "urgent" : "urgent warn"}>{c.flag === "bad" ? labels.high : labels.watch}</span>}</td>)}
                 <td>{r.state ? <span className={`badge ${r.state}`}>{labels.states[r.state]}</span> : <span className="muted">–</span>}</td>
               </tr>
             ))}
