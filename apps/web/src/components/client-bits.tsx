@@ -40,3 +40,12 @@ export function ConfirmButton({ label, message, className = "btn danger sm" }: {
     </button>
   );
 }
+
+/** A select that submits its form when changed. */
+export function AutoSelect({ name, defaultValue, options, label }: { name: string; defaultValue: string; options: { value: string; label: string }[]; label: string }) {
+  return (
+    <select name={name} defaultValue={defaultValue} aria-label={label} onChange={(e) => e.currentTarget.form?.requestSubmit()}>
+      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+    </select>
+  );
+}

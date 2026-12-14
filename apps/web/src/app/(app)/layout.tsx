@@ -22,6 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { href: "/development", label: say("Development", "Dezvoltare"), icon: "development", group: assets },
     { href: "/insights", label: t("nav.insights"), icon: "insights", group: assets },
     { href: "/risk", label: say("Risks", "Riscuri"), icon: "risk", group: assets },
+    { href: "/analysis", label: say("Analysis", "Analiză"), icon: "analysis", group: assets },
     ...(ctx.canWrite ? [{ href: "/collections", label: t("nav.collections"), icon: "collections", group: money }] : []),
     { href: "/debt", label: say("Loans", "Credite"), icon: "debt", group: money },
     { href: "/bank", label: say("Bank accounts", "Conturi bancare"), icon: "bank", group: money },

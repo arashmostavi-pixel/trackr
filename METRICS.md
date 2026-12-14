@@ -217,3 +217,57 @@ Applied loan by loan to each loan's security: NOI falls by the rent fall x 12-mo
 - Insurance: a policy ending within 60 days needs attention.
 - Tenant credit grade: 1 very strong, 2 strong, 3 adequate, 4 weak, 5 distressed. Private individuals are not graded.
 - Rent agreed in EUR and invoiced in RON at the BNR rate counts as EUR for currency mismatch.
+
+## Analysis
+
+Code: `packages/domain/src/analysis.ts`. Worked examples: `packages/domain/test/analysis.test.ts`.
+
+### Scenarios and the portfolio stress test
+
+A scenario is a set of changes from today: rent levels, extra empty space, valuation yields, a further value change, floating rates, operating costs, the other currency, and the largest tenant groups that stop paying. Per property, over the last 12 months:
+
+- rent = rent x (1 + rent change) x (1 - extra empty space) x (1 - share of rent from tenants lost) x (1 + currency change x share of rent in the other currency);
+- service charge = service charge x (1 - extra empty space) x (1 - share from tenants lost); costs = costs x (1 + cost change);
+- value = value x (NOI in the scenario / NOI today) x yield / (yield + yield shift) x (1 + further value change), where yield is the valuer's, else NOI / value (direct capitalisation). Land and development keep their value except for the further change.
+- each loan: NOI and value of its own security; interest rises by the rate change on the floating balance not covered by a hedge in force; a loan in the other currency moves with it. Covenants are tested on the result.
+
+Presets:
+
+- Moderate downturn: Rents 5% lower, 5% more empty space, yields 0.5 points higher, rates 1 point higher, costs 5% higher.
+- Severe downturn: Rents 10% lower, 10% more empty space, yields 1 point higher, rates 2 points higher, costs 10% higher.
+- Deep downturn: Rents 20% lower, 15% more empty space, yields 1.5 points higher, rates 3 points higher, and the largest tenant stops paying.
+- Interest rates up: Rates 3 points higher; valuation yields follow by 0.75 points. Rents unchanged.
+- Currency moves 15%: The other currency loses 15% against the reporting currency: rent and debt agreed in it are worth 15% less.
+- Two largest tenants leave: The two largest tenant groups stop paying and their space stays empty.
+
+### Risk factors
+
+Each factor alone, both ways where both exist: Rent levels ±10%; Empty space +5 points; Valuation yields ±0.5 points; Interest rates ±1 point; Operating costs ±10%; Other currency ±10%; Largest tenant leaves. Ordered by the loss of equity (value - debt) on the bad side. Concentration is the Herfindahl index (sum of squared shares). Leverage multiple = value / equity.
+
+### Liquidity forecast
+
+Month by month from the cash entered for today. Expected rent: each lease to its end; after it, the chance of staying from the leasing assumptions (moved by the renewal stage) times the rent, plus the rest times market rent from when the usual empty and rent-free months are over. Collected = rent and service charge x the share of billed rent collected in the last 12 months. Costs: the budget, else the last 12 months' average. Capital works: the CAPEX plan. Debt: the repayment schedule; a loan's final payment is refinanced up to the largest new loan the refinancing test allows, the rest comes from cash. Runway = cash / the average monthly net of the next 12 months, when that is negative.
+
+### Performance attribution
+
+- Income return = NOI over 12 months / (value a year ago + half the capital spent).
+- Capital return = (value today - value a year ago - capital spent) / the same.
+- Total return = income + capital. Contribution = weight x total return, weight = the property's share of capital employed.
+- Segment against the average = weight x (segment return - portfolio return).
+- Return on equity = (NOI - interest + value gain) / (value a year ago - debt a year ago + half the capital spent).
+- Contracted rent bridge: a year of rent a year ago, minus leases that ended, plus new lettings, plus rent changes on leases in force at both dates.
+
+### Debt risk
+
+Each loan's tests: its recorded covenants, else the lender limits in the organization's settings. Distance to breach: value can fall 1 - debt / (LTV line x value); NOI can fall 1 - line x interest / NOI (ICR) or 1 - line x debt service / NOI (DSCR); rates can rise (NOI / line - interest) / floating balance not hedged. Average rate and years to maturity are weighted by balance.
+
+### Portfolio optimisation
+
+- Yield after expected losses = (NOI - expected rent loss from the Risks tab) / value. Review: below the average cost of debt while carrying debt, or LTV over the limit. Improve: 1.5 points under the portfolio median, or over 15% empty.
+- A sale: proceeds after 2% costs repay the property's share of each loan by value.
+- Spare cash for debt: first the amount that brings a broken LTV covenant back, then the dearest loan first.
+- Value added = yearly gain / the property's yield, for letting empty units at market rent, rents under market by more than 5% with a lease event within 24 months, and costs over the portfolio median share of rent by more than 10%.
+
+### Ask Trackr
+
+Optional and off by default. Claude answers questions by calling tools that run the functions above; the figures in an answer come from those tools, not from the model.

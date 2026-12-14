@@ -703,3 +703,19 @@ mark, .hl {
 details.more.inline > summary { font-size: 12px; }
 @media (max-width: 760px) { .timeline li { grid-template-columns: 1fr; gap: 0; } }
 .mail-preview { white-space: pre-wrap; font: inherit; font-size: 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; margin: 0; max-height: 360px; overflow: auto; }
+.analysis-card { display: grid; gap: 6px; align-content: start; color: inherit; text-decoration: none; min-height: 132px; }
+.analysis-card:hover { border-color: var(--line-3); background: var(--hover); }
+.analysis-card .big { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.warn-ink { color: var(--warn); }
+.shock-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .shock-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+table.compare th, table.compare td { white-space: nowrap; }
+.ask { display: grid; gap: 12px; }
+.ask-examples { display: flex; flex-wrap: wrap; gap: 6px; }
+.ask-log { display: grid; gap: 10px; }
+.ask-turn { display: grid; gap: 3px; max-width: 86ch; }
+.ask-turn.user { justify-self: end; text-align: right; }
+.ask-bubble { white-space: pre-wrap; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); line-height: 1.55; text-align: left; }
+.ask-turn.user .ask-bubble { background: var(--panel-2); }
+.ask-form { display: grid; gap: 8px; }
+.ask-form textarea { width: 100%; resize: vertical; }

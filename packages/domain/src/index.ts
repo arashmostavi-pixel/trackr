@@ -17,3 +17,4 @@ export * from "./risk-profile";
 export * from "./risk-settings";
 export * from "./reminders";
 
+export * from "./analysis";

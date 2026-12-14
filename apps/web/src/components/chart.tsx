@@ -30,7 +30,11 @@ export type ChartSpec =
   | { kind: "expiry"; labels: string[]; expiry: number[]; brk: number[]; names: { expiry: string; brk: string } }
   | { kind: "cashflow"; months: string[]; inflow: number[]; opex: number[]; debt: number[]; capex: number[]; net: number[]; labels: { inflow: string; opex: string; debt: string; capex: string; net: string } }
   | { kind: "ladder"; years: string[]; principal: number[]; label: string }
-  | { kind: "donut"; items: { name: string; value: number }[] };
+  | { kind: "donut"; items: { name: string; value: number }[] }
+  | { kind: "cashline"; months: string[]; cash: number[]; net: number[]; minimum: number | null; labels: { cash: string; net: string; minimum: string } }
+  | { kind: "tornado"; labels: string[]; down: number[]; up: (number | null)[]; names: { down: string; up: string } }
+  | { kind: "waterfall"; labels: string[]; values: number[]; totals: boolean[] }
+  | { kind: "bars"; labels: string[]; series: { name: string; values: number[] }[]; format?: "money" | "pct" };
 
 function compact(locale: string, currency: string) {
   const f = new Intl.NumberFormat(locale, { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 });
@@ -96,6 +100,68 @@ function build(spec: ChartSpec, locale: string, currency: string, C: Colours, wi
         yAxis: yMoney,
         series: [{ name: spec.label, type: "bar", data: spec.principal, itemStyle: { color: C.violet, borderRadius: [2, 2, 0, 0] }, barMaxWidth: 30, label: { show: true, position: "top", fontSize: 11, fontWeight: 500, color: C.ink, formatter: (p: { value: number }) => (p.value === Math.max(...spec.principal) ? money(p.value) : "") } }],
       };
+    case "cashline":
+      return {
+        ...base,
+        xAxis: { type: "category", data: spec.months, ...axis },
+        yAxis: yMoney,
+        series: [
+          { name: spec.labels.net, type: "bar", data: spec.net.map((v) => ({ value: v, itemStyle: { color: v < 0 ? C.opex : C.inflow } })), barMaxWidth: 16 },
+          { name: spec.labels.cash, type: "line", data: spec.cash, symbol: "none", lineStyle: { width: 2.4, color: C.accent }, itemStyle: { color: C.accent } },
+          ...(spec.minimum != null ? [{ name: spec.labels.minimum, type: "line", data: spec.months.map(() => spec.minimum), symbol: "none", lineStyle: { width: 1.4, type: "dashed", color: C.ink }, itemStyle: { color: C.ink } }] : []),
+        ],
+      };
+    case "tornado":
+      return {
+        ...base,
+        grid: { ...base.grid, top: 30, left: 8 },
+        tooltip: { ...base.tooltip, trigger: "axis", axisPointer: { type: "shadow" } },
+        yAxis: { type: "category", data: spec.labels, inverse: true, ...axis, axisLabel: { ...axis.axisLabel, width: 190, overflow: "truncate" } },
+        xAxis: { ...yMoney, type: "value" },
+        series: [
+          { name: spec.names.down, type: "bar", stack: "t", data: spec.down, itemStyle: { color: C.opex }, barMaxWidth: 16 },
+          { name: spec.names.up, type: "bar", stack: "t", data: spec.up, itemStyle: { color: C.inflow }, barMaxWidth: 16 },
+        ],
+      };
+    case "waterfall": {
+      // A bridge: invisible bars carry each step from where the last one ended.
+      let run = 0;
+      const lift: number[] = [], up: (number | string)[] = [], down: (number | string)[] = [], total: (number | string)[] = [];
+      spec.values.forEach((v, i) => {
+        if (spec.totals[i]) { lift.push(0); total.push(v); up.push("-"); down.push("-"); run = v; return; }
+        const next = run + v;
+        lift.push(Math.min(run, next));
+        up.push(v >= 0 ? v : "-");
+        down.push(v < 0 ? -v : "-");
+        total.push("-");
+        run = next;
+      });
+      return {
+        ...base,
+        legend: { show: false },
+        grid: { ...base.grid, top: 14 },
+        tooltip: { ...base.tooltip, formatter: (ps: { seriesName: string; name: string; value: number | string }[]) => { const p = ps.find((x) => x.seriesName !== "lift" && x.value !== "-"); if (!p) return ""; const i = spec.labels.indexOf(p.name); return `${p.name}: ${money(spec.values[i]!)}`; } },
+        xAxis: { type: "category", data: spec.labels, ...axis, axisLabel: { ...axis.axisLabel, interval: 0, width: 90, overflow: "break" } },
+        yAxis: yMoney,
+        series: [
+          { name: "lift", type: "bar", stack: "w", data: lift, itemStyle: { color: "transparent" }, silent: true, barMaxWidth: 34 },
+          { name: "total", type: "bar", stack: "w", data: total, itemStyle: { color: C.accent }, barMaxWidth: 34 },
+          { name: "up", type: "bar", stack: "w", data: up, itemStyle: { color: C.inflow }, barMaxWidth: 34 },
+          { name: "down", type: "bar", stack: "w", data: down, itemStyle: { color: C.opex }, barMaxWidth: 34 },
+        ],
+      };
+    }
+    case "bars": {
+      const fmt = spec.format === "pct" ? pct : money;
+      return {
+        ...base,
+        color: C.palette,
+        tooltip: { ...base.tooltip, valueFormatter: (v: unknown) => (typeof v === "number" ? fmt(v) : "–") },
+        xAxis: { type: "category", data: spec.labels, ...axis, axisLabel: { ...axis.axisLabel, interval: 0, width: 96, overflow: "break" } },
+        yAxis: { ...yMoney, axisLabel: { ...yMoney.axisLabel, formatter: fmt } },
+        series: spec.series.map((x) => ({ name: x.name, type: "bar", data: x.values, barMaxWidth: 26 })),
+      };
+    }
     case "donut":
       return {
         animation: false,

@@ -195,6 +195,29 @@ set aside:
   `instrumentation.ts` on working days 09:00-17:00 Romanian time, and the nightly job runs it too;
   `REMINDER_TIMER=off` stops the hourly check. Settings are the `reminders` key in `org_setting`.
 
+## Analysis
+
+- `packages/domain/src/analysis.ts` holds the stress and scenario engine (`runScenario`), risk
+  factors, the liquidity forecast, performance attribution (between two datasets a year apart),
+  debt analysis and portfolio optimisation. All pure functions over the dataset, tested with
+  worked examples. Pages under `/analysis` load the dataset once and render.
+- Saved scenarios (`analysis.scenarios`, at most 8) and the cash for the liquidity forecast
+  (`analysis.liquidity`) are `org_setting` keys.
+
+## Ask Trackr (optional AI)
+
+- The brief kept AI out of the runtime; the owner later asked for a chat. It is built so the
+  numbers still come only from the code above: the model gets tools (`apps/web/src/lib/ai.ts`)
+  that run Trackr's functions inside the asking user's organization and return rounded figures,
+  and the system prompt forbids figures that did not come from a tool.
+- Off by default per organization (`ai` in `org_setting`, owner or asset manager), and only
+  when `ANTHROPIC_API_KEY` is set. Tenant names can be replaced by labels before anything is
+  sent; contact details are never sent. The model cannot write: no tool changes data.
+- `POST /api/ai/chat` runs up to six tool rounds, limits each user to 40 questions an hour and
+  writes one audit row per question (tools used, length; not the text). The conversation lives
+  in the browser tab. `ANTHROPIC_BASE_URL` can point to another endpoint; the end-to-end test
+  uses a local stand-in.
+
 ## Risks tab
 
 `packages/domain/src/risk-profile.ts` turns a Dataset into a risk profile for any set of properties: the portfolio, one property, and a separate function for one unit. It is pure like the rest of the domain package and reuses `computeKpis`, `pnl` and the loan schedules, so a figure on the Risks tab agrees with the same figure elsewhere.

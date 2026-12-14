@@ -36,6 +36,9 @@ jobs:
       SMTP_URL: log
       MAIL_FROM: Trackr CI <rent@trackr.test>
       REMINDER_TIMER: "off"
+      # Ask Trackr talks to a stand-in for the AI service that the end-to-end test starts.
+      ANTHROPIC_API_KEY: e2e-test-key
+      ANTHROPIC_BASE_URL: http://localhost:3999
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

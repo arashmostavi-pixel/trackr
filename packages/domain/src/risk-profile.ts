@@ -1124,7 +1124,7 @@ export function actionPlan(ds: Dataset, profile: RiskProfile, scope?: Set<string
 export interface StressFigures { noi: number; value: number; debt: number; interest: number; principal: number; ltv: number | null; icr: number | null; dscr: number | null; debtYield: number | null; breaches: number; equityToCure: number }
 export interface StressResult { base: StressFigures; stressed: StressFigures; loans: { id: string; name: string; base: StressFigures; stressed: StressFigures }[] }
 
-function figures(noi: number, value: number, debt: number, interest: number, principal: number, covenants: LoanRow["covenants"]): StressFigures {
+export function figures(noi: number, value: number, debt: number, interest: number, principal: number, covenants: LoanRow["covenants"]): StressFigures {
   const ltv = m.ltv(debt, value);
   const icr = m.icr(noi, interest);
   const dscr = m.dscr(noi, principal, interest);

@@ -4,8 +4,9 @@ A property portfolio platform for real-estate owners and investors. Phase 1 is a
 how the portfolio is performing at a glance, drill-down to any property, unit and lease, and a
 ranked list of concrete actions with their value per year.
 
-No AI service is called at runtime. Every metric and insight is deterministic, rule-based code
-with a documented definition.
+Every metric, insight and analysis is deterministic, rule-based code with a documented definition.
+The one optional AI feature, Ask Trackr, is off until an owner switches it on and needs an
+ANTHROPIC_API_KEY; it only reads figures this code has calculated.
 
 ## What is in Phase 1
 
@@ -25,6 +26,8 @@ with a documented definition.
 | Edit in the app | Property details, purchase price, a new current value (kept as history) and market rent from an Edit page; unit name, use, area and market rent; extend a lease, end it early or change its rent from a date (history kept) |
 | Units | Add a unit after import (space missing from the Excel); split a unit from a date (the tenant keeps part, at a new rent if wanted, the rest becomes a new empty unit); let an empty unit to a new or existing tenant; remove a unit never let |
 | Risks | A risk tab for the portfolio, each property and each unit, built on what bank risk departments and portfolio managers check (ECB, EBA, ESRB, Basel III, EU buildings directive, Law 212/2022). Six families of signals. Lender limits (LTV, ICR, DSCR, debt yield, covenants) can be breached and show red; everything else is measured against the organization's own targets, editable under Targets and assumptions, and never shows as a breach: leverage and debt service (LTV, ICR, DSCR, debt yield, break-even occupancy, covenant headroom), refinancing (LTV at maturity and the equity needed under an editable refinancing test), interest rates and currency (unhedged floating debt, rates up 1 to 3 points, currency mismatch), income and tenants (expected rent loss in money from months empty, letting costs and tenant defaults, WAULT to break, concentration, credit grades, deposits held, over-renting, late rent), asset and collateral (vacancy, valuation age and yield sensitivity, concentration by asset, city and type) and physical and regulatory (seismic class, energy class, flood zone, insurance, fire safety permit). A property heatmap, an action plan with dates, next steps, money and renewal stages, a stress test with presets and custom values, the share of data filled in, and an Excel export of all of it. Sources and design: `docs/risk-research.md` |
+| Analysis | Portfolio stress test (portfolio, each property and each loan before and after; six presets and your own scenarios), scenarios side by side, risk factors (sensitivity of NOI, value and equity to each factor, concentration of rent, value and debt), liquidity forecast (12 to 36 months from the cash entered for today, with refinancing at maturity), performance attribution (income, capital and total return by property and segment, return on equity, rent and NOI bridges), debt risk (cost, maturity, hedging and the distance to each covenant breach) and portfolio optimisation (properties after their risks, what a sale would do, best use of spare cash for debt, improvements ranked by value added). Method in METRICS.md |
+| Ask Trackr | Optional chat: questions in plain words, answered by Claude from Trackr's own calculated figures through fixed tools. Off by default; an owner switches it on and can hide tenant names; questions are audited, conversations are not stored |
 | Map, property page, heatmaps | A map of the properties (pins coloured by state, a card on click), a property page that opens with photo, key facts and place before the figures, photos and documents per property, and two heatmaps on the Portfolio page: risk by property (seven signs with fixed, published limits) and lease endings by property and year. Positions are set by hand: click the map or paste coordinates or a Google Maps link; no geocoding service |
 | Look and feel | Quiet, dense work interface measured against Linear (docs/linear-analysis.md): Inter at 13 px, a 244 px sidebar on the canvas, content in one inset panel, 28 px pill controls, cool one-hue neutrals in light and dark, colour only for state and Trackr's navy accent. Ctrl/Cmd+K search; sortable, filterable lists |
 | Speed | A tab click responds in about 30-40 ms and shows its content in about 50-110 ms once warm (measured with a browser test, before: 270-400 ms). Datasets are cached per organization and date and reloaded the moment anything is saved |
@@ -48,6 +51,7 @@ with `DEMO_PASSWORD` to see the fictional demo portfolio. Data is kept in a Dock
 
 - Stop: `docker compose --profile app down`. Update: `git pull`, then the `up` command again.
 - Daily job (rates, charges, snapshots, rent reminders): `docker compose --profile jobs run --rm nightly`.
+- Ask Trackr: set `ANTHROPIC_API_KEY` in `.env` (optionally `AI_MODEL`), restart, then switch it on under Analysis, Ask Trackr.
 - Rent reminders: set `SMTP_URL` (for example `smtp://user:password@smtp.example.com:587`) and `MAIL_FROM` (quoted, `MAIL_FROM="Rent <rent@yourcompany.ro>"`) in `.env`, restart, then switch reminders on under Tenants, Rent reminders.
 - To put it on the internet instead, see [DEPLOY.md](DEPLOY.md).
 

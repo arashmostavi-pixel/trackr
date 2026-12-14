@@ -4,6 +4,7 @@
  * Covers: sign-in, two-factor, dashboard, drill-down, insights, import, manual data entry,
  * share links, read-only role and isolation between organizations.
  */
+import { createServer } from "node:http";
 import { strict as assert } from "node:assert";
 import { createHmac, randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -122,8 +123,38 @@ function settled<P extends import("playwright-core").Page>(p: P): P {
   return p;
 }
 
+/**
+ * A stand-in for the AI service: the first call asks for the portfolio_summary tool, the second
+ * answers with the value that tool returned, so the test can check the number came from Trackr.
+ */
+function startFakeAi(): { close: () => void; calls: { tools: number; key: string | undefined }[] } | null {
+  const url = process.env.ANTHROPIC_BASE_URL;
+  if (!url || !/localhost:3999/.test(url)) return null;
+  const calls: { tools: number; key: string | undefined }[] = [];
+  const server = createServer((req, res) => {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      const body = JSON.parse(raw || "{}") as { tools?: unknown[]; messages?: { role: string; content: unknown }[] };
+      calls.push({ tools: body.tools?.length ?? 0, key: req.headers["x-api-key"] as string | undefined });
+      const last = body.messages?.at(-1);
+      const result = Array.isArray(last?.content) ? (last!.content as { type: string; content?: string }[]).find((c) => c.type === "tool_result") : undefined;
+      res.setHeader("content-type", "application/json");
+      if (!result) {
+        res.end(JSON.stringify({ stop_reason: "tool_use", content: [{ type: "tool_use", id: "t1", name: "portfolio_summary", input: {} }] }));
+      } else {
+        const value = (JSON.parse(result.content ?? "{}") as { value?: number }).value;
+        res.end(JSON.stringify({ stop_reason: "end_turn", content: [{ type: "text", text: `The portfolio is worth ${value} EUR.` }] }));
+      }
+    });
+  });
+  server.listen(3999);
+  return { close: () => server.close(), calls };
+}
+
 async function main() {
   if (PASSWORD.length < 12) throw new Error("DEMO_PASSWORD is not set");
+  const fakeAi = startFakeAi();
   mkdirSync(SHOTS, { recursive: true });
   const users = await createUsers();
   const browser = await chromium.launch({ channel: process.env.E2E_CHANNEL ?? "chrome", args: ["--no-sandbox"] });
@@ -519,6 +550,58 @@ async function main() {
     assert.ok((await page.locator("tbody a[href^='/tenants/']").count()) > 5, "the tenant list links each tenant");
     await page.goto(tenantUrl);
 
+    console.log("analysis");
+    for (const [path, h1] of [["/analysis", "Analysis"], ["/analysis/stress", "Stress test"], ["/analysis/scenarios", "Scenarios side by side"], ["/analysis/factors", "Risk factors"], ["/analysis/liquidity", "Liquidity forecast"], ["/analysis/attribution", "Performance attribution"], ["/analysis/debt", "Debt risk"], ["/analysis/optimize", "Portfolio optimisation"]] as const) {
+      await page.goto(`${BASE}${path}`);
+      await page.waitForSelector(`h1:text-is("${h1}")`);
+    }
+    step("the analysis pages open: stress test, scenarios, risk factors, liquidity, performance, debt and optimisation");
+    await page.goto(`${BASE}/analysis/stress?s=custom&rent=-15&vac=5&yld=0.75&rate=2`);
+    assert.match(await page.locator(".card:has(h2.sub-h:text-is('Portfolio'))").innerText(), /Loan to value/);
+    await page.fill('input[name="name"]', "E2E bank case");
+    await page.click('button:has-text("Save this scenario")');
+    await page.waitForURL(/\/analysis\/scenarios\?saved=1/);
+    assert.ok(await page.locator("th:has-text('E2E bank case')").count(), "the saved scenario is a column");
+    page.once("dialog", (d) => d.accept());
+    await page.click("tr:has-text('E2E bank case') button:has-text('Delete')");
+    await page.waitForURL(/deleted=1/);
+    assert.equal(await page.locator("th:has-text('E2E bank case')").count(), 0);
+    step("a custom stress scenario runs, is saved for the comparison, and is deleted");
+    await page.goto(`${BASE}/analysis/liquidity`);
+    await page.fill('input[name="openingCash"]', "1500000");
+    await page.fill('input[name="minimumCash"]', "250000");
+    await page.click('button:has-text("Save cash")');
+    await page.waitForLoadState("networkidle");
+    assert.match(await page.locator(".page-head p").innerText(), /1,500,000|1\.500\.000/);
+    assert.ok((await page.locator("table.tbl tbody tr").count()) >= 24, "24 months forecast");
+    step("cash today is saved and the 24-month liquidity forecast starts from it");
+    await page.goto(`${BASE}/analysis/optimize?cash=1000000`);
+    assert.ok((await page.locator("section:has(h2:text-is('Use spare cash to repay debt')) tbody tr").count()) >= 1, "repayment steps");
+    step("spare cash is allocated to debt, dearest first");
+    await page.goto(`${BASE}/analysis/ask`);
+    if (fakeAi) {
+      await page.check('input[name="enabled"]');
+      await page.click('section:has(h2:has-text("What is sent")) button:has-text("Save")');
+      await page.waitForURL(/saved=1/);
+      await page.fill(".ask-form textarea", "What is the portfolio worth?");
+      await page.click('.ask-form button:has-text("Ask")');
+      await page.waitForSelector(".ask-turn.assistant .ask-bubble:has-text('The portfolio is worth')");
+      const answer = await page.locator(".ask-turn.assistant .ask-bubble").last().innerText();
+      assert.match(answer, /worth \d{6,} EUR/, "the number comes from Trackr's tool");
+      assert.match(await page.locator(".ask-turn.assistant").last().innerText(), /portfolio_summary/);
+      assert.equal(fakeAi.calls.length, 2);
+      assert.equal(fakeAi.calls[0]!.key, process.env.ANTHROPIC_API_KEY);
+      assert.ok(fakeAi.calls[0]!.tools >= 10, "the model gets Trackr's tools");
+      await page.uncheck('input[name="enabled"]');
+      await page.click('section:has(h2:has-text("What is sent")) button:has-text("Save")');
+      await page.waitForURL(/saved=1/);
+      assert.equal((await page.request.post(`${BASE}/api/ai/chat`, { data: { messages: [{ role: "user", content: "hi" }] } })).status(), 403, "off means off");
+      step("Ask Trackr answers with a figure Trackr calculated, and refuses when switched off");
+    } else {
+      assert.match(await page.locator("body").innerText(), /AI is not set up on this server/);
+      step("Ask Trackr explains how to set it up when no key is configured");
+    }
+
     console.log("bank");
     const iban = "RO49AAAA1B31007593840000";
     const fxDb = createDb(databaseUrl("app"));
@@ -805,6 +888,7 @@ async function main() {
     step("a new organization starts empty and sees nothing of the demo organization");
     await octx.close();
 
+    fakeAi?.close();
     assert.deepEqual(errors, [], "no browser errors");
     step("no JavaScript errors in the browser");
     console.log(`\nall end-to-end checks passed; screenshots in ${SHOTS}`);
