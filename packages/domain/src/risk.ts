@@ -13,6 +13,8 @@ export interface RiskIndicator {
   format: "pct" | "years" | "ratio";
   /** "above": a higher value is worse. "below": a lower value is worse. */
   worse: "above" | "below";
+  /** "limit": a lender's line, can be red. "target": the owner's comfort level, at worst ochre. */
+  kind: "limit" | "target";
   /** The value from which the cell is ochre, and beyond which it is red. */
   warn: number;
   bad: number;
@@ -21,27 +23,27 @@ export interface RiskIndicator {
 }
 
 export const RISK_INDICATORS: RiskIndicator[] = [
-  { key: "vacancy", format: "pct", worse: "above", warn: 0.05, bad: 0.15,
+  { key: "vacancy", kind: "target", format: "pct", worse: "above", warn: 0.05, bad: 0.15,
     name: { en: "Empty space", ro: "Spațiu liber" },
-    rule: { en: "Lettable area that is not let. Ochre from 5%, red above 15%.", ro: "Suprafața închiriabilă neînchiriată. Ocru de la 5%, roșu peste 15%." } },
-  { key: "arrears", format: "pct", worse: "above", warn: 0.02, bad: 0.05,
+    rule: { en: "Lettable area that is not let. Ochre from 5%; above 15% it reads high.", ro: "Suprafața închiriabilă neînchiriată. Ocru de la 5%; peste 15% apare ca ridicat." } },
+  { key: "arrears", kind: "target", format: "pct", worse: "above", warn: 0.02, bad: 0.05,
     name: { en: "Late rent", ro: "Chirii întârziate" },
-    rule: { en: "Unpaid amounts more than 30 days late, as a share of a year's rent. Ochre from 2%, red above 5%.", ro: "Sume neplătite cu peste 30 de zile întârziere, raportate la chiria pe un an. Ocru de la 2%, roșu peste 5%." } },
-  { key: "walt", format: "years", worse: "below", warn: 3, bad: 1.5,
+    rule: { en: "Unpaid amounts more than 30 days late, as a share of a year's rent. Ochre from 2%; above 5% it reads high.", ro: "Sume neplătite cu peste 30 de zile întârziere, raportate la chiria pe un an. Ocru de la 2%; peste 5% apare ca ridicat." } },
+  { key: "walt", kind: "target", format: "years", worse: "below", warn: 3, bad: 1.5,
     name: { en: "Lease length left", ro: "Durată rămasă" },
-    rule: { en: "Rent-weighted years until leases end (WAULT). Ochre below 3 years, red below 1.5.", ro: "Anii până la expirarea contractelor, ponderați cu chiria (WAULT). Ocru sub 3 ani, roșu sub 1,5." } },
-  { key: "expiring", format: "pct", worse: "above", warn: 0.1, bad: 0.25,
+    rule: { en: "Rent-weighted years until leases end (WAULT). Ochre below 3 years; below 1.5 it reads high. Not coloured for apartments.", ro: "Anii până la expirarea contractelor, ponderați cu chiria (WAULT). Ocru sub 3 ani; sub 1,5 apare ca ridicat. Nu se colorează la apartamente." } },
+  { key: "expiring", kind: "target", format: "pct", worse: "above", warn: 0.1, bad: 0.25,
     name: { en: "Rent ending in 12 months", ro: "Chirie care expiră în 12 luni" },
-    rule: { en: "Share of contracted rent whose lease ends within 12 months. Ochre from 10%, red above 25%.", ro: "Ponderea chiriei contractate care expiră în 12 luni. Ocru de la 10%, roșu peste 25%." } },
-  { key: "topTenant", format: "pct", worse: "above", warn: 0.2, bad: 0.4,
+    rule: { en: "Share of contracted rent whose lease ends within 12 months. Ochre from 10%; above 25% it reads high. Not coloured for apartments.", ro: "Ponderea chiriei contractate care expiră în 12 luni. Ocru de la 10%; peste 25% apare ca ridicat. Nu se colorează la apartamente." } },
+  { key: "topTenant", kind: "target", format: "pct", worse: "above", warn: 0.2, bad: 0.4,
     name: { en: "Biggest tenant", ro: "Cel mai mare chiriaș" },
-    rule: { en: "Share of the property's rent paid by its largest tenant. Ochre from 20%, red above 40%.", ro: "Ponderea din chiria proprietății plătită de cel mai mare chiriaș. Ocru de la 20%, roșu peste 40%." } },
-  { key: "ltv", format: "pct", worse: "above", warn: 0.6, bad: 0.75,
+    rule: { en: "Share of the property's rent paid by its largest tenant. Ochre from 20%; above 40% it reads high.", ro: "Ponderea din chiria proprietății plătită de cel mai mare chiriaș. Ocru de la 20%; peste 40% apare ca ridicat." } },
+  { key: "ltv", kind: "limit", format: "pct", worse: "above", warn: 0.6, bad: 0.75,
     name: { en: "Loan to value", ro: "Credit raportat la valoare" },
-    rule: { en: "Loan balance / value of the properties securing it. Ochre from 60%, red above 75%.", ro: "Soldul creditului / valoarea proprietăților care îl garantează. Ocru de la 60%, roșu peste 75%." } },
-  { key: "dscr", format: "ratio", worse: "below", warn: 1.25, bad: 1.1,
+    rule: { en: "Loan balance / value of the properties securing it. A lender's line: ochre from 60%, red above 75%.", ro: "Soldul creditului / valoarea proprietăților care îl garantează. Limită a creditorului: ocru de la 60%, roșu peste 75%." } },
+  { key: "dscr", kind: "limit", format: "ratio", worse: "below", warn: 1.25, bad: 1.1,
     name: { en: "Debt cover", ro: "Acoperirea datoriei" },
-    rule: { en: "NOI / loan payments over 12 months (DSCR). Ochre below 1.25x, red below 1.10x.", ro: "NOI / plățile la credit pe 12 luni (DSCR). Ocru sub 1,25x, roșu sub 1,10x." } },
+    rule: { en: "NOI / loan payments over 12 months (DSCR). A lender's line: ochre below 1.25x, red below 1.10x.", ro: "NOI / plățile la credit pe 12 luni (DSCR). Limită a creditorului: ocru sub 1,25x, roșu sub 1,10x." } },
 ];
 
 /** Green, ochre or red for one value. A missing value is "na", never green. */
@@ -51,7 +53,7 @@ export function riskLevel(ind: Pick<RiskIndicator, "worse" | "warn" | "bad">, va
   return value < ind.bad ? "bad" : value < ind.warn ? "warn" : "good";
 }
 
-export interface RiskCell { key: RiskIndicator["key"]; value: number | null; level: RiskLevel }
+export interface RiskCell { key: RiskIndicator["key"]; value: number | null; level: RiskLevel | "info" }
 export interface RiskRow { id: string; name: string; type: string; cells: RiskCell[]; bad: number; warn: number }
 
 /** The values behind one property's row. Exported so the tests can check each by hand. */
@@ -78,8 +80,13 @@ export function riskMatrix(ds: Dataset, dash: Dashboard): RiskRow[] {
     const expiring = hasRent ? m.expiryProfile(term, ds.asOf, "expiry", 1)[0]!.pct : null;
     const top = hasRent ? (m.shares(leases.map((l) => ({ key: l.tenantGroupId, label: l.tenantName, rentMonth: l.contractedRent })))[0]?.pct ?? null) : null;
     const values = riskValues(p.kpis, ds.tracksPayments, expiring, top);
-    const cells = RISK_INDICATORS.map<RiskCell>((ind) => ({ key: ind.key, value: values[ind.key], level: riskLevel(ind, values[ind.key]) }));
-    rows.push({ id: p.id, name: p.name, type: p.type, cells, bad: cells.filter((c) => c.level === "bad").length, warn: cells.filter((c) => c.level === "warn").length });
+    // Apartments let for a year at a time: short leases are normal there, so lease length and
+    // rent ending are shown but not coloured.
+    const shortLeases = p.type === "residential" || (leases.length > 0 && leases.every((l) => l.leaseType === "residential"));
+    const cells = RISK_INDICATORS.map<RiskCell>((ind) => ({ key: ind.key, value: values[ind.key], level: shortLeases && (ind.key === "walt" || ind.key === "expiring") ? (values[ind.key] == null ? "na" : "info") : riskLevel(ind, values[ind.key]) }));
+    // Only a lender's line counts as red; a target past its level is something to review.
+    const isLimit = (k: RiskCell["key"]) => RISK_INDICATORS.find((i) => i.key === k)!.kind === "limit";
+    rows.push({ id: p.id, name: p.name, type: p.type, cells, bad: cells.filter((c) => c.level === "bad" && isLimit(c.key)).length, warn: cells.filter((c) => c.level === "warn" || (c.level === "bad" && !isLimit(c.key))).length });
   }
   return rows.sort((a, b) => b.bad - a.bad || b.warn - a.warn || a.name.localeCompare(b.name));
 }

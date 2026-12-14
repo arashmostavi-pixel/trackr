@@ -65,7 +65,7 @@ export function Kpi(p: KpiProps) {
           )}
           {p.notes?.map((n) => (
             <span key={n.label}>
-              {n.label} <span className={`chip ${n.tone ?? "flat"}`}>{n.value}</span>
+              {n.label}{n.value ? <> <span className={`chip ${n.tone ?? "flat"}`}>{n.value}</span></> : null}
             </span>
           ))}
         </td>
@@ -89,7 +89,7 @@ export function Kpi(p: KpiProps) {
         )}
         {p.notes?.map((n) => (
           <span key={n.label}>
-            {n.label} <span className={`chip ${n.tone ?? "flat"}`}>{n.value}</span>
+            {n.label}{n.value ? <> <span className={`chip ${n.tone ?? "flat"}`}>{n.value}</span></> : null}
           </span>
         ))}
       </div>

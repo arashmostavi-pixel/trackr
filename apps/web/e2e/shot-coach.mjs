@@ -19,7 +19,7 @@ await p.goto(`${BASE}/analysis/ask`); await p.check('input[name="enabled"]'); aw
 await p.goto(`${BASE}/`); await p.waitForSelector("h1"); await p.waitForTimeout(800); await p.screenshot({ path: "/tmp/shots/coach-closed.png" });
 await p.click(".coach-fab"); await p.waitForSelector(".coach-brief li"); await p.waitForTimeout(400); await p.screenshot({ path: "/tmp/shots/coach-open.png" });
 await p.fill(".coach-input textarea", "Which loan is closest to a breach?"); await p.keyboard.press("Enter");
-await p.waitForSelector(".coach .chip:has-text('rates rise')"); await p.screenshot({ path: "/tmp/shots/coach-answer.png" });
+await p.waitForSelector(".coach .ask-chip:has-text('rates rise')"); await p.screenshot({ path: "/tmp/shots/coach-answer.png" });
 await p.click(".coach-widen"); await p.waitForTimeout(300); await p.screenshot({ path: "/tmp/shots/coach-wide.png" });
 await p.setViewportSize({ width: 390, height: 800 }); await p.waitForTimeout(300); await p.screenshot({ path: "/tmp/shots/coach-mobile.png" });
 await b.close(); srv.close();

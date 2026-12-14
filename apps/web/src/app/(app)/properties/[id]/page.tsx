@@ -56,7 +56,7 @@ export default async function PropertyPage({ params, searchParams }: { params: P
   const rental = property.type !== "development" && property.type !== "land";
   const riskRow = riskMatrix(ds, dash).find((r) => r.id === id);
   const state = !riskRow ? null : riskRow.bad > 0 ? "bad" : riskRow.warn > 0 ? "warn" : "good";
-  const stateLabel = { good: say("Fine", "În regulă"), warn: say("Watch", "Atenție"), bad: say("Act now", "Acționează") };
+  const stateLabel = { good: say("In line", "În linie"), warn: say("Worth a review", "De revăzut"), bad: say("Over a lender's line", "Peste limita creditorului") };
   const facts: [string, React.ReactNode][] = [
     [say("Address", "Adresă"), [row.address, row.city].filter(Boolean).join(", ") || "–"],
     [say("Type", "Tip"), typeLabel(ctx.locale, row.type)],

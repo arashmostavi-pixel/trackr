@@ -214,7 +214,7 @@ const ro: Record<keyof typeof en, string> = {
   "label.vsPrior": "față de anul anterior",
   "label.portfolio": "Portofoliu",
   "label.toExpiry": "Până la expirare",
-  "label.toBreak": "Până la break",
+  "label.toBreak": "Până la reziliere",
   "label.fallbackValue": "Proprietățile fără evaluare intră la cost",
   "label.perYear": "/ an",
   "label.perMonth": "/ lună",

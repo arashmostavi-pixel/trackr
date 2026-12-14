@@ -603,7 +603,7 @@ async function main() {
       const answer = await page.locator(".coach-msg.assistant .md").last().innerText();
       assert.match(answer, /worth \d{6,} EUR/, "the number comes from Trackr's tool");
       assert.ok(!answer.includes("follow-ups"), "the follow-up marker is hidden");
-      assert.equal(await page.locator(".coach .coach-suggest .chip:has-text('How much debt is there?')").count(), 1, "follow-up questions become chips");
+      assert.equal(await page.locator(".coach .coach-suggest .ask-chip:has-text('How much debt is there?')").count(), 1, "follow-up questions become chips");
       assert.match(await page.locator(".coach-msg.assistant .coach-meta").last().innerText(), /portfolio figures/);
       assert.equal(fakeAi.calls.length, 2);
       assert.equal(fakeAi.calls[0]!.key, process.env.ANTHROPIC_API_KEY);

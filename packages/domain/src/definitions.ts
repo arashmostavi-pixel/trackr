@@ -66,7 +66,7 @@ export const METRICS: MetricDef[] = [
     ["WAULT până la expirare", "Suma (chirie contractată x ani până la sfârșitul contractului) / suma chiriei contractate."]),
   d("waultBreak", "years", true,
     ["WAULT to break", "As WAULT to expiry, using the earlier of lease end and the first tenant break date."],
-    ["WAULT până la break", "Ca WAULT până la expirare, folosind prima dintre data de sfârșit și prima opțiune de reziliere a chiriașului."]),
+    ["WAULT până la reziliere", "Ca WAULT până la expirare, folosind prima dintre data de sfârșit și prima opțiune de reziliere a chiriașului."]),
   d("collectionRate", "pct", true,
     ["Collection rate (12 months)", "Cash allocated to charges due in the period / charges due in the period, including VAT."],
     ["Rata de încasare (12 luni)", "Încasări alocate facturilor scadente în perioadă / facturi scadente în perioadă, cu TVA."]),

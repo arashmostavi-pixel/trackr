@@ -94,8 +94,8 @@ export default async function PropertiesPage({ searchParams }: { searchParams: P
               count: say("{n} of {total} shown", "{n} din {total} afișate"),
               none: say("No property matches these filters.", "Nicio proprietate nu corespunde filtrelor."), clear: say("Clear filters", "Șterge filtrele"),
               sortBy: say("Sort by {col}", "Sortează după {col}"),
-              high: say("act now", "acționează"),
-              watch: say("watch", "atenție"),
+              high: say("high", "ridicat"),
+              watch: say("review", "de revăzut"),
             }}
           />
         </>

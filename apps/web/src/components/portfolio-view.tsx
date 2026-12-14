@@ -73,7 +73,7 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
             <tbody>
               <Kpi {...base} variant="row" metricKey="gav" value={k.gav} previous={cmp((x) => x.gav)} notes={k.gavHasFallback ? [{ label: t("label.fallbackValue"), value: "" }] : undefined} />
               <Kpi {...base} variant="row" metricKey="passingRent" value={k.passingRent} previous={cmp((x) => x.passingRent)} notes={[{ label: "ERV", value: money(k.erv, cur, locale) }]} />
-              <Kpi {...base} variant="row" metricKey="occPhysical" value={k.occPhysical} previous={cmp((x) => x.occPhysical)} notes={[{ label: `${num(k.letGla, locale)} / ${num(k.lettableGla, locale)} mp`, value: "" }]} />
+              <Kpi {...base} variant="row" metricKey="occPhysical" value={k.occPhysical} previous={cmp((x) => x.occPhysical)} notes={[{ label: `${num(k.letGla, locale)} / ${num(k.lettableGla, locale)} ${locale === "ro" ? "mp" : "sqm"}`, value: "" }]} />
               <Kpi {...base} variant="row" metricKey="arrears" value={k.arrears.total} previous={cmp((x) => x.arrears.total)} />
             </tbody>
           </table>
@@ -422,8 +422,7 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
                     return (
                       <td className={`num ${lvl === "bad" ? "neg" : ""}`}>
                         {money(x.kpis.arrears.total || null, cur, locale, { compact: false })}
-                        {lvl === "bad" && <span className="urgent">{locale === "ro" ? "acționează" : "act now"}</span>}
-                        {lvl === "warn" && <span className="urgent warn">{locale === "ro" ? "atenție" : "watch"}</span>}
+                        {lvl === "bad" && <span className="urgent">{locale === "ro" ? "ridicat" : "high"}</span>}
                       </td>
                     );
                   })()}

@@ -11,6 +11,8 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
   const ctx = await requireCtx();
   if (!ctx.canWrite) redirect("/");
   const t = tr(ctx.locale);
+  const say = (en: string, ro: string) => (ctx.locale === "ro" ? ro : en);
+  const STATUS: Record<string, [string, string]> = { applied: ["Applied", "Aplicat"], mapped: ["Columns matched", "Coloane asociate"], uploaded: ["Uploaded", "Încărcat"], validated: ["Checked", "Verificat"], failed: ["Failed", "Eșuat"], cancelled: ["Cancelled", "Anulat"] };
   const L = ctx.locale;
   const sp = await searchParams;
   const error = sp.error;
@@ -108,7 +110,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
         ) : (
           <table className="tbl">
             <thead>
-              <tr><th>{t("import.file")}</th><th>{t("col.type")}</th><th>{t("col.status")}</th><th>Result</th><th /></tr>
+              <tr><th>{t("import.file")}</th><th>{t("col.type")}</th><th>{t("col.status")}</th><th>{say("Result", "Rezultat")}</th><th /></tr>
             </thead>
             <tbody>
               {batches.map((b) => {
@@ -117,9 +119,9 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
                   <tr key={b.id}>
                     <td>{b.fileName}</td>
                     <td className="muted">{typeName(b.entityType)}</td>
-                    <td><span className="badge">{b.status}</span></td>
+                    <td><span className={`badge ${b.status === "applied" ? "good" : b.status === "failed" ? "bad" : ""}`}>{STATUS[b.status] ? say(...STATUS[b.status]!) : b.status}</span></td>
                     <td className="muted">
-                      {b.status === "applied" ? `${c.created ?? 0} new · ${c.updated ?? 0} updated · ${c.unchanged ?? 0} unchanged · ${c.issues ?? 0} issues` : `${c.rows ?? 0} rows`}
+                      {b.status === "applied" ? say(`${c.created ?? 0} new, ${c.updated ?? 0} updated, ${c.unchanged ?? 0} unchanged, ${c.issues ?? 0} issues`, `${c.created ?? 0} noi, ${c.updated ?? 0} actualizate, ${c.unchanged ?? 0} neschimbate, ${c.issues ?? 0} probleme`) : say(`${c.rows ?? 0} rows`, `${c.rows ?? 0} rânduri`)}
                     </td>
                     <td className="num"><Link className="link" href={`/import/${b.id}`}>{t("insights.view")}</Link></td>
                   </tr>

@@ -302,7 +302,7 @@ export function Coach({ locale, userKey }: { locale: Locale; userKey: string }) 
                     )}
                     {ready && (
                       <div className="coach-suggest">
-                        {suggestions(path, locale).map((q) => <button key={q} type="button" className="chip" onClick={() => send(q)}>{q}</button>)}
+                        {suggestions(path, locale).map((q) => <button key={q} type="button" className="ask-chip" onClick={() => send(q)}>{q}</button>)}
                       </div>
                     )}
                   </div>
@@ -326,7 +326,7 @@ export function Coach({ locale, userKey }: { locale: Locale; userKey: string }) 
                     </div>
                   );
                 })}
-                {follow.length > 0 && <div className="coach-suggest">{follow.map((q) => <button key={q} type="button" className="chip" onClick={() => send(q)}>{q}</button>)}</div>}
+                {follow.length > 0 && <div className="coach-suggest">{follow.map((q) => <button key={q} type="button" className="ask-chip" onClick={() => send(q)}>{q}</button>)}</div>}
               </div>
               <form className="coach-input" onSubmit={(e) => { e.preventDefault(); void send(text); }}>
                 <textarea ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} rows={1} maxLength={2000} disabled={!ready}

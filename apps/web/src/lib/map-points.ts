@@ -20,8 +20,8 @@ export function mapPoints(places: PropertyPlace[], dash: Dashboard, risk: RiskRo
     } else if (k.gav != null) lines.push(`${ro ? "Valoare" : "Value"} ${money(k.gav, dash.currency, locale)}`);
     const state = !row ? "none" : row.bad > 0 ? "bad" : row.warn > 0 ? "warn" : "good";
     // The pin's colour is repeated in words on its card.
-    if (state === "bad") lines.unshift(ro ? `Acționează: ${row!.bad} semne de risc` : `Act now: ${row!.bad} risk sign${row!.bad > 1 ? "s" : ""}`);
-    else if (state === "warn") lines.unshift(ro ? `Atenție: ${row!.warn} semne de urmărit` : `Watch: ${row!.warn} sign${row!.warn > 1 ? "s" : ""} to watch`);
+    if (state === "bad") lines.unshift(ro ? `Peste limita creditorului la ${row!.bad} ${row!.bad > 1 ? "teste" : "test"}` : `Over a lender's line on ${row!.bad} test${row!.bad > 1 ? "s" : ""}`);
+    else if (state === "warn") lines.unshift(ro ? `${row!.warn} semne de revăzut` : `${row!.warn} sign${row!.warn > 1 ? "s" : ""} worth a review`);
     out.push({
       id: pl.id, name: pl.name, lat: pl.place.lat, lng: pl.place.lng, approximate: pl.place.approximate,
       state,
@@ -45,9 +45,9 @@ export function mapLabels(locale: Locale): MapLabels {
 export function MapLegendText(locale: Locale) {
   const ro = locale === "ro";
   return {
-    good: ro ? "În regulă" : "Fine",
-    warn: ro ? "Atenție" : "Watch",
-    bad: ro ? "Acționează" : "Act now",
+    good: ro ? "În linie" : "In line",
+    warn: ro ? "De revăzut" : "Worth a review",
+    bad: ro ? "Peste limita creditorului" : "Over a lender's line",
     none: ro ? "Dezvoltare sau teren" : "Development or land",
     approx: ro ? "Poziție aproximativă: centrul orașului" : "Approximate position: city centre",
   };

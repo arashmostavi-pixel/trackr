@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { schema } from "@trackr/db";
 import { desc, eq, isNull } from "drizzle-orm";
 import { cookies, headers } from "next/headers";
 import { ConfirmButton } from "@/components/client-bits";
+import { ENTITIES } from "@/lib/entities";
 import { PasswordPanel } from "@/components/password-panel";
 import { TwoFactorPanel } from "@/components/two-factor-panel";
 import { inOrg, requireCtx } from "@/lib/context";
@@ -43,6 +45,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const userById = new Map(data.members.map((m) => [m.id, m]));
   const roles = schema.memberRole.enumValues.filter((r) => r !== "owner" || ctx.role === "owner");
   const str = (v: unknown) => (typeof v === "string" ? v : null);
+  const ENTITY_EXTRA: Record<string, string> = { ai_question: say("Question", "Întrebare"), org_setting: say("Organization setting", "Setare organizație"), membership: say("Member", "Membru"), share_link: say("Share link", "Link de partajare"), organization: say("Organization", "Organizație"), app_user: say("User", "Utilizator"), insight_finding: say("Insight", "Recomandare"), insight_rule_config: say("Insight rule", "Regulă de recomandare") };
+  const entityLabel = (k: string) => ENTITY_EXTRA[k] ?? ENTITIES.find((e) => e.key === k)?.label ?? k.replace(/_/g, " ");
 
   return (
     <>
@@ -55,16 +59,24 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <span className={`badge ${ctx.twoFactorEnabled ? "let" : "expiring"}`}>{ctx.twoFactorEnabled ? say("On", "Activă") : say("Off", "Inactivă")}</span>
         </header>
         <p className="muted" style={{ marginTop: 0 }}>{t(ctx.twoFactorEnabled ? "settings.twoFactor.on" : "settings.twoFactor.off")}</p>
-        <TwoFactorPanel enabled={ctx.twoFactorEnabled} />
+        <TwoFactorPanel enabled={ctx.twoFactorEnabled} locale={ctx.locale} />
         <p className="muted small" style={{ marginBottom: 0 }}>{ctx.email}, {roleName(ctx.role)}</p>
       </section>
       <section className="card" style={{ marginTop: 12 }}>
         <header><h3>{say("Password", "Parolă")}</h3></header>
-        <PasswordPanel />
+        <PasswordPanel locale={ctx.locale} />
       </section>
 
       {ctx.canAdmin && (
         <>
+          <h2>{say("Settings elsewhere", "Alte setări")}</h2>
+          <section className="card settings-links">
+            <Link className="link" href="/risk/settings">{say("Risk targets, lender limits and leasing assumptions", "Ținte de risc, limite ale creditorilor și ipoteze de închiriere")}</Link>
+            <Link className="link" href="/insights/rules">{say("Insight rule thresholds", "Pragurile regulilor de recomandare")}</Link>
+            <Link className="link" href="/tenants/reminders">{say("Rent reminders by email", "Notificări de plată prin email")}</Link>
+            <Link className="link" href="/analysis/ask">{say("Ask Trackr (AI) for the organization", "Întreabă Trackr (AI) pentru organizație")}</Link>
+          </section>
+
           <h2>{say("Organization", "Organizație")}</h2>
           <section className="card">
             {sp.orgSaved === "1" && <div className="notice ok" role="status">{say("Organization saved.", "Organizația a fost salvată.")}</div>}
@@ -231,8 +243,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                     <tr key={a.id}>
                       <td className="muted">{a.at.toISOString().slice(0, 16).replace("T", " ")}</td>
                       <td>{a.actorId ? memberName.get(a.actorId) ?? a.actorId.slice(0, 8) : say("System", "Sistem")}</td>
-                      <td>{{ insert: say("Added", "Adăugat"), update: say("Changed", "Modificat"), soft_delete: say("Deleted", "Șters") }[a.action as string] ?? a.action.replace(/_/g, " ")}</td>
-                      <td className="muted">{a.entityType} {a.entityId.slice(0, 8)}</td>
+                      <td>{{ insert: say("Added", "Adăugat"), update: say("Changed", "Modificat"), soft_delete: say("Deleted", "Șters"), ask: say("Asked Ask Trackr", "Întrebare la Întreabă Trackr"), anonymise: say("Anonymised", "Anonimizat") }[a.action as string] ?? a.action.replace(/_/g, " ")}</td>
+                      <td className="muted">{entityLabel(a.entityType)} <span className="small">{a.entityId.slice(0, 8)}</span></td>
                     </tr>
                   ))}
                 </tbody>

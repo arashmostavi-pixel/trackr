@@ -6,9 +6,10 @@ import type { Locale } from "@/lib/i18n";
 /** Every coloured cell also says in words how urgent it is; colour is never the only signal. */
 const LEVEL = {
   good: { en: "fine", ro: "în regulă", word: false },
-  warn: { en: "watch", ro: "atenție", word: true },
-  bad: { en: "act now", ro: "acționează", word: true },
+  warn: { en: "review", ro: "de revăzut", word: true },
+  bad: { en: "high", ro: "ridicat", word: true },
   na: { en: "no data", ro: "fără date", word: false },
+  info: { en: "normal for apartments", ro: "normal la apartamente", word: false },
 } as const;
 
 function show(format: "pct" | "years" | "ratio", v: number | null, locale: Locale) {
@@ -44,9 +45,9 @@ export function RiskHeatmap({ rows, locale, propertyHref }: { rows: RiskRow[]; l
                 {r.cells.map((c) => {
                   const ind = RISK_INDICATORS.find((i) => i.key === c.key)!;
                   return (
-                    <td key={c.key} className={`hm ${c.level}`} title={ind.rule[locale]}>
+                    <td key={c.key} className={`hm ${c.level === "info" ? "" : c.level === "bad" && ind.kind === "target" ? "warn" : c.level}`} title={c.level === "info" ? (ro ? "Contractele de un an sunt normale la apartamente, deci nu se colorează." : "One-year leases are normal for apartments, so this is not coloured.") : ind.rule[locale]}>
                       <span className="hm-v">{show(ind.format, c.value, locale)}</span>
-                      {LEVEL[c.level].word ? <span className="hm-w">{LEVEL[c.level][locale]}</span> : <span className="sr">{LEVEL[c.level][locale]}</span>}
+                      {c.level === "bad" && ind.kind === "limit" ? <span className="hm-w">{ro ? "peste limită" : "over limit"}</span> : LEVEL[c.level].word ? <span className="hm-w">{LEVEL[c.level][locale]}</span> : <span className="sr">{LEVEL[c.level][locale]}</span>}
                     </td>
                   );
                 })}
@@ -57,9 +58,10 @@ export function RiskHeatmap({ rows, locale, propertyHref }: { rows: RiskRow[]; l
       </div>
       <div className="legend" style={{ marginTop: 10 }}>
         <span><span className="dot hm good" />{ro ? "În regulă" : "Fine"}</span>
-        <span><span className="dot hm warn" />{ro ? "Atenție" : "Watch"}</span>
-        <span><span className="dot hm bad" />{ro ? "Acționează" : "Act now"}</span>
+        <span><span className="dot hm warn" />{ro ? "De revăzut, sau ridicat față de țintă" : "Worth a review, or high against the target"}</span>
+        <span><span className="dot hm bad" />{ro ? "Peste limita creditorului" : "Over a lender's line"}</span>
         <span><span className="dot hm na" />{ro ? "Fără date" : "No data"}</span>
+        <span>{ro ? "Locuințe: durata și expirările nu se colorează, contractele scurte sunt normale." : "Apartments: lease length and rent ending are not coloured; short leases are normal."}</span>
       </div>
       <details className="more" style={{ marginTop: 8 }}>
         <summary>{ro ? "Cum se aleg culorile" : "How the colours are decided"}</summary>
