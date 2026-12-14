@@ -127,25 +127,36 @@ function settled<P extends import("playwright-core").Page>(p: P): P {
  * A stand-in for the AI service: the first call asks for the portfolio_summary tool, the second
  * answers with the value that tool returned, so the test can check the number came from Trackr.
  */
-function startFakeAi(): { close: () => void; calls: { tools: number; key: string | undefined }[] } | null {
+function startFakeAi(): { close: () => void; calls: { tools: number; key: string | undefined; system: string; stream: boolean }[] } | null {
   const url = process.env.ANTHROPIC_BASE_URL;
   if (!url || !/localhost:3999/.test(url)) return null;
-  const calls: { tools: number; key: string | undefined }[] = [];
+  const calls: { tools: number; key: string | undefined; system: string; stream: boolean }[] = [];
   const server = createServer((req, res) => {
     let raw = "";
     req.on("data", (c) => (raw += c));
     req.on("end", () => {
-      const body = JSON.parse(raw || "{}") as { tools?: unknown[]; messages?: { role: string; content: unknown }[] };
-      calls.push({ tools: body.tools?.length ?? 0, key: req.headers["x-api-key"] as string | undefined });
+      const body = JSON.parse(raw || "{}") as { tools?: unknown[]; system?: string; stream?: boolean; messages?: { role: string; content: unknown }[] };
+      calls.push({ tools: body.tools?.length ?? 0, key: req.headers["x-api-key"] as string | undefined, system: body.system ?? "", stream: body.stream === true });
       const last = body.messages?.at(-1);
       const result = Array.isArray(last?.content) ? (last!.content as { type: string; content?: string }[]).find((c) => c.type === "tool_result") : undefined;
-      res.setHeader("content-type", "application/json");
+      res.setHeader("content-type", "text/event-stream");
+      const ev = (type: string, data: object) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+      ev("message_start", { message: { id: "m1", role: "assistant", content: [] } });
       if (!result) {
-        res.end(JSON.stringify({ stop_reason: "tool_use", content: [{ type: "tool_use", id: "t1", name: "portfolio_summary", input: {} }] }));
+        ev("content_block_start", { index: 0, content_block: { type: "tool_use", id: "t1", name: "portfolio_summary", input: {} } });
+        ev("content_block_delta", { index: 0, delta: { type: "input_json_delta", partial_json: "{}" } });
+        ev("content_block_stop", { index: 0 });
+        ev("message_delta", { delta: { stop_reason: "tool_use" } });
       } else {
         const value = (JSON.parse(result.content ?? "{}") as { value?: number }).value;
-        res.end(JSON.stringify({ stop_reason: "end_turn", content: [{ type: "text", text: `The portfolio is worth ${value} EUR.` }] }));
+        ev("content_block_start", { index: 0, content_block: { type: "text", text: "" } });
+        ev("content_block_delta", { index: 0, delta: { type: "text_delta", text: "The portfolio is worth " } });
+        ev("content_block_delta", { index: 0, delta: { type: "text_delta", text: `**${value} EUR**.\n\n<<follow-ups>>\n- How much debt is there?\n- Which property is largest?` } });
+        ev("content_block_stop", { index: 0 });
+        ev("message_delta", { delta: { stop_reason: "end_turn" } });
       }
+      ev("message_stop", {});
+      res.end();
     });
   });
   server.listen(3999);
@@ -581,22 +592,36 @@ async function main() {
     await page.goto(`${BASE}/analysis/ask`);
     if (fakeAi) {
       await page.check('input[name="enabled"]');
-      await page.click('section:has(h2:has-text("What is sent")) button:has-text("Save")');
+      await page.click('button:has-text("Save")');
       await page.waitForURL(/saved=1/);
-      await page.fill(".ask-form textarea", "What is the portfolio worth?");
-      await page.click('.ask-form button:has-text("Ask")');
-      await page.waitForSelector(".ask-turn.assistant .ask-bubble:has-text('The portfolio is worth')");
-      const answer = await page.locator(".ask-turn.assistant .ask-bubble").last().innerText();
+      await page.goto(`${BASE}/`);
+      await page.click(".coach-fab");
+      await page.waitForSelector(".coach .coach-brief li");
+      await page.fill(".coach-input textarea", "What is the portfolio worth?");
+      await page.keyboard.press("Enter");
+      await page.waitForSelector(".coach-msg.assistant .md:has-text('The portfolio is worth')");
+      const answer = await page.locator(".coach-msg.assistant .md").last().innerText();
       assert.match(answer, /worth \d{6,} EUR/, "the number comes from Trackr's tool");
-      assert.match(await page.locator(".ask-turn.assistant").last().innerText(), /portfolio_summary/);
+      assert.ok(!answer.includes("follow-ups"), "the follow-up marker is hidden");
+      assert.equal(await page.locator(".coach .coach-suggest .chip:has-text('How much debt is there?')").count(), 1, "follow-up questions become chips");
+      assert.match(await page.locator(".coach-msg.assistant .coach-meta").last().innerText(), /portfolio figures/);
       assert.equal(fakeAi.calls.length, 2);
       assert.equal(fakeAi.calls[0]!.key, process.env.ANTHROPIC_API_KEY);
-      assert.ok(fakeAi.calls[0]!.tools >= 10, "the model gets Trackr's tools");
+      assert.ok(fakeAi.calls[0]!.stream, "answers stream");
+      assert.ok(fakeAi.calls[0]!.tools >= 15, "the model gets Trackr's tools");
+      assert.match(fakeAi.calls[0]!.system, /portfolio overview/, "the model knows the page");
+      assert.match(fakeAi.calls[0]!.system, /Picture of the organization/);
+      await page.keyboard.press("Escape");
+      await page.click(".coach-fab");
+      await page.waitForSelector(".coach-msg.user:has-text('What is the portfolio worth?')");
+      step("the corner button opens Ask Trackr; it streams an answer with a figure Trackr calculated, offers follow-ups and keeps the conversation");
+      await page.keyboard.press("Escape");
+      await page.goto(`${BASE}/analysis/ask`);
       await page.uncheck('input[name="enabled"]');
-      await page.click('section:has(h2:has-text("What is sent")) button:has-text("Save")');
+      await page.click('button:has-text("Save")');
       await page.waitForURL(/saved=1/);
       assert.equal((await page.request.post(`${BASE}/api/ai/chat`, { data: { messages: [{ role: "user", content: "hi" }] } })).status(), 403, "off means off");
-      step("Ask Trackr answers with a figure Trackr calculated, and refuses when switched off");
+      step("Ask Trackr refuses when switched off");
     } else {
       assert.match(await page.locator("body").innerText(), /AI is not set up on this server/);
       step("Ask Trackr explains how to set it up when no key is configured");

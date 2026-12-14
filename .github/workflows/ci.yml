@@ -58,6 +58,8 @@ jobs:
           pnpm start > /tmp/web.log 2>&1 &
           for i in $(seq 1 40); do curl -sf -o /dev/null http://localhost:3000/sign-in && break; sleep 1; done
           pnpm e2e || (tail -50 /tmp/web.log; exit 1)
+      - name: Ask Trackr reads the same figures as the app
+        run: pnpm --filter @trackr/web ai:check
       - name: Nightly job runs
         run: pnpm jobs:nightly
 

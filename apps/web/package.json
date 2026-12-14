@@ -11,7 +11,8 @@
     "demo-user": "tsx scripts/demo-user.ts",
     "e2e": "tsx e2e/run.ts",
     "bootstrap": "tsx scripts/bootstrap.ts",
-    "set-password": "tsx scripts/set-password.ts"
+    "set-password": "tsx scripts/set-password.ts",
+    "ai:check": "tsx --tsconfig tsconfig.json e2e/ai-tools.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.29",

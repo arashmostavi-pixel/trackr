@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { Coach } from "@/components/coach";
 import { CommandSearch } from "@/components/command-search";
 import { type NavItem, NavLinks } from "@/components/nav-links";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -69,6 +71,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </aside>
       <main className="main">{children}</main>
+      <Coach locale={ctx.locale} userKey={createHash("sha256").update(`${ctx.orgId}:${ctx.userId}`).digest("hex").slice(0, 16)} />
     </div>
   );
 }
