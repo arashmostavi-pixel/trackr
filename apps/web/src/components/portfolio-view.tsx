@@ -1,5 +1,6 @@
 import { type Dashboard, type ExpiryRow, type Finding, METRIC, type RiskRow, RULES } from "@trackr/domain";
 import Link from "next/link";
+import { TenantLink } from "@/components/tenant-link";
 import { describeFinding, findingHref } from "@/lib/findings";
 import { money, monthLabel, num, pct } from "@/lib/format";
 import { type Locale, sectorLabel, tr, typeLabel } from "@/lib/i18n";
@@ -222,7 +223,7 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
           <div className="barlist">
             {dash.topTenants.map((x, i) => (
               <div className="row" key={x.key}>
-                <span className="name">{tenantName(x.label, i)}</span>
+                <span className="name">{propertyHref && !maskTenants ? <TenantLink id={x.key} name={x.label} /> : tenantName(x.label, i)}</span>
                 <span className="num">{pct(x.pct, locale)}</span>
                 <div className="track">
                   <i style={{ width: `${Math.min(100, (x.pct / (dash.topTenants[0]?.pct || 1)) * 100)}%` }} />

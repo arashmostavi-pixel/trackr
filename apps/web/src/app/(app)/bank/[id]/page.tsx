@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TenantLink } from "@/components/tenant-link";
 import { SheetBlock } from "@/components/sheet-block";
 import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/components/client-bits";
@@ -89,7 +90,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
                         <td style={{ minWidth: 240 }}>
                           {p ? (
                             <>
-                              <span className={`badge ${p.confidence >= SURE ? "good" : "warn"}`}>{p.confidence >= SURE ? say("Sure", "Sigur") : say("Check", "Verifică")}</span> <b>{p.tenantName}</b>
+                              <span className={`badge ${p.confidence >= SURE ? "good" : "warn"}`}>{p.confidence >= SURE ? say("Sure", "Sigur") : say("Check", "Verifică")}</span> <b><TenantLink id={p.tenantId} name={p.tenantName} /></b>
                               <div className="small">{p.allocations.map((a) => `${period(a.chargeId)}: ${money2(a.amount, chargeInfo.get(a.chargeId)?.currency ?? "EUR")}`).join(" · ")}</div>
                               <div className="muted small">{why(p.how, p.fit)}</div>
                             </>
@@ -142,7 +143,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
                     <td>{t.counterpartyName ?? "–"}</td>
                     <td className="muted small" style={{ maxWidth: 320 }}>{t.reference}</td>
                     <td className={`num ${t.amount < 0 ? "neg" : "pos"}`}>{money2(t.amount, t.currency)}</td>
-                    <td>{t.paymentId ? <span className="badge good">{say("Rent", "Chirie")}: {t.tenantName}</span> : t.ignored ? <span className="badge">{say("Not rent", "Nu e chirie")}</span> : t.amount > 0 ? <span className="badge warn">{say("To check", "De verificat")}</span> : <span className="muted small">{say("Money out", "Plată")}</span>}</td>
+                    <td>{t.paymentId ? <span className="badge good">{say("Rent", "Chirie")}: <TenantLink id={t.tenantId} name={t.tenantName ?? ""} /></span> : t.ignored ? <span className="badge">{say("Not rent", "Nu e chirie")}</span> : t.amount > 0 ? <span className="badge warn">{say("To check", "De verificat")}</span> : <span className="muted small">{say("Money out", "Plată")}</span>}</td>
                     <td>
                       {ctx.canWrite && t.paymentId && <form action={unmatchAction}><input type="hidden" name="accountId" value={id} /><input type="hidden" name="txId" value={t.id} /><ConfirmButton className="btn sm" label={say("Undo", "Anulează")} message={say("Remove the rent payment created from this line?", "Ștergi plata de chirie creată din această linie?")} /></form>}
                       {ctx.canWrite && t.ignored && <form action={ignoreTxAction}><input type="hidden" name="accountId" value={id} /><input type="hidden" name="txId" value={t.id} /><input type="hidden" name="ignored" value="0" /><input type="hidden" name="tab" value="all" /><button className="btn sm" type="submit">{say("Check again", "Verifică din nou")}</button></form>}

@@ -29,6 +29,8 @@ export default async function EntityForm({ params, searchParams }: { params: Pro
           <div className="crumbs"><Link href="/data">{t("data.title")}</Link> / <Link href={`/data/${def.key}`}>{def.label}</Link> /</div>
           <h1>{isNew ? t("action.new") : t("action.edit")}</h1>
         </div>
+        {!isNew && def.key === "tenant" && <Link className="btn" href={`/tenants/${p.id}`}>{ctx.locale === "ro" ? "Pagina chiriașului" : "Tenant page"}</Link>}
+        {!isNew && row && (def.key === "contact" || def.key === "tenant_note" || def.key === "tenant_message" || def.key === "payment") && row.tenantId ? <Link className="btn" href={`/tenants/${String(row.tenantId)}`}>{ctx.locale === "ro" ? "Pagina chiriașului" : "Tenant page"}</Link> : null}
       </div>
       {typeof error === "string" && <div className="notice err" role="alert">{error}</div>}
       <form className="card" action={saveEntityAction} style={{ marginTop: 12 }}>

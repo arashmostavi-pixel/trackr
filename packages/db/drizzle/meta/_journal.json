@@ -64,6 +64,13 @@
       "when": 1797190081827,
       "tag": "0008_risk_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797278046301,
+      "tag": "0009_tenant_profile",
+      "breakpoints": true
     }
   ]
 }

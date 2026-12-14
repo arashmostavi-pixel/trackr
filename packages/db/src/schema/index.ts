@@ -13,6 +13,8 @@ export {
   leasingActivity,
   marketRent,
   unitStatusHistory,
+  tenantNote,
+  tenantMessage,
 } from "./leasing-terms";
 export * from "./finance";
 export * from "./debt";

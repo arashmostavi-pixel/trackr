@@ -22,6 +22,7 @@ import {
   riskIndicator,
 } from "@trackr/domain";
 import Link from "next/link";
+import { TenantLink } from "@/components/tenant-link";
 import { Tip } from "@/components/kpi";
 import { date, money, num, pct } from "@/lib/format";
 import { type Locale, sayer } from "@/lib/i18n";
@@ -360,7 +361,7 @@ export function TenantTable({ profile, locale, currency, max = 10 }: { profile: 
             const soon = t.nextEvent != null && t.nextEvent <= addYear(asOf);
             return (
               <tr key={t.key}>
-                <td><b>{t.label}</b></td>
+                <td><TenantLink id={t.key} name={t.label}><b>{t.label}</b></TenantLink></td>
                 <td className="num">{money(t.rent, currency, locale)}</td>
                 <td className="num">{pct(t.pct, locale, 1)}</td>
                 <td>{t.grade == null ? <span className="muted">{gradeLabel(null, locale)}</span> : <span className={`badge ${t.grade >= 5 ? "bad" : t.grade >= 4 ? "warn" : ""}`}>{gradeLabel(t.grade, locale)}</span>}</td>
@@ -518,7 +519,8 @@ export function ActionPlan({ items, locale, currency, stageForm, empty }: { item
             <div className="plan-what">
               <div>
                 <span className="muted small">{PLAN_KIND[w.kind][locale]}</span>{" "}
-                {h ? <Link className="link" href={h}><b>{title}</b></Link> : <b>{title}</b>}
+                {w.tenantId && (w.kind === "tenant" || w.kind === "arrears") ? <TenantLink id={w.tenantId} name={title}><b>{title}</b></TenantLink> : h ? <Link className="link" href={h}><b>{title}</b></Link> : <b>{title}</b>}
+                {w.tenantId && w.kind === "lease" && <> <Link className="link small" href={`/tenants/${w.tenantId}`}>{sayer(locale)("tenant page", "pagina chiriașului")}</Link></>}
                 {w.propertyName && w.title !== w.propertyName && <span className="muted small"> {say("in", "în")} {w.propertyName}</span>}
                 {w.eventDate && <span className="muted small">, {date(w.eventDate, locale)}</span>}
               </div>

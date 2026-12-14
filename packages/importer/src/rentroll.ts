@@ -6,7 +6,8 @@ export type { FieldDef, Mapping };
 export type FieldKey =
   | "tenantName" | "taxId" | "unitCode" | "area" | "rent" | "serviceCharge"
   | "period" | "start" | "end" | "currency" | "vatPct" | "comment"
-  | "breakDate" | "guarantee" | "deposit" | "creditGrade" | "sector";
+  | "breakDate" | "guarantee" | "deposit" | "creditGrade" | "sector"
+  | "contactName" | "email" | "phone";
 
 export const FIELDS: FieldDef[] = [
   { key: "tenantName", required: true, label: { en: "Tenant name", ro: "Nume chiriaș" }, synonyms: ["nume chirias", "chirias", "tenant name", "tenant", "locatar"] },
@@ -26,6 +27,9 @@ export const FIELDS: FieldDef[] = [
   { key: "deposit", required: false, label: { en: "Cash deposit", ro: "Garanție în numerar" }, synonyms: ["garantie in numerar", "depozit garantie", "garantie", "depozit", "cash deposit", "deposit"], hint: { en: "Deposit held, in the lease currency.", ro: "Garanția deținută, în valuta contractului." } },
   { key: "creditGrade", required: false, label: { en: "Tenant credit grade (1-5)", ro: "Nota de credit a chiriașului (1-5)" }, synonyms: ["nota de credit", "nota credit", "rating chirias", "rating", "credit grade", "grade"], hint: { en: "1 very strong, 2 strong, 3 adequate, 4 weak, 5 distressed. From a credit bureau or your own review.", ro: "1 foarte solid, 2 solid, 3 adecvat, 4 slab, 5 în dificultate. De la un birou de credit sau din analiza proprie." } },
   { key: "sector", required: false, label: { en: "Tenant sector", ro: "Domeniul chiriașului" }, synonyms: ["domeniul chiriasului", "domeniu", "cod caen", "caen", "sector", "industry"], hint: { en: "Free text or a CAEN code, for example Retail or 4711.", ro: "Text liber sau cod CAEN, de exemplu Retail sau 4711." } },
+  { key: "contactName", required: false, label: { en: "Contact person", ro: "Persoană de contact" }, synonyms: ["persoana de contact", "persoana contact", "contact person", "contact name", "contact"], hint: { en: "Who to write to about rent.", ro: "Cui se scrie despre chirie." } },
+  { key: "email", required: false, label: { en: "Contact email", ro: "Email de contact" }, synonyms: ["email de contact", "e-mail", "email", "mail", "adresa email"], hint: { en: "Gets rent reminders when they are switched on.", ro: "Primește notificări de plată, dacă sunt pornite." } },
+  { key: "phone", required: false, label: { en: "Contact phone", ro: "Telefon de contact" }, synonyms: ["telefon de contact", "telefon", "tel", "phone", "mobil", "mobile"] },
 ];
 
 /** Tenant-name cells that mean the space is empty. */
@@ -54,6 +58,9 @@ export interface RentRollRow {
   deposit?: number | null;
   creditGrade?: number | null;
   sector?: string | null;
+  contactName?: string | null;
+  email?: string | null;
+  phone?: string | null;
   /** A row that describes empty space: creates the unit, no tenant and no lease. */
   vacant?: boolean;
 }
@@ -179,6 +186,13 @@ export function validateRows(
       else creditGrade = g;
     }
 
+    let email: string | null = cleanText(get("email")).toLowerCase() || null;
+    if (email && !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]{2,}$/.test(email)) {
+      issue("warning", "email", "bad_email", `"${email}" is not an email address, so it was not saved`);
+      email = null;
+    }
+    const phone = cleanText(get("phone")).replace(/[^\d+()\s.-]/g, "").slice(0, 40) || null;
+
     if (errors.length) {
       issues.push(...errors);
       continue;
@@ -188,6 +202,7 @@ export function validateRows(
       unitCode: cleanText(get("unitCode")) || null, area: area!, rent: rent!, serviceCharge: sc!, currency,
       start, end: end!, vatPct, comment: cleanText(get("comment")) || null,
       breakDate: breakDate && breakDate < end! ? breakDate : null, guarantee, deposit, creditGrade, sector: cleanText(get("sector")) || null,
+      contactName: cleanText(get("contactName")).slice(0, 200) || null, email, phone,
     });
   }
   return { rows, issues, skipped };

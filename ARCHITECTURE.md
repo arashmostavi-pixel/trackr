@@ -69,7 +69,7 @@ modelled in the design but not enforced yet: every member sees the whole organiz
 - The application role has no `DELETE` grant. `deleted_at` marks a soft delete.
 - Data portability: Settings → export all organization data as JSON.
 - Erasure: Settings → anonymise a tenant. The financial records stay; the person's name and contact
-  details are removed, including from the audit trail.
+  details are removed, including from the audit trail, the tenant's notes and the emails sent to them.
 - Personal ID numbers (CNP) are detected on import and never stored.
 - Hosting region and a data-processing agreement are deployment matters and are not decided here.
 
@@ -178,6 +178,22 @@ set aside:
   previous lease still covers those dates the row is refused until it is ended.
 - `removeUnit` only removes units without any lease history; others are marked not lettable.
 - Unit names are unique per property, ignoring case and spaces.
+
+## Tenants and rent reminders
+
+- A tenant page reads `tenant`, `contact`, leases with their latest version, charges with their
+  allocations, payments, `tenant_note` and `tenant_message`, and builds a history from those plus
+  the audit log (contact added, credit grade changed). `TenantLink` is used wherever a tenant is named.
+- Reminder rules are pure (`packages/domain/src/reminders.ts`): each open charge has at most one
+  reminder per step (before, on the day, each overdue step). A missed step is sent late, but only
+  the latest; charges more than 30 days past the last step get no more automatic emails. One email
+  per tenant and step.
+- `tenant_message.reminder_keys` records "<charge>:<step>" for each automatic email, so a step is
+  never sent twice, even after a restart. Every email is stored as sent, with its text.
+- Sending (`packages/domain/src/jobs/reminders.ts`, imported as `@trackr/domain/mail`) uses
+  nodemailer with SMTP_URL; SMTP_URL=log records without sending. The web server runs it hourly from
+  `instrumentation.ts` on working days 09:00-17:00 Romanian time, and the nightly job runs it too;
+  `REMINDER_TIMER=off` stops the hourly check. Settings are the `reminders` key in `org_setting`.
 
 ## Risks tab
 

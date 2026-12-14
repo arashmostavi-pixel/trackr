@@ -657,4 +657,38 @@ async function seedRiskProfile(tx: Tx, asOf: string) {
       ? { hedgeKind: "swap", hedgedPct: "100.00", hedgeEndsOn: l.maturityDate }
       : { hedgeKind: "cap", hedgedPct: "50.00", hedgeEndsOn: addMonths(l.maturityDate, -24), capStrikePct: "3.5000" }).where(eq(s.loan.id, l.id));
   }
+  await seedTenantContacts(tx, asOf);
+}
+
+/**
+ * Fictional contacts on the demo tenants, on the reserved .test domain so no email can reach
+ * anyone: an accounts contact for most companies, a direct address for most people. Some are
+ * left without, so the "no email" cases show. Idempotent.
+ */
+async function seedTenantContacts(tx: Tx, asOf: string) {
+  const have = new Set((await tx.select({ t: s.contact.tenantId }).from(s.contact)).map((r) => r.t));
+  const slug = (n: string) => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "tenant";
+  const FIRST = ["Andrei", "Ioana", "Mihai", "Elena", "Radu", "Ana", "Bogdan", "Cristina", "Vlad", "Irina"];
+  const LAST = ["Popescu", "Ionescu", "Dumitru", "Stan", "Marin", "Georgescu", "Tudor", "Florea"];
+  let i = 0;
+  for (const t of await tx.select().from(s.tenant)) {
+    if (have.has(t.id)) continue;
+    i++;
+    if (i % 7 === 0) continue;
+    const who = `${FIRST[i % FIRST.length]} ${LAST[(i * 3) % LAST.length]}`;
+    const company = t.kind === "company";
+    await tx.insert(s.contact).values({
+      orgId: t.orgId, tenantId: t.id, isPrimary: true, receivesReminders: true,
+      name: company ? who : t.name,
+      role: company ? (i % 3 === 0 ? "Financial director" : "Accounts") : null,
+      email: company ? `contabilitate@${slug(t.name)}.test` : `${slug(t.name)}@mail.test`,
+      phone: `+40 7${String(20 + (i % 70)).padStart(2, "0")} ${String(100 + ((i * 37) % 900))} ${String(100 + ((i * 53) % 900))}`,
+    });
+    if (company && i % 4 === 0) {
+      await tx.insert(s.contact).values({ orgId: t.orgId, tenantId: t.id, name: `${FIRST[(i + 4) % FIRST.length]} ${LAST[(i + 1) % LAST.length]}`, role: "Facility manager", email: `facility@${slug(t.name)}.test`, receivesReminders: false });
+    }
+    if (i % 5 === 0) {
+      await tx.insert(s.tenantNote).values({ orgId: t.orgId, tenantId: t.id, notedOn: addMonths(asOf, -1), body: company ? "Call with accounts: invoices go to the address above from next month." : "Tenant asked to pay on the 10th of each month; agreed." });
+    }
+  }
 }

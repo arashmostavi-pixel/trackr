@@ -1,4 +1,5 @@
 import {
+  boolean,
   date,
   numeric,
   foreignKey,
@@ -39,6 +40,13 @@ export const tenant = pgTable(
     creditGrade: integer("credit_grade"),
     creditGradeOn: date("credit_grade_on"),
     creditSource: text("credit_source"),
+    /** Postal address for notices. */
+    address: text("address"),
+    /** Language for messages to the tenant: "ro" or "en". */
+    language: text("language").$type<"ro" | "en">().notNull().default("ro"),
+    /** False stops rent reminders to this tenant. */
+    reminders: boolean("reminders").notNull().default(true),
+    notes: text("notes"),
   },
   (t) => [
     unique().on(t.orgId, t.id),

@@ -471,6 +471,54 @@ async function main() {
     await page.screenshot({ path: join(SHOTS, "risk-unit.png"), fullPage: true });
     step("a unit's risk page opens from its property");
 
+    console.log("tenants");
+    await page.goto(`${BASE}/collections`);
+    const owing = page.locator("tbody td a[href^='/tenants/']").first();
+    assert.ok((await owing.count()) === 1, "tenant names in Collections link to their page");
+    await owing.click();
+    await page.waitForURL(/\/tenants\/[0-9a-f-]{36}$/);
+    await page.waitForSelector("#contacts h2");
+    const tenantUrl = page.url();
+    for (const h of ["Contacts", "Leases", "Account", "Reminders", "History", "Details"]) assert.ok(await page.locator(`section h2:text-is("${h}")`).count(), `the tenant page has ${h}`);
+    step("a tenant's name opens its page with contacts, leases, account, reminders and history");
+    await page.locator("#contacts details.more:has(summary:text-is('Add a contact'))").evaluate((d) => ((d as HTMLDetailsElement).open = true));
+    const addForm = page.locator("#contacts details.more:has(summary:text-is('Add a contact')) form");
+    await addForm.locator('input[name="name"]').fill("E2E Contact");
+    await addForm.locator('input[name="email"]').fill("e2e.contact@tenant.test");
+    await addForm.locator('input[name="phone"]').fill("+40 721 000 111");
+    await addForm.locator('button:has-text("Add contact")').click();
+    await page.waitForURL(/contact=1/);
+    assert.match(await page.locator("#contacts").innerText(), /e2e\.contact@tenant\.test/);
+    await page.fill('#history input[name="body"]', "E2E call about the December invoice");
+    await page.click('#history button:has-text("Add note")');
+    await page.waitForURL(/noted=1/);
+    assert.match(await page.locator("#history").innerText(), /E2E call about the December invoice/);
+    step("a contact and a note are added to the tenant");
+    if (process.env.SMTP_URL) {
+      const send = page.locator('#messages form:has(button:has-text("Send statement"))');
+      await send.locator('label:has-text("e2e.contact@tenant.test") input').check();
+      await send.locator('button:has-text("Send statement")').click();
+      await page.waitForLoadState("networkidle");
+      const body = await page.locator("main, body").first().innerText();
+      if (/sent=1/.test(page.url())) assert.match(await page.locator("#messages").innerText(), /e2e\.contact@tenant\.test/);
+      else assert.match(body, /Nothing is unpaid or due within a week/);
+      step("a statement can be emailed to the tenant now and shows in its history");
+    }
+    await page.goto(`${BASE}/tenants/reminders`);
+    await page.check('input[name="enabled"]');
+    await page.fill('textarea[name="paymentDetails"]', "IBAN RO49 AAAA 1B31 0075 9384 0000, Banca Demo");
+    await page.click('button:has-text("Save reminder settings")');
+    await page.waitForURL(/saved=1/);
+    assert.ok(await page.isChecked('input[name="enabled"]'));
+    await page.uncheck('input[name="enabled"]');
+    await page.click('button:has-text("Save reminder settings")');
+    await page.waitForURL(/saved=1/);
+    assert.ok(!(await page.isChecked('input[name="enabled"]')));
+    step("automatic reminders can be switched on with payment details, and off again");
+    await page.goto(`${BASE}/tenants`);
+    assert.ok((await page.locator("tbody a[href^='/tenants/']").count()) > 5, "the tenant list links each tenant");
+    await page.goto(tenantUrl);
+
     console.log("bank");
     const iban = "RO49AAAA1B31007593840000";
     const fxDb = createDb(databaseUrl("app"));

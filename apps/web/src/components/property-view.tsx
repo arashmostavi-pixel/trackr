@@ -1,5 +1,6 @@
 import { computeKpis, covenantViews, type Dataset, type Kpis, METRIC, pnlSeries, unitViews, type UnitView } from "@trackr/domain";
 import Link from "next/link";
+import { TenantLink } from "@/components/tenant-link";
 import { date, money, monthLabel, num, pct } from "@/lib/format";
 import { type Key, type Locale, tr } from "@/lib/i18n";
 import { Chart } from "./chart";
@@ -153,7 +154,7 @@ export function PropertyView({ ds, prevDs, propertyId, portfolio, compareLabel, 
                   <tbody>
                     <tr>
                       <td className="muted">{t("col.tenant")}</td>
-                      <td>{tenant(sel.lease.tenantName)}</td>
+                      <td>{unitHref && !maskTenants ? <TenantLink id={sel.lease.tenantId} name={sel.lease.tenantName} /> : tenant(sel.lease.tenantName)}</td>
                       <td className="muted">{t("property.lease")}</td>
                       <td>
                         {sel.lease.reference ?? "–"} · {sel.lease.leaseType}
@@ -233,7 +234,7 @@ export function PropertyView({ ds, prevDs, propertyId, portfolio, compareLabel, 
                           )}
                         </td>
                         <td className="muted">{u.floorLabel}</td>
-                        <td>{u.lease ? tenant(u.lease.tenantName) : <span className="muted">–</span>}</td>
+                        <td>{u.lease ? unitHref && !maskTenants ? <TenantLink id={u.lease.tenantId} name={u.lease.tenantName} /> : tenant(u.lease.tenantName) : <span className="muted">–</span>}</td>
                         <td className="num">{num(u.gla, locale, 1)}</td>
                         <td className="num">{u.lease ? money(u.lease.passingRent, cur, locale, { compact: false }) : "–"}</td>
                         <td className="num">{u.rentPerSqm == null ? "–" : num(u.rentPerSqm, locale, 2)}</td>

@@ -18,13 +18,13 @@ export async function GET() {
   const items: SearchItem[] = [];
   const propName = new Map(ds.properties.map((p) => [p.id, p.name]));
   for (const p of ds.properties) items.push({ kind: "property", label: p.name, sub: [typeLabel(ctx.locale, p.type), p.city].filter(Boolean).join(", "), href: `/properties/${p.id}` });
-  const seen = new Set<string>();
+  const tenantProps = new Map<string, { name: string; props: Set<string> }>();
   for (const l of ds.leases) {
-    const key = `${l.tenantId}:${l.propertyId}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    items.push({ kind: "tenant", label: l.tenantName, sub: propName.get(l.propertyId) ?? "", href: `/properties/${l.propertyId}?unit=${l.unitId}#plan` });
+    const t = tenantProps.get(l.tenantId) ?? { name: l.tenantName, props: new Set<string>() };
+    t.props.add(propName.get(l.propertyId) ?? "");
+    tenantProps.set(l.tenantId, t);
   }
+  for (const [id, t] of tenantProps) items.push({ kind: "tenant", label: t.name, sub: [...t.props].filter(Boolean).join(", "), href: `/tenants/${id}` });
   const more = await inOrg(ctx, async (tx) => ({
     loans: await tx.select({ id: schema.loan.id, name: schema.loan.name, lender: schema.loan.lender }).from(schema.loan).where(isNull(schema.loan.deletedAt)),
     accounts: await tx.select({ id: schema.bankAccount.id, name: schema.bankAccount.name, iban: schema.bankAccount.iban, bank: schema.bankAccount.bank }).from(schema.bankAccount).where(isNull(schema.bankAccount.deletedAt)),

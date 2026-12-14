@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./mail": "./src/jobs/reminders.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
@@ -14,11 +15,13 @@
   },
   "dependencies": {
     "@trackr/db": "workspace:*",
+    "@trackr/importer": "workspace:*",
     "drizzle-orm": "^0.45.2",
-    "@trackr/importer": "workspace:*"
+    "nodemailer": "^7.0.13"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "@types/nodemailer": "^8.0.2",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0",
     "vitest": "^3.0.0"

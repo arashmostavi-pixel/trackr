@@ -66,6 +66,7 @@ export function describeFinding(f: Pick<Finding, "ruleKey"> & { evidence: Ev }, 
 export function findingHref(f: Pick<Finding, "entityType" | "entityId" | "propertyId">): string {
   if (f.entityType === "unit" && f.propertyId) return `/properties/${f.propertyId}?unit=${f.entityId}#units`;
   if (f.entityType === "loan_covenant") return "/#covenants";
+  if (f.entityType === "tenant" && f.entityId) return `/tenants/${f.entityId}`;
   if (f.propertyId) return `/properties/${f.propertyId}${f.entityType === "lease" ? `?lease=${f.entityId}#units` : f.entityType === "tenant" ? `?tenant=${f.entityId}#units` : ""}`;
   return "/";
 }

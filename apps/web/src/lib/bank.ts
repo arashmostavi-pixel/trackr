@@ -14,15 +14,16 @@ export interface TxRow extends BankTx {
   ignored: boolean;
   paymentId: string | null;
   tenantName: string | null;
+  tenantId: string | null;
 }
 
 /** Everything needed to suggest matches on one account. Runs inside the organization's transaction. */
 export async function loadMatching(tx: Tx, accountId: string, opts: { onlyTxId?: string; onlyTenantId?: string } = {}) {
   const [account] = (await tx.execute<AccountRow>(sql`select id, name, iban, bank, currency from bank_account where id = ${accountId}::uuid and deleted_at is null`)).rows;
   if (!account) return null;
-  const txs = (await tx.execute<{ id: string; booked_on: string; amount: number; currency: string; counterparty_name: string | null; counterparty_iban: string | null; reference: string | null; ignored: boolean; payment_id: string | null; tenant_name: string | null }>(sql`
+  const txs = (await tx.execute<{ id: string; booked_on: string; amount: number; currency: string; counterparty_name: string | null; counterparty_iban: string | null; reference: string | null; ignored: boolean; payment_id: string | null; tenant_name: string | null; tenant_id: string | null }>(sql`
     select b.id, b.booked_on::text, b.amount::float8, b.currency, b.counterparty_name, b.counterparty_iban, b.reference, b.ignored,
-           p.id as payment_id, t.name as tenant_name
+           p.id as payment_id, t.name as tenant_name, t.id as tenant_id
     from bank_transaction b
     left join payment p on p.bank_transaction_id = b.id and p.deleted_at is null
     left join tenant t on t.id = p.tenant_id
@@ -31,7 +32,7 @@ export async function loadMatching(tx: Tx, accountId: string, opts: { onlyTxId?:
     limit 2000`)).rows;
   const transactions: TxRow[] = txs.map((r) => ({
     id: r.id, bookedOn: r.booked_on, amount: r.amount, currency: r.currency, counterpartyName: r.counterparty_name, counterpartyIban: r.counterparty_iban,
-    reference: r.reference, ignored: r.ignored, paymentId: r.payment_id, tenantName: r.tenant_name,
+    reference: r.reference, ignored: r.ignored, paymentId: r.payment_id, tenantName: r.tenant_name, tenantId: r.tenant_id,
   }));
   const charges = (await tx.execute<{ id: string; tenant_id: string; tenant: string; tax_id: string | null; period: string; due: string; open: number; currency: string; rate: number | null }>(sql`
     select c.id, l.tenant_id, t.name as tenant, t.tax_id, c.period_from::text as period, c.due_date::text as due, c.currency,

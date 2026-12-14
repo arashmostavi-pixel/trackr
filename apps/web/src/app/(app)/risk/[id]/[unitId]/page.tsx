@@ -1,5 +1,6 @@
 import { today, unitRisk } from "@trackr/domain";
 import Link from "next/link";
+import { TenantLink } from "@/components/tenant-link";
 import { notFound } from "next/navigation";
 import { gradeLabel, Level, seismicLabel, STAGES, StatusBadge } from "@/components/risk-view";
 import { StageForm } from "@/components/risk-forms";
@@ -90,7 +91,7 @@ export default async function UnitRiskPage({ params, searchParams }: { params: P
           <div className="card">
             <h3 className="sub-h">{say("Tenant and lease", "Chiriaș și contract")}</h3>
             <dl className="facts">
-              <div><dt>{say("Tenant", "Chiriaș")}</dt><dd>{l.tenantName}</dd></div>
+              <div><dt>{say("Tenant", "Chiriaș")}</dt><dd><TenantLink id={l.tenantId} name={l.tenantName} /></dd></div>
               <div><dt>{say("Credit grade", "Nota de credit")}</dt><dd>{l.tenantKind === "natural_person" ? <span className="muted">{say("Private individual, not graded", "Persoană fizică, fără notă")}</span> : l.creditGrade == null ? <Link className="link" href={`/risk/${id}#tenants`}>{say("Add a grade", "Adaugă o notă")}</Link> : <span className={`badge ${l.creditGrade >= 5 ? "bad" : l.creditGrade >= 4 ? "warn" : ""}`}>{gradeLabel(l.creditGrade, L)}</span>}</dd></div>
               <div><dt>{say("Sector", "Domeniu")}</dt><dd>{l.sector ? sectorLabel(L, l.sector) : "–"}</dd></div>
               <div><dt>{say("Lease ends", "Contractul expiră")}</dt><dd>{date(l.end, L)}</dd></div>

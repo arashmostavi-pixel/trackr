@@ -873,6 +873,8 @@ export interface PlanItem {
   unitId: string | null;
   leaseId: string | null;
   loanId: string | null;
+  /** The tenant the item is about, for a link to its page. */
+  tenantId?: string | null;
   title: string;
   /** When to act: the usual lead time before the event. */
   actBy: string | null;
@@ -955,7 +957,7 @@ export function leasePlanItem(o: LeaseOutlook, s: RiskSettings, asOf: string, cu
   }
   if (notes.length && o.stage !== "signed") next = T(`${next.en} ${notes.map((n) => n.en).join(" ")}`, `${next.ro} ${notes.map((n) => n.ro).join(" ")}`);
   return {
-    key: `lease-${o.leaseId}`, kind: "lease", status, severity, propertyId: o.propertyId, propertyName, unitId: o.unitIds[0] ?? null, leaseId: o.leaseId, loanId: null,
+    key: `lease-${o.leaseId}`, kind: "lease", status, severity, propertyId: o.propertyId, propertyName, unitId: o.unitIds[0] ?? null, leaseId: o.leaseId, loanId: null, tenantId: o.tenantId,
     title: o.tenantName, actBy: o.talkBy, eventDate: o.eventDate, impact: cost, impactKind: "expected", situation, next, stage: o.stage,
   };
 }
@@ -1078,7 +1080,7 @@ export function actionPlan(ds: Dataset, profile: RiskProfile, scope?: Set<string
     const pid = tenantProp.get(t.key) ?? null;
     if ((t.grade ?? 0) >= 4 && t.pct >= 0.05) {
       const months = t.rent > 0 ? t.security / (t.rent / 12) : 0;
-      out.push({ ...base, key: `grade-${t.key}`, kind: "tenant", status: "now", severity: t.grade === 5 ? "warn" : "na", propertyId: pid, propertyName: pid ? name.get(pid) ?? null : null, title: t.label, actBy: null, eventDate: null,
+      out.push({ ...base, key: `grade-${t.key}`, tenantId: t.key, kind: "tenant", status: "now", severity: t.grade === 5 ? "warn" : "na", propertyId: pid, propertyName: pid ? name.get(pid) ?? null : null, title: t.label, actBy: null, eventDate: null,
         impact: t.rent, impactKind: "at_stake",
         situation: T(`Credit grade ${t.grade}, ${pctText(t.pct)} of rent, ${monthsText(Math.round(months)).en} of rent held as security.`, `Nota de credit ${t.grade}, ${pctText(t.pct)} din chirie, garanții de ${monthsText(Math.round(months)).ro} de chirie.`),
         next: T("Ask for a bank guarantee or a parent company guarantee to cover at least three months, and check payments every month.", "Cere o scrisoare de garanție bancară sau garanția companiei-mamă pentru cel puțin trei luni și verifică plățile lunar.") });
@@ -1090,7 +1092,7 @@ export function actionPlan(ds: Dataset, profile: RiskProfile, scope?: Set<string
   for (const [tid, amt] of old) {
     if (amt < 1) continue;
     const tn = tenantName.get(tid);
-    out.push({ ...base, key: `arr-${tid}`, kind: "arrears", status: "now", severity: "warn", propertyId: tn?.pid ?? null, propertyName: tn ? name.get(tn.pid) ?? null : null, title: tn?.name ?? "", actBy: null, eventDate: null,
+    out.push({ ...base, key: `arr-${tid}`, tenantId: tid, kind: "arrears", status: "now", severity: "warn", propertyId: tn?.pid ?? null, propertyName: tn ? name.get(tn.pid) ?? null : null, title: tn?.name ?? "", actBy: null, eventDate: null,
       impact: amt, impactKind: "at_stake",
       situation: T(`${moneyText(amt, cur).en} more than 90 days late.`, `${moneyText(amt, cur).ro} cu peste 90 de zile întârziere.`),
       next: T("Draw on the deposit or guarantee, agree a written payment plan, or start recovery. Old debt is rarely paid in full.", "Execută garanția, convine în scris un plan de plată sau începe recuperarea. Datoriile vechi se recuperează rar integral.") });

@@ -17,6 +17,8 @@ with a documented definition.
 | Import | Wizard for .xlsx, .xls and .csv with column mapping, validation, error report and re-import as an update, for ten kinds of file: rent rolls (rows named Vacant or Liber create empty units; optional columns for tenant break date, deposit, bank guarantee, credit grade and sector), expenses, valuations, budgets, loans (with interest-rate hedging), loan repayment schedules, bank statements, development price lists, property risk profiles and tenant credit grades. A blank Excel template with instructions can be downloaded for each |
 | VAT | Generated charges carry VAT: the lease's own rate, else 0% for residential and the organization's default for commercial (21% unless changed in Settings) |
 | Collections | List of unpaid charges; record them as paid in bulk |
+| Tenants | A page per tenant: contacts (main contact, who gets reminders), leases with spaces and security, charges and payments, balance and overdue, emails sent, a history of lease events, payments, notes, credit grades and contact changes, and details (address, language, reminders on or off). Every tenant name in the app links to it. Rent rolls can carry a contact person, email and phone |
+| Rent reminders | Emails to each tenant's reminder contacts before rent is due, on the due date and after it (5 days before, on the day, 3, 10 and 30 days after by default), once per step, all of a tenant's charges in one email, in Romanian or English, with the organization's payment details. Off until an owner switches it on. A statement can be sent from a tenant's page at any time. Any mail provider through SMTP_URL and MAIL_FROM in `.env`; the web server checks hourly on working days 09:00-17:00 |
 | Loans | One page per loan in plain words: left to pay, next payment, rate, final date, bank conditions (OK / close to the limit / broken). Signed contract and addenda uploaded and kept with the loan. Repayment schedule built from the terms (equal payments, equal principal or all at the end) or imported from the bank |
 | Bank accounts | Add an account by IBAN (checked, bank recognised). Upload the statement from internet banking; receipts are matched to unpaid rent by known IBAN, tax ID or name and by amount (EUR rent paid in RON at the BNR rate), confirmed one by one or all sure ones at once. Not-rent lines can be set aside; any match can be undone. Automatic PSD2 connection is shown as coming next |
 | Development | Units built to sell, per project: import the price list from Excel (unit, type, floor, rooms, sqm, price, status, buyer) or add units by hand. Status Available → Reserved → Pre-contract → Sold, one unit or many at once; buyer, agreed price, deposit, dates and documents per unit. "Rent it instead" moves a unit to a rental property, with its first lease if wanted. Sold share, stock at list price, price per sqm sold vs list, discount, collected and left to collect, sales pace and months to sell out. Warnings for reservations past or near their end and deposits above 5% (2025 law on off-plan sales). Reprice available units by a %, download the price list as Excel |
@@ -27,7 +29,7 @@ with a documented definition.
 | Look and feel | Quiet, dense work interface measured against Linear (docs/linear-analysis.md): Inter at 13 px, a 244 px sidebar on the canvas, content in one inset panel, 28 px pill controls, cool one-hue neutrals in light and dark, colour only for state and Trackr's navy accent. Ctrl/Cmd+K search; sortable, filterable lists |
 | Speed | A tab click responds in about 30-40 ms and shows its content in about 50-110 ms once warm (measured with a browser test, before: 270-400 ms). Datasets are cached per organization and date and reloaded the moment anything is saved |
 | Members | Add people with a role, change roles, remove; change your own password |
-| Manual data | Add, edit and delete for 37 record types, generated from the database schema |
+| Manual data | Add, edit and delete for 39 record types, generated from the database schema |
 | Exports | Excel workbook per dashboard; print layout for PDF; expiring, revocable read-only share links |
 | Security | Row-level isolation per organization, separate database role for authentication, two-factor sign-in, roles, audit log, soft deletes |
 | Languages | Romanian and English; EUR and RON with BNR rates |
@@ -45,7 +47,8 @@ your own, empty organization. With `DEMO_DATA=1` (the default) you can also sign
 with `DEMO_PASSWORD` to see the fictional demo portfolio. Data is kept in a Docker volume between restarts.
 
 - Stop: `docker compose --profile app down`. Update: `git pull`, then the `up` command again.
-- Daily job (rates, charges, snapshots): `docker compose --profile jobs run --rm nightly`.
+- Daily job (rates, charges, snapshots, rent reminders): `docker compose --profile jobs run --rm nightly`.
+- Rent reminders: set `SMTP_URL` (for example `smtp://user:password@smtp.example.com:587`) and `MAIL_FROM` (quoted, `MAIL_FROM="Rent <rent@yourcompany.ro>"`) in `.env`, restart, then switch reminders on under Tenants, Rent reminders.
 - To put it on the internet instead, see [DEPLOY.md](DEPLOY.md).
 
 ## Develop it

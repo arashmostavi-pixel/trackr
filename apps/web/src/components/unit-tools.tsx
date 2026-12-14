@@ -1,4 +1,5 @@
 import { schema } from "@trackr/db";
+import { TenantLink } from "@/components/tenant-link";
 import { today } from "@trackr/domain";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { addUnitAction, changeLeaseAction, letUnitAction, removeUnitAction, saveUnitAction, splitUnitAction } from "@/app/(app)/properties/actions";
@@ -27,8 +28,8 @@ export async function UnitTools({ ctx, propertyId, unitId, open = false }: { ctx
     if (!u) return null;
     const [area] = await tx.select().from(schema.unitArea).where(and(eq(schema.unitArea.unitId, unitId), isNull(schema.unitArea.validTo), isNull(schema.unitArea.deletedAt)));
     const [erv] = await tx.select().from(schema.marketRent).where(and(eq(schema.marketRent.unitId, unitId), isNull(schema.marketRent.deletedAt))).orderBy(desc(schema.marketRent.validFrom)).limit(1);
-    const [lease] = (await tx.execute<{ id: string; end_date: string; tenant: string; rent: number | null; currency: string | null; area: number }>(sql`
-      select l.id, l.end_date::text, t.name as tenant, lu.area_sqm::float8 as area,
+    const [lease] = (await tx.execute<{ id: string; end_date: string; tenant: string; tenant_id: string; rent: number | null; currency: string | null; area: number }>(sql`
+      select l.id, l.end_date::text, t.name as tenant, t.id as tenant_id, lu.area_sqm::float8 as area,
              (select rs.amount_per_month::float8 from rent_step rs where rs.lease_version_id = v.id and rs.deleted_at is null
                 and rs.from_date <= greatest(${asOf}::date, v.effective_from) order by rs.from_date desc limit 1) as rent,
              (select rs.currency from rent_step rs where rs.lease_version_id = v.id and rs.deleted_at is null order by rs.from_date desc limit 1) as currency
@@ -72,7 +73,7 @@ export async function UnitTools({ ctx, propertyId, unitId, open = false }: { ctx
 
         {lease ? (
           <form action={changeLeaseAction} className="card" style={box}>
-            <header><h3>{say("Lease", "Contract")}: {lease.tenant}</h3><span className="sub">{say("ends", "expiră")} {date(lease.end_date, ctx.locale)}</span></header>
+            <header><h3>{say("Lease", "Contract")}: <TenantLink id={lease.tenant_id} name={lease.tenant} /></h3><span className="sub">{say("ends", "expiră")} {date(lease.end_date, ctx.locale)}</span></header>
             {ids}<input type="hidden" name="leaseId" value={lease.id} />
             <div className="form-grid" style={two}>
               <Field label={say("New end date", "Dată nouă de expirare")}><input type="date" name="end" /></Field>

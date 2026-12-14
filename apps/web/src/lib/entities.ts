@@ -34,6 +34,8 @@ export const ENTITIES: EntityDef[] = [
 
   e("tenant", "Leasing", "Tenants", schema.tenant, ["name"], { parentTenantId: "tenant" }),
   e("contact", "Leasing", "Contacts", schema.contact, ["name"], { tenantId: "tenant", supplierId: "supplier" }),
+  e("tenant_note", "Leasing", "Tenant notes", schema.tenantNote, ["notedOn", "body"], { tenantId: "tenant" }),
+  e("tenant_message", "Leasing", "Emails to tenants", schema.tenantMessage, ["sentAt", "subject"], { tenantId: "tenant", contactId: "contact" }),
   e("lease", "Leasing", "Leases", schema.lease, ["reference", "endDate"], { tenantId: "tenant", legalEntityId: "legal_entity" }),
   e("lease_version", "Leasing", "Lease versions", schema.leaseVersion, ["versionNo", "effectiveFrom"], { leaseId: "lease" }),
   e("lease_unit", "Leasing", "Lease units", schema.leaseUnit, ["fromDate", "toDate"], { leaseVersionId: "lease_version", unitId: "unit" }),

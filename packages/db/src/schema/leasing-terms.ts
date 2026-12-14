@@ -1,4 +1,4 @@
-import { date, numeric, pgTable, text, uuid } from "drizzle-orm/pg-core";
+import { boolean, date, numeric, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { money, orgCols, orgFk } from "./_shared";
 import { property, unit } from "./assets";
 import { lease, leaseVersion, tenant } from "./leasing";
@@ -14,8 +14,51 @@ export const contact = pgTable(
     email: text("email"),
     phone: text("phone"),
     role: text("role"),
+    /** The contact shown first on the tenant's page. */
+    isPrimary: boolean("is_primary").notNull().default(false),
+    /** Receives rent reminders by email. */
+    receivesReminders: boolean("receives_reminders").notNull().default(true),
   },
   (t) => [orgFk("contact_tenant_fk", t, t.tenantId, tenant)],
+);
+
+/** A dated note on a tenant: a call, a meeting, an agreement. Shown in the tenant's history. */
+export const tenantNote = pgTable(
+  "tenant_note",
+  {
+    ...orgCols(),
+    tenantId: uuid("tenant_id").notNull(),
+    notedOn: date("noted_on").notNull(),
+    body: text("body").notNull(),
+  },
+  (t) => [orgFk("tenant_note_tenant_fk", t, t.tenantId, tenant)],
+);
+
+/**
+ * Every message sent to a tenant, kept as sent. `reminder_keys` lists the charge and step each
+ * automatic reminder covered ("<charge id>:due_soon"), so no reminder goes out twice.
+ */
+export const tenantMessage = pgTable(
+  "tenant_message",
+  {
+    ...orgCols(),
+    tenantId: uuid("tenant_id").notNull(),
+    contactId: uuid("contact_id"),
+    kind: text("kind").$type<"due_soon" | "due_today" | "overdue" | "manual">().notNull(),
+    reminderKeys: text("reminder_keys").array(),
+    toEmail: text("to_email").notNull(),
+    subject: text("subject").notNull(),
+    body: text("body").notNull(),
+    language: text("language").$type<"ro" | "en">().notNull(),
+    amount: money("amount"),
+    currency: text("currency"),
+    status: text("status").$type<"sent" | "failed">().notNull(),
+    error: text("error"),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+    /** "schedule" for automatic reminders, otherwise the user who sent it. */
+    sentVia: text("sent_via").$type<"schedule" | "user">().notNull(),
+  },
+  (t) => [orgFk("tenant_message_tenant_fk", t, t.tenantId, tenant)],
 );
 
 export const leaseOption = pgTable(

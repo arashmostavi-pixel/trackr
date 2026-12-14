@@ -2,6 +2,7 @@ import { schema } from "@trackr/db";
 import { actionPlan, riskProfile, stressTest, today, unitRiskList } from "@trackr/domain";
 import { eq } from "drizzle-orm";
 import Link from "next/link";
+import { TenantLink } from "@/components/tenant-link";
 import { notFound } from "next/navigation";
 import {
   EpcBars, FamilyCards, gradeLabel, points, IndicatorRows, IndicatorTable, InfoRow, RateShock, RefiTable, seismicLabel, StatusBadge, StressTable, TenantTable, ActionPlanGroups,
@@ -232,7 +233,7 @@ export default async function PropertyRiskPage({ params, searchParams }: { param
                   return (
                     <tr key={u.unitId}>
                       <td><Link className="link" href={`/risk/${id}/${u.unitId}`}><b>{u.code}</b></Link><div className="muted small">{u.floor}</div></td>
-                      <td>{u.lease ? <>{u.lease.tenantName}{u.lease.creditGrade != null && <div className="muted small">{gradeLabel(u.lease.creditGrade, L)}</div>}</> : <span className="badge vacant">{say("Empty", "Liber")}</span>}</td>
+                      <td>{u.lease ? <><TenantLink id={u.lease.tenantId} name={u.lease.tenantName} />{u.lease.creditGrade != null && <div className="muted small">{gradeLabel(u.lease.creditGrade, L)}</div>}</> : <span className="badge vacant">{say("Empty", "Liber")}</span>}</td>
                       <td className="num">{num(u.gla, L, 0)} m²</td>
                       <td className="num">{u.ervGapPct == null ? "–" : `${u.ervGapPct > 0 ? "+" : ""}${pct(u.ervGapPct, L, 0)}`}</td>
                       <td className="nowrap">{u.eventDate ? <>{date(u.eventDate, L)}<div className="muted small">{u.event === "break" ? say("tenant break", "reziliere chiriaș") : say("lease end", "expirare")}</div></> : "–"}</td>

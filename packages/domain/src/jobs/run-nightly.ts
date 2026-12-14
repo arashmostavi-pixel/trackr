@@ -1,6 +1,7 @@
 import { createDb, databaseUrl } from "@trackr/db";
 import { syncBnrRates } from "../fx";
 import { runNightly } from "./nightly";
+import { runReminders } from "./reminders";
 
 async function main() {
   const url = databaseUrl("app");
@@ -18,6 +19,11 @@ async function main() {
     for (const r of out.results) console.log(JSON.stringify(r));
     for (const e of out.errors) console.error(JSON.stringify(e));
     if (out.errors.length) process.exitCode = 1;
+    if (process.env.SKIP_REMINDERS !== "1") {
+      const r = await runReminders(db);
+      console.log(`Rent reminders: ${r.sent} sent, ${r.failed} failed`);
+      for (const e of r.errors) console.error(e);
+    }
   } finally {
     await pool.end();
   }

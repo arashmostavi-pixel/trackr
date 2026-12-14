@@ -110,7 +110,7 @@ BEGIN
       EXECUTE format('DROP TRIGGER IF EXISTS trg_audit ON public.%I', t);
       -- Derived data and logs are not audited: they are reproducible or are themselves a log.
       IF t NOT IN ('metric_snapshot', 'raw_payload', 'sync_run', 'import_row_error', 'file_blob',
-                   'share_link_access', 'insight_finding_event') THEN
+                   'share_link_access', 'insight_finding_event', 'tenant_message') THEN
         EXECUTE format(
           'CREATE TRIGGER trg_audit AFTER INSERT OR UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION app.audit()', t);
       END IF;
@@ -235,16 +235,19 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM tenant WHERE id = target AND org_id = org) THEN
     RAISE EXCEPTION 'tenant not found';
   END IF;
-  UPDATE tenant SET name = 'Anonymised tenant', tax_id = NULL WHERE id = target AND org_id = org;
+  UPDATE tenant SET name = 'Anonymised tenant', tax_id = NULL, address = NULL, notes = NULL WHERE id = target AND org_id = org;
+  UPDATE tenant_note SET body = 'Anonymised', deleted_at = now() WHERE tenant_id = target AND org_id = org;
+  UPDATE tenant_message SET to_email = 'anonymised', body = 'Anonymised', subject = 'Anonymised' WHERE tenant_id = target AND org_id = org;
   UPDATE contact SET name = 'Anonymised', email = NULL, phone = NULL, deleted_at = now()
     WHERE tenant_id = target AND org_id = org;
   UPDATE payment SET payer_name = NULL, payer_iban = NULL WHERE tenant_id = target AND org_id = org;
   UPDATE audit_log
-    SET before = CASE WHEN before IS NULL THEN NULL ELSE before - 'name' - 'tax_id' - 'email' - 'phone' - 'payer_name' - 'payer_iban' END,
-        after  = CASE WHEN after  IS NULL THEN NULL ELSE after  - 'name' - 'tax_id' - 'email' - 'phone' - 'payer_name' - 'payer_iban' END
+    SET before = CASE WHEN before IS NULL THEN NULL ELSE before - 'name' - 'tax_id' - 'email' - 'phone' - 'payer_name' - 'payer_iban' - 'address' - 'notes' - 'body' END,
+        after  = CASE WHEN after  IS NULL THEN NULL ELSE after  - 'name' - 'tax_id' - 'email' - 'phone' - 'payer_name' - 'payer_iban' - 'address' - 'notes' - 'body' END
     WHERE org_id = org AND (
       (entity_type = 'tenant' AND entity_id = target)
       OR (entity_type = 'contact' AND entity_id IN (SELECT id FROM contact WHERE tenant_id = target))
+      OR (entity_type = 'tenant_note' AND entity_id IN (SELECT id FROM tenant_note WHERE tenant_id = target))
       OR (entity_type = 'payment' AND entity_id IN (SELECT id FROM payment WHERE tenant_id = target)));
   INSERT INTO audit_log (org_id, actor_id, entity_type, entity_id, action)
     VALUES (org, app.current_user_id(), 'tenant', target, 'anonymise');

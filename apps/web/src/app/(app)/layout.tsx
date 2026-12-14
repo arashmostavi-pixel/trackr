@@ -18,6 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const items: NavItem[] = [
     { href: "/", label: t("nav.overview"), icon: "overview", group: assets },
     { href: "/properties", label: t("nav.properties"), icon: "properties", group: assets },
+    { href: "/tenants", label: say("Tenants", "Chiriași"), icon: "tenants", group: assets },
     { href: "/development", label: say("Development", "Dezvoltare"), icon: "development", group: assets },
     { href: "/insights", label: t("nav.insights"), icon: "insights", group: assets },
     { href: "/risk", label: say("Risks", "Riscuri"), icon: "risk", group: assets },

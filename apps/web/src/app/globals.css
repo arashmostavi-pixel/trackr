@@ -689,3 +689,17 @@ mark, .hl {
   .plan-money { text-align: left; }
 }
 .num-in { width: 84px; height: 28px !important; min-height: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.msg-list { list-style: none; margin: 0; padding: 0; }
+.msg-list li { padding: 9px 0; border-top: 1px solid var(--line-2); display: grid; gap: 2px; }
+.msg-list li:first-child { border-top: 0; }
+.timeline { list-style: none; margin: 0; padding: 0; }
+.timeline li { display: grid; grid-template-columns: 110px 190px minmax(0, 1fr); gap: 12px; padding: 7px 0; border-top: 1px solid var(--line-2); }
+.timeline li:first-child { border-top: 0; }
+.tl-date { color: var(--ink-3); }
+.tl-kind { font-weight: 500; }
+.tl-text { color: var(--ink-2); min-width: 0; overflow-wrap: anywhere; }
+.tl-message_failed .tl-kind { color: var(--bad); }
+.field.check { display: flex; align-items: center; gap: 8px; flex-direction: row; }
+details.more.inline > summary { font-size: 12px; }
+@media (max-width: 760px) { .timeline li { grid-template-columns: 1fr; gap: 0; } }
+.mail-preview { white-space: pre-wrap; font: inherit; font-size: 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; margin: 0; max-height: 360px; overflow: auto; }

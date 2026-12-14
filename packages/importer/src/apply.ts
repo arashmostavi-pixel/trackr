@@ -236,6 +236,19 @@ async function leaseExtras(sp: Tx, orgId: string, leaseId: string, tenantId: str
       changed = true;
     }
   }
+  if (row.email || row.phone) {
+    // One contact per address: a rent roll re-imported does not add the same person twice.
+    const cs = await sp.select().from(s.contact).where(and(eq(s.contact.tenantId, tenantId), isNull(s.contact.deletedAt)));
+    const hit = cs.find((c) => (row.email && c.email === row.email) || (!row.email && row.phone && c.phone === row.phone));
+    const name = row.contactName ?? hit?.name ?? row.tenantName;
+    if (!hit) {
+      await sp.insert(s.contact).values({ orgId, tenantId, name, email: row.email ?? null, phone: row.phone ?? null, isPrimary: cs.length === 0 });
+      changed = true;
+    } else if ((row.phone && hit.phone !== row.phone) || (row.contactName && hit.name !== row.contactName)) {
+      await sp.update(s.contact).set({ phone: row.phone ?? hit.phone, name }).where(eq(s.contact.id, hit.id));
+      changed = true;
+    }
+  }
   if (row.breakDate) {
     const opts = await sp.select({ id: s.leaseOption.id, date: s.leaseOption.exerciseDate, status: s.leaseOption.status })
       .from(s.leaseOption).innerJoin(s.leaseVersion, eq(s.leaseVersion.id, s.leaseOption.leaseVersionId))

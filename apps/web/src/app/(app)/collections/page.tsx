@@ -2,6 +2,7 @@ import { today } from "@trackr/domain";
 import { sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { TickAll } from "@/components/client-bits";
+import { TenantLink } from "@/components/tenant-link";
 import { inOrg, requireCtx } from "@/lib/context";
 import { date, money, num } from "@/lib/format";
 import { sayer, tr } from "@/lib/i18n";
@@ -10,6 +11,7 @@ import { markPaidAction } from "./actions";
 interface Row {
   id: string;
   tenant: string;
+  tenant_id: string;
   property: string;
   property_id: string;
   unit: string | null;
@@ -34,7 +36,7 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
 
   const { rows, properties } = await inOrg(ctx, async (tx) => {
     const r = await tx.execute<Row>(sql`
-      select c.id, t.name as tenant, p.name as property, p.id as property_id, u.code as unit, c.type::text as type,
+      select c.id, t.name as tenant, t.id as tenant_id, p.name as property, p.id as property_id, u.code as unit, c.type::text as type,
              to_char(c.period_from, 'YYYY-MM') as period, c.due_date::text as due, c.currency,
              (c.net_amount + c.vat_amount)::float8 as gross,
              (c.net_amount + c.vat_amount - coalesce(pa.paid, 0))::float8 as open
@@ -119,7 +121,7 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
                 {rows.map((r) => (
                   <tr key={r.id}>
                     <td><input type="checkbox" name="chargeId" value={r.id} aria-label={`${r.tenant} ${r.period} ${r.type}`} /></td>
-                    <td>{r.tenant}</td>
+                    <td><TenantLink id={r.tenant_id} name={r.tenant} /></td>
                     <td className="muted">{r.property ?? "–"}</td>
                     <td className="muted">{r.unit ?? "–"}</td>
                     <td>{({ rent: say("Rent", "Chirie"), service_charge: say("Service charge", "Taxă de servicii"), utilities: say("Utilities", "Utilități"), parking: say("Parking", "Parcare"), penalty: say("Late fee", "Penalitate"), other: say("Other", "Altele") } as Record<string, string>)[r.type] ?? r.type}</td>
