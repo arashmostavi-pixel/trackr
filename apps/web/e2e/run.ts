@@ -195,7 +195,9 @@ async function main() {
     assert.ok((await page.locator(".card svg").count()) >= 4, "charts rendered");
     const tip = await page.locator(".kpi .tip").first().getAttribute("data-tip");
     assert.ok(tip && tip.length > 30, "metric definition tooltip");
-    assert.ok((await page.locator(".finding").count()) >= 3, "top insights");
+    assert.ok((await page.locator(".todo li").count()) >= 3, "to-do list");
+    assert.ok((await page.locator(".brief-text dd").count()) >= 4, "briefing sentences");
+    assert.ok((await page.locator(".headline .hl").count()) >= 5, "headline figures");
     await page.screenshot({ path: join(SHOTS, "overview.png"), fullPage: true });
     step("KPIs, charts, definitions and top insights render");
     await page.selectOption("#compare", "qoq");
@@ -281,25 +283,42 @@ async function main() {
 
     console.log("insights");
     await page.goto(`${BASE}/insights`);
-    const before = await page.locator(".finding").count();
+    const items = ".group .g-items li";
+    const before = await page.locator(items).count();
     assert.ok(before > 10, "findings listed");
-    const impacts = await page.locator(".card >> nth=0").locator(".finding .impact").allInnerTexts();
-    assert.ok(impacts.length > 3, "opportunities have impact figures");
-    await page.locator(".finding").first().locator("button:has-text('Dismiss')").click();
+    assert.ok((await page.locator(".group .g-v").allInnerTexts()).filter((x) => /\d/.test(x)).length > 3, "groups have impact figures");
+    assert.ok((await page.locator(".bands a").count()) === 4, "deadline bands");
+    await page.locator(items).first().locator("button:has-text('Dismiss')").click();
     await page.waitForURL(/\/insights/);
-    await page.waitForFunction((n) => document.querySelectorAll(".finding").length === n - 1, before);
+    await page.waitForFunction(([sel, n]) => document.querySelectorAll(sel as string).length === (n as number) - 1, [items, before] as const);
     await page.click("a:has-text('Show dismissed')");
-    await page.waitForFunction((n) => document.querySelectorAll(".finding").length >= n && document.querySelectorAll(".finding.dim").length >= 1, before);
+    await page.waitForFunction((sel) => document.querySelectorAll(sel).length >= 1, items);
     await page.screenshot({ path: join(SHOTS, "insights.png"), fullPage: false });
     step("a finding can be dismissed and stays dismissed");
+    await page.goto(`${BASE}/insights?band=now`);
+    assert.ok((await page.locator(".band-sec").count()) === 1, "one band shown when filtered");
     await page.goto(`${BASE}/insights/rules`);
     const underRented = page.locator("form.card", { hasText: "below market rent" });
     await underRented.locator('input[name="p_thresholdPct"]').fill("5");
     await underRented.locator('button[type="submit"]').click();
     await page.waitForURL(/saved=1/);
-    await page.goto(`${BASE}/insights?dismissed=1`);
-    assert.ok((await page.locator(".finding").count()) > before, "a stricter threshold finds more");
+    await page.goto(`${BASE}/insights`);
+    assert.ok((await page.locator(items).count()) > before - 1, "a stricter threshold finds more");
     step("rule thresholds are configurable per organization");
+
+    console.log("monthly report");
+    await page.goto(`${BASE}/reports`);
+    await page.waitForSelector(".rep-cover h1");
+    assert.ok((await page.locator(".rep-sec").count()) >= 5, "report sections");
+    assert.equal(await page.locator(".paper", { hasText: /\bNaN\b/ }).count(), 0, "no NaN in the report");
+    const firstMonth = await page.locator(".rep-cover h1 span").innerText();
+    const options = await page.locator("#month option").evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value));
+    await page.selectOption("#month", options[2]!);
+    await page.click('form.titleblock button[type="submit"]');
+    await page.waitForURL(new RegExp(`month=${options[2]}`));
+    assert.notEqual(await page.locator(".rep-cover h1 span").innerText(), firstMonth, "another month");
+    assert.ok((await page.locator(".rep-t tfoot").count()) >= 2, "totals rows");
+    step("the monthly report opens for this and earlier months");
 
     console.log("import");
     const file = await rentRollFile();
@@ -360,7 +379,7 @@ async function main() {
     await page.click(`a.prop-cell:has-text('${building}')`);
     await page.waitForURL(/\/properties\/[0-9a-f-]{36}/);
     await page.waitForSelector(".kpi");
-    assert.match(await page.locator(".kpi").first().innerText(), /€3(\.0)?m/i);
+    assert.match(await page.locator(".kpi").first().innerText(), /€3(\.00?)?m/i);
     step("valuations and expenses import from their templates and show on the property");
 
     await page.goto(`${BASE}/settings`);

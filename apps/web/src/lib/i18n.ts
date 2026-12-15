@@ -3,7 +3,7 @@ export type Locale = "en" | "ro";
 const en = {
   "nav.overview": "Portfolio",
   "nav.properties": "Properties",
-  "nav.insights": "Insights",
+  "nav.insights": "Recommendations",
   "nav.import": "Import",
   "nav.collections": "Collections",
   "nav.data": "Data",
@@ -102,7 +102,7 @@ const en = {
   "status.under_rented": "Under-rented",
   "status.arrears": "In arrears",
   "status.not_lettable": "Not lettable",
-  "insights.title": "Insights",
+  "insights.title": "Recommendations",
   "insights.opportunities": "Opportunities",
   "insights.risks": "Risks",
   "insights.opportunities.sub": "Extra income available per year",

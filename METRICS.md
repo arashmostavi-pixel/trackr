@@ -74,13 +74,13 @@ A property's state on the map and in lists is its worst cell: red if any cell is
 
 | Sign | Rule |
 | --- | --- |
-| Empty space | Lettable area that is not let. Ochre from 5%, red above 15%. |
-| Late rent | Unpaid amounts more than 30 days late, as a share of a year's rent. Ochre from 2%, red above 5%. |
-| Lease length left | Rent-weighted years until leases end (WAULT). Ochre below 3 years, red below 1.5. |
-| Rent ending in 12 months | Share of contracted rent whose lease ends within 12 months. Ochre from 10%, red above 25%. |
-| Biggest tenant | Share of the property's rent paid by its largest tenant. Ochre from 20%, red above 40%. |
-| Loan to value | Loan balance / value of the properties securing it. Ochre from 60%, red above 75%. |
-| Debt cover | NOI / loan payments over 12 months (DSCR). Ochre below 1.25x, red below 1.10x. |
+| Empty space | Lettable area that is not let. Ochre from 5%; above 15% it reads high. |
+| Late rent | Unpaid amounts more than 30 days late, as a share of a year's rent. Ochre from 2%; above 5% it reads high. |
+| Lease length left | Rent-weighted years until leases end (WAULT). Ochre below 3 years; below 1.5 it reads high. Not coloured for apartments. |
+| Rent ending in 12 months | Share of contracted rent whose lease ends within 12 months. Ochre from 10%; above 25% it reads high. Not coloured for apartments. |
+| Biggest tenant | Share of the property's rent paid by its largest tenant. Ochre from 20%; above 40% it reads high. |
+| Loan to value | Loan balance / value of the properties securing it. A lender's line: ochre from 60%, red above 75%. |
+| Debt cover | NOI / loan payments over 12 months (DSCR). A lender's line: ochre below 1.25x, red below 1.10x. |
 
 The loan-to-value and debt-cover limits follow common lender practice; the others are conventions chosen for this product.
 
@@ -217,6 +217,30 @@ Applied loan by loan to each loan's security: NOI falls by the rent fall x 12-mo
 - Insurance: a policy ending within 60 days needs attention.
 - Tenant credit grade: 1 very strong, 2 strong, 3 adequate, 4 weak, 5 distressed. Private individuals are not graded.
 - Rent agreed in EUR and invoiced in RON at the BNR rate counts as EUR for currency mismatch.
+
+## To-do list
+
+Code: `packages/domain/src/insights/priority.ts`. Worked examples: `packages/domain/test/report.test.ts`.
+
+Findings of the same rule on the same property form one group, worth the sum of their yearly amounts. A group takes the deadline of its most urgent finding:
+
+- This month: covenant headroom under 10%; a tenant with months unpaid or owing a quarter of a year's rent; a commercial lease ending (or with a break) within 6 months and no renewal started.
+- This quarter: other thin covenant headroom; a tenant paying later than before; a commercial lease ending within 12 months; an apartment lease ending within 2 months; a long-vacant unit; a below-market rent that can be closed within a year.
+- No deadline: everything else, such as costs above peers or a yield below the portfolio average. Apartment leases usually renew each year, so their ends are routine until the last two months.
+
+Groups sort by deadline, then by money a year. Dismissed findings leave the list; findings marked as seen stay on it.
+
+## Data checks
+
+Code: `packages/domain/src/data-checks.ts`.
+
+- Valuation old: the latest valuation is more than 365 days before the as-of date (value, yield and LTV rest on it). Valuation missing: no valuation, so the purchase cost stands in.
+- Costs missing: an operating property with leases has no recorded cost in one or more of the last 3 full months (NOI may be overstated).
+- Budget missing: no budget line in the as-of year. Market rent missing: lettable units with no ERV (reversion understated). Payments missing: no payment recorded yet, so arrears are not computed.
+
+## Monthly report
+
+Code: `packages/domain/src/report.ts`. The report month is the last full calendar month before the as-of date; the year to date runs from January to that month. NOI is accrual-basis as on the dashboard. Rent ending is grouped by calendar quarter on the earlier of break and expiry, as a share of contracted rent today. Collections are billed against collected for the month and the last 12 months; the largest amounts owed are open charges past their due date.
 
 ## Analysis
 

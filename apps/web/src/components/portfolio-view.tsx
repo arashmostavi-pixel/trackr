@@ -1,8 +1,10 @@
-import { type Dashboard, type ExpiryRow, type Finding, METRIC, type RiskRow, RULES } from "@trackr/domain";
+import { type DataCheck, type Dashboard, type ExpiryRow, type FindingGroup, METRIC, type RiskRow } from "@trackr/domain";
 import Link from "next/link";
 import { TenantLink } from "@/components/tenant-link";
-import { describeFinding, findingHref } from "@/lib/findings";
 import { money, monthLabel, num, pct } from "@/lib/format";
+import { briefing } from "@/lib/story";
+import { Briefing, DataChecks, Headline, TodoList } from "./brief";
+import { headlineItems } from "./headline-items";
 import { type Locale, sectorLabel, tr, typeLabel } from "@/lib/i18n";
 import { Chart } from "./chart";
 import { ExpiryHeatmap, RiskHeatmap } from "./heatmaps";
@@ -18,14 +20,15 @@ export interface PortfolioViewProps {
   /** Builds the link to a property, or null to render plain text (shared read-only views). */
   propertyHref: ((id: string) => string) | null;
   maskTenants?: boolean;
-  findings?: Finding[];
   insightsHref?: string | null;
+  /** The briefing, the to-do list and the data checks; left out of shared views. */
+  brief?: { when: string; groups: FindingGroup[]; checks?: { list: DataCheck[]; clean: number; total: number } };
   /** The two heatmaps; left out of shared views. */
   risk?: RiskRow[];
   expiries?: ExpiryRow[];
 }
 
-export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel, locale, propertyHref, maskTenants, findings, insightsHref, risk, expiries }: PortfolioViewProps) {
+export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel, locale, propertyHref, maskTenants, insightsHref, brief, risk, expiries }: PortfolioViewProps) {
   const t = tr(locale);
   const cur = dash.currency;
   const k = dash.portfolio;
@@ -52,10 +55,39 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
     { rent: 0, sc: 0, opex: 0, debt: 0, capex: 0, net: 0 },
   );
 
+
+  const headline = headlineItems({ dash, prev, locale, tracksPayments, links: !!propertyHref });
+
   if (dash.properties.length === 0) return <div className="notice">{t("overview.empty")}</div>;
 
   return (
     <>
+      <Headline items={headline} compareLabel={compareLabel} />
+      {brief && (
+        <div className="overview-top">
+          <Briefing
+            title={locale === "ro" ? "Pe scurt" : "Briefing"}
+            when={brief.when}
+            sentences={briefing(dash, prev, brief.groups, locale)}
+            foot={brief.checks && <DataChecks checks={brief.checks.list} clean={brief.checks.clean} total={brief.checks.total} locale={locale} propertyName={propertyNames} links={!!insightsHref} />}
+          />
+          <TodoList groups={brief.groups.slice(0, 4)} total={brief.groups.length} locale={locale} currency={cur} propertyName={propertyNames} href={insightsHref ?? null} mask={maskTenants} />
+        </div>
+      )}
+      <section className="card noi-card">
+        <header>
+          <h3>{t("overview.noiTrend")}</h3>
+          {budgetVar != null && <span className="sub">{locale === "ro" ? "NOI pe 12 luni față de buget" : "12-month NOI against budget"} <span className={`chip ${toneOf(budgetVar)}`}>{signed(budgetVar)}</span></span>}
+        </header>
+        <Chart
+          locale={tag} currency={cur} height={250}
+          spec={{
+            kind: "pnl", months, noi: dash.pnl.map((x) => Math.round(x.noi)), budget: dash.pnl.map((x) => (x.budgetNoi == null ? null : Math.round(x.budgetNoi))),
+            rent: dash.pnl.map((x) => Math.round(x.rent + x.serviceCharge + x.otherIncome)), opex: dash.pnl.map((x) => Math.round(x.opex)),
+            labels: { noi: t("label.noi"), budget: `${t("label.noi")} ${t("label.budget").toLowerCase()}`, rent: `${t("label.rent")} + ${t("label.serviceCharge").toLowerCase()}`, opex: t("label.opex") },
+          }}
+        />
+      </section>
       <nav className="tabs noprint" aria-label={locale === "ro" ? "Secțiunile paginii" : "Sections of this page"}>
         {risk && risk.length > 0 && <a href="#risk">{locale === "ro" ? "Riscuri" : "Risk"}</a>}
         <a href="#value">{t("overview.value")}</a>
@@ -65,71 +97,6 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
         <a href="#covenants">{t("overview.debt")}</a>
         <a href="#properties">{t("overview.properties")}</a>
       </nav>
-      <div className="lead">
-        <div className="lead-main">
-        <section className="sheet">
-          <table className="schedule">
-            <caption>{locale === "ro" ? "Portofoliul pe scurt" : "Portfolio at a glance"}</caption>
-            <tbody>
-              <Kpi {...base} variant="row" metricKey="gav" value={k.gav} previous={cmp((x) => x.gav)} notes={k.gavHasFallback ? [{ label: t("label.fallbackValue"), value: "" }] : undefined} />
-              <Kpi {...base} variant="row" metricKey="passingRent" value={k.passingRent} previous={cmp((x) => x.passingRent)} notes={[{ label: "ERV", value: money(k.erv, cur, locale) }]} />
-              <Kpi {...base} variant="row" metricKey="occPhysical" value={k.occPhysical} previous={cmp((x) => x.occPhysical)} notes={[{ label: `${num(k.letGla, locale)} / ${num(k.lettableGla, locale)} ${locale === "ro" ? "mp" : "sqm"}`, value: "" }]} />
-              <Kpi {...base} variant="row" metricKey="arrears" value={k.arrears.total} previous={cmp((x) => x.arrears.total)} />
-            </tbody>
-          </table>
-        </section>
-        <section className="card">
-          <header>
-            <h3>{t("overview.noiTrend")}</h3>
-          </header>
-          <Chart
-            locale={tag} currency={cur} height={250}
-            spec={{
-              kind: "pnl", months, noi: dash.pnl.map((x) => Math.round(x.noi)), budget: dash.pnl.map((x) => (x.budgetNoi == null ? null : Math.round(x.budgetNoi))),
-              rent: dash.pnl.map((x) => Math.round(x.rent + x.serviceCharge + x.otherIncome)), opex: dash.pnl.map((x) => Math.round(x.opex)),
-              labels: { noi: t("label.noi"), budget: `${t("label.noi")} ${t("label.budget").toLowerCase()}`, rent: `${t("label.rent")} + ${t("label.serviceCharge").toLowerCase()}`, opex: t("label.opex") },
-            }}
-          />
-        </section>
-        </div>
-        <section className="sheet attention" aria-labelledby="attn-h">
-          <h3 id="attn-h">{locale === "ro" ? "De rezolvat" : "Needs attention"}</h3>
-          {(!findings || findings.length === 0) && <p className="muted" style={{ margin: 0 }}>{locale === "ro" ? "Nimic urgent acum." : "Nothing urgent right now."}</p>}
-          {findings?.slice(0, 4).map((f) => {
-            const rule = RULES.find((r) => r.key === f.ruleKey);
-            return (
-              <div className="finding" key={`${f.ruleKey}-${f.entityId}`}>
-                <div>
-                  <div className="title">
-                    <span className={`badge ${f.impactClass}`}>{t(f.impactClass === "risk" ? "insights.risks" : "insights.opportunities")}</span>{" "}
-                    {rule?.title[locale]}
-                  </div>
-                  <div className="what">
-                    {f.propertyId ? `${[propertyNames.get(f.propertyId), !maskTenants && f.subject !== propertyNames.get(f.propertyId) ? f.subject : null].filter(Boolean).join(", ")}. ` : ""}
-                    {describeFinding(f, locale, cur)}
-                  </div>
-                </div>
-                {f.impactPerYear != null && (
-                  <div className="impact">
-                    {money(f.impactPerYear, cur, locale)}
-                    <small>{t("label.perYear")}</small>
-                  </div>
-                )}
-                {insightsHref && (
-                  <div className="acts noprint">
-                    <Link className="link small" href={findingHref(f)}>{t("insights.view")}</Link>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-          {insightsHref && findings && findings.length > 0 && (
-            <p className="noprint" style={{ margin: "10px 0 0" }}>
-              <Link className="link" href={insightsHref}>{t("overview.allInsights")} ({findings.length})</Link>
-            </p>
-          )}
-        </section>
-      </div>
 
       {risk && risk.length > 0 && (
         <>

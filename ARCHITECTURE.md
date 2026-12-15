@@ -103,6 +103,19 @@ modelled in the design but not enforced yet: every member sees the whole organiz
   the default rather than breaking the rule.
 - Findings are persisted with a stable key (rule + entity), so each has a status and a history, and
   a dismissed finding stays dismissed. Opportunities and risks are ranked separately and never summed.
+- The to-do list (`packages/domain/src/insights/priority.ts`) bundles findings by rule and
+  property and gives each bundle a deadline band from fixed thresholds (METRICS.md, "To-do
+  list"). The overview, the property pages, the Recommendations page, the monthly report and
+  Ask Trackr all use the same groups, so they always agree on what is urgent.
+
+## Briefing, data checks and the monthly report
+
+- The briefing (`apps/web/src/lib/story.ts`) is five sentences built from the dashboard by
+  templates; the same figures always give the same words. No model writes it.
+- Data checks (`packages/domain/src/data-checks.ts`) are pure functions on the dataset.
+- The monthly report (`packages/domain/src/report.ts`, page `/reports`) covers the last full month
+  before its date and reuses the dashboard functions. It prints on A4 portrait through a named
+  CSS page, with page numbers, one section per page.
 
 ## Import and the connector layer
 
@@ -207,7 +220,7 @@ set aside:
 ## Ask Trackr (optional AI)
 
 - The brief kept AI out of the runtime; the owner later asked for a chat. It is built so the
-  numbers still come only from the code above: the model gets tools (`apps/web/src/lib/ai.ts`)
+  numbers still come only from the code above: the model gets 19 tools (`apps/web/src/lib/ai/tools.ts`)
   that run Trackr's functions inside the asking user's organization and return rounded figures,
   and the system prompt forbids figures that did not come from a tool.
 - Off by default per organization (`ai` in `org_setting`, owner or asset manager), and only

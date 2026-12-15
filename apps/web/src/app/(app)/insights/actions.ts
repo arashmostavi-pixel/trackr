@@ -9,29 +9,38 @@ import { assertAdmin, assertWrite, inOrg, requireCtx } from "@/lib/context";
 
 const STATUSES = ["open", "acknowledged", "dismissed"] as const;
 
-/** Acknowledge, dismiss or reopen a finding. The decision is stored with who made it and when. */
+/**
+ * Acknowledge, dismiss or reopen findings. One finding (ruleKey, entityType, entityId) or a
+ * whole group (repeated `entity` fields, "ruleKey|entityType|entityId"). Each decision is
+ * stored with who made it and when.
+ */
 export async function setFindingStatusAction(formData: FormData) {
   const ctx = await requireCtx();
   assertWrite(ctx);
   const status = STATUSES.find((s) => s === formData.get("status"));
-  const ruleKey = String(formData.get("ruleKey"));
-  const entityType = String(formData.get("entityType"));
-  const entityId = String(formData.get("entityId"));
-  if (!status || !RULES.some((r) => r.key === ruleKey)) throw new Error("Invalid request");
+  const many = formData.getAll("entity").map(String);
+  const targets = (many.length ? many : [`${formData.get("ruleKey")}|${formData.get("entityType")}|${formData.get("entityId")}`])
+    .map((x) => x.split("|"))
+    .filter((x): x is [string, string, string] => x.length === 3 && RULES.some((r) => r.key === x[0]))
+    .slice(0, 200);
+  if (!status || targets.length === 0) throw new Error("Invalid request");
 
   await inOrg(ctx, async (tx) => {
     // Make sure today's findings are stored, so the decision has a row to attach to.
     const ds = await loadDataset(tx, today());
     await syncFindings(tx, ctx.orgId, runInsights(ds, await loadRuleConfigs(tx), computeDashboard(ds)), ds.asOf);
-    const where = and(eq(schema.insightFinding.ruleKey, ruleKey), eq(schema.insightFinding.entityType, entityType), eq(schema.insightFinding.entityId, entityId));
-    const [row] = await tx.select().from(schema.insightFinding).where(where);
-    if (!row || row.status === status) return;
-    await tx.update(schema.insightFinding).set({ status, ownerId: ctx.userId }).where(eq(schema.insightFinding.id, row.id));
-    await tx.insert(schema.insightFindingEvent).values({ orgId: ctx.orgId, findingId: row.id, fromStatus: row.status, toStatus: status, note: String(formData.get("note") ?? "") || null });
+    for (const [ruleKey, entityType, entityId] of targets) {
+      const where = and(eq(schema.insightFinding.ruleKey, ruleKey), eq(schema.insightFinding.entityType, entityType), eq(schema.insightFinding.entityId, entityId));
+      const [row] = await tx.select().from(schema.insightFinding).where(where);
+      if (!row || row.status === status) continue;
+      await tx.update(schema.insightFinding).set({ status, ownerId: ctx.userId }).where(eq(schema.insightFinding.id, row.id));
+      await tx.insert(schema.insightFindingEvent).values({ orgId: ctx.orgId, findingId: row.id, fromStatus: row.status, toStatus: status, note: String(formData.get("note") ?? "") || null });
+    }
   });
   revalidatePath("/insights");
+  revalidatePath("/");
   const back = String(formData.get("back") ?? "");
-  redirect(back === "/insights?dismissed=1" ? back : "/insights");
+  redirect(/^\/insights(\?[\w=&%.-]*)?(#[\w%|.-]*)?$/.test(back) ? back : "/insights");
 }
 
 /** Saves one rule's switch and thresholds for this organization. Out-of-range values fall back to the default. */

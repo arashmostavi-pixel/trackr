@@ -90,7 +90,7 @@ export function PropertiesTable({ rows, labels }: { rows: PropertyLine[]; labels
         {filtered && <button type="button" className="btn sm" onClick={() => { setQ(""); setType(""); setCity(""); setState(""); }}>{labels.clear}</button>}
       </div>
       <div className="scroll">
-        <table className="tbl">
+        <table className="tbl cards">
           <thead>
             <tr>
               {head("name", labels.property, false)}
@@ -107,8 +107,8 @@ export function PropertiesTable({ rows, labels }: { rows: PropertyLine[]; labels
                     <span><b>{r.name}</b><small>{[r.typeLabel, r.city].filter(Boolean).join(", ")}</small></span>
                   </Link>
                 </td>
-                {r.cols.map((c, i) => <td key={i} className={c.neg ? "num neg" : "num"}>{c.text}{c.flag && <span className={c.flag === "bad" ? "urgent" : "urgent warn"}>{c.flag === "bad" ? labels.high : labels.watch}</span>}</td>)}
-                <td>{r.state ? <span className={`badge ${r.state}`}>{labels.states[r.state]}</span> : <span className="muted">–</span>}</td>
+                {r.cols.map((c, i) => <td key={i} className={c.neg ? "num neg" : "num"} data-label={labels.cols[i]}>{c.text}{c.flag && <span className={c.flag === "bad" ? "urgent" : "urgent warn"}>{c.flag === "bad" ? labels.high : labels.watch}</span>}</td>)}
+                <td data-label={labels.state}>{r.state ? <span className={`badge ${r.state}`}>{labels.states[r.state]}</span> : <span className="muted">–</span>}</td>
               </tr>
             ))}
             {shown.length === 0 && <tr><td colSpan={labels.cols.length + 2} className="muted">{labels.none}</td></tr>}

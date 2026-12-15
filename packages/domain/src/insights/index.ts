@@ -9,6 +9,7 @@ import { underRented } from "./rules/under-rented";
 import type { Finding, Rule } from "./types";
 
 export type { Finding, ImpactClass, ParamSpec, Rule } from "./types";
+export * from "./priority";
 
 /** The rule registry. Adding a rule means adding it here; nothing else changes. */
 // biome-ignore lint: rules have different parameter shapes

@@ -1,5 +1,5 @@
 import { schema } from "@trackr/db";
-import { computeKpis, placeOf, riskMatrix } from "@trackr/domain";
+import { computeDashboard, computeKpis, dataChecks, placeOf, riskMatrix } from "@trackr/domain";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,7 +10,10 @@ import { PropertyMap } from "@/components/property-map";
 import { PropertyView } from "@/components/property-view";
 import { AddUnit, UnitTools } from "@/components/unit-tools";
 import { inOrg, readPeriod, requireCtx } from "@/lib/context";
-import { getDashboard, getDataset } from "@/lib/data";
+import { getDashboard, getDataset, getRuleConfigs } from "@/lib/data";
+import { loadTodo } from "@/lib/todo";
+import { briefing } from "@/lib/story";
+import { Briefing, DataChecks, TodoList } from "@/components/brief";
 import { date, money, num, pct } from "@/lib/format";
 import { ACCEPT, listFiles, PHOTO_ACCEPT, sizeLabel } from "@/lib/files";
 import { sayer, tr, typeLabel } from "@/lib/i18n";
@@ -35,6 +38,13 @@ export default async function PropertyPage({ params, searchParams }: { params: P
   const property = ds.properties.find((p) => p.id === id);
   if (!property) notFound();
   const qs = `asOf=${period.asOf}&compare=${period.compare}`;
+  const propertyChecks = dataChecks(ds).filter((c) => c.propertyId === id);
+  const operatingProperty = property.type !== "land" && property.type !== "development";
+  const scope = new Set([id]);
+  const pdash = operatingProperty ? computeDashboard(ds, scope) : null;
+  const pprev = operatingProperty && prevDs ? computeDashboard(prevDs, scope) : null;
+  const { groups: allGroups } = operatingProperty ? await loadTodo(ctx, ds, dash, await getRuleConfigs(ctx.orgId, ctx.userId)) : { groups: [] };
+  const groups = allGroups.filter((g) => g.propertyId === id);
   const str = (v: unknown) => (typeof v === "string" ? v : undefined);
 
   const say = sayer(ctx.locale);
@@ -154,6 +164,17 @@ export default async function PropertyPage({ params, searchParams }: { params: P
           )}
         </div>
       </section>
+      {pdash && pdash.portfolio.contractedRent > 0 && (
+        <div className="overview-top prop-brief">
+          <Briefing title={say("Briefing", "Pe scurt")} when={`${say("As of", "La data de")} ${date(period.asOf, ctx.locale)}`} sentences={briefing(pdash, pprev, groups, ctx.locale, "property")} />
+          <TodoList groups={groups.slice(0, 4)} total={groups.length} locale={ctx.locale} currency={dash.currency} propertyName={new Map()} href={`/insights?property=${id}`} />
+        </div>
+      )}
+      {ctx.canWrite && propertyChecks.length > 0 && (
+        <div className="prop-checks noprint">
+          <DataChecks checks={propertyChecks} clean={0} total={1} locale={ctx.locale} propertyName={new Map()} title={say(`${propertyChecks.length} gap${propertyChecks.length > 1 ? "s" : ""} in the data behind these figures`, `${propertyChecks.length} ${propertyChecks.length > 1 ? "lipsuri" : "lipsă"} în datele din spatele acestor cifre`)} />
+        </div>
+      )}
       <nav className="tabs noprint" aria-label={say("Sections of this page", "Secțiunile paginii")}>
         {sections.map(([href, label]) => <a key={href} href={href}>{label}</a>)}
       </nav>

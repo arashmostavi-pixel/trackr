@@ -15,6 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const t = tr(ctx.locale);
   const say = sayer(ctx.locale);
   const assets = say("Portfolio", "Portofoliu");
+  const decide = say("Decide", "Decizii");
   const money = say("Money", "Bani");
   const records = say("Records", "Evidență");
   const items: NavItem[] = [
@@ -22,9 +23,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { href: "/properties", label: t("nav.properties"), icon: "properties", group: assets },
     { href: "/tenants", label: say("Tenants", "Chiriași"), icon: "tenants", group: assets },
     { href: "/development", label: say("Development", "Dezvoltare"), icon: "development", group: assets },
-    { href: "/insights", label: t("nav.insights"), icon: "insights", group: assets },
-    { href: "/risk", label: say("Risks", "Riscuri"), icon: "risk", group: assets },
-    { href: "/analysis", label: say("Analysis", "Analiză"), icon: "analysis", group: assets },
+    { href: "/insights", label: t("nav.insights"), icon: "insights", group: decide },
+    { href: "/risk", label: say("Risks", "Riscuri"), icon: "risk", group: decide },
+    { href: "/analysis", label: say("Analysis", "Analiză"), icon: "analysis", group: decide },
+    { href: "/reports", label: say("Monthly report", "Raport lunar"), icon: "report", group: decide },
     ...(ctx.canWrite ? [{ href: "/collections", label: t("nav.collections"), icon: "collections", group: money }] : []),
     { href: "/debt", label: say("Loans", "Credite"), icon: "debt", group: money },
     { href: "/bank", label: say("Bank accounts", "Conturi bancare"), icon: "bank", group: money },

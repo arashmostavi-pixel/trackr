@@ -31,7 +31,7 @@ export interface KpiProps {
 }
 
 /** A figure with its unit set smaller: "109,85" + " mil. EUR", "88,3" + " %". The split is at the last digit. */
-function Fig({ text }: { text: string }) {
+export function Fig({ text }: { text: string }) {
   const m = /^(.*\d)(\D+)$/.exec(text);
   if (!m) return <>{text}</>;
   return <>{m[1]}<span className="unit">{m[2]}</span></>;

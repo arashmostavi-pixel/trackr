@@ -14,9 +14,15 @@ interface Brief { text: string; href: string | null; tone: "bad" | "warn" | "goo
 const say = (l: Locale) => (en: string, ro: string) => (l === "ro" ? ro : en);
 
 const TOOL = {
-  en: { portfolio_summary: "portfolio figures", property_detail: "the property", monthly_pnl: "income and costs", find: "names", tenants: "tenants", tenant_detail: "the tenant", arrears: "late rent", lease_events: "lease ends", vacant_units: "empty units", insights: "insights", risk_overview: "risks", loans: "loans", scenario: "the scenario", risk_factors: "risk factors", liquidity: "the cash forecast", performance: "returns", optimisation: "optimisation" },
-  ro: { portfolio_summary: "cifrele portofoliului", property_detail: "proprietatea", monthly_pnl: "veniturile și costurile", find: "numele", tenants: "chiriașii", tenant_detail: "chiriașul", arrears: "restanțele", lease_events: "expirările", vacant_units: "spațiile libere", insights: "recomandările", risk_overview: "riscurile", loans: "creditele", scenario: "scenariul", risk_factors: "factorii de risc", liquidity: "prognoza de numerar", performance: "randamentele", optimisation: "optimizarea" },
+  en: { portfolio_summary: "portfolio figures", property_detail: "the property", monthly_pnl: "income and costs", find: "names", tenants: "tenants", tenant_detail: "the tenant", arrears: "late rent", lease_events: "lease ends", vacant_units: "empty units", insights: "insights", risk_overview: "risks", loans: "loans", scenario: "the scenario", risk_factors: "risk factors", liquidity: "the cash forecast", performance: "returns", optimisation: "optimisation", data_checks: "data checks" },
+  ro: { portfolio_summary: "cifrele portofoliului", property_detail: "proprietatea", monthly_pnl: "veniturile și costurile", find: "numele", tenants: "chiriașii", tenant_detail: "chiriașul", arrears: "restanțele", lease_events: "expirările", vacant_units: "spațiile libere", insights: "recomandările", risk_overview: "riscurile", loans: "creditele", scenario: "scenariul", risk_factors: "factorii de risc", liquidity: "prognoza de numerar", performance: "randamentele", optimisation: "optimizarea", data_checks: "verificarea datelor" },
 } as const;
+/** Where each tool's figures live in the app, so a source can be checked in one click. */
+const TOOL_PAGE: Record<string, string> = {
+  portfolio_summary: "/", monthly_pnl: "/analysis/attribution", tenants: "/tenants", arrears: "/collections", lease_events: "/risk",
+  vacant_units: "/properties", insights: "/insights", risk_overview: "/risk", loans: "/debt", scenario: "/analysis/stress",
+  risk_factors: "/analysis/factors", liquidity: "/analysis/liquidity", performance: "/analysis/attribution", optimisation: "/analysis/optimize", data_checks: "/reports",
+};
 
 /** Questions to start from, for the page the user is on. */
 function suggestions(path: string, l: Locale): string[] {
@@ -319,7 +325,16 @@ export function Coach({ locale, userKey }: { locale: Locale; userKey: string }) 
                       {t.error && <div className="notice err small" role="alert">{ERR[t.error] ?? ERR.failed}</div>}
                       {!streaming && !t.error && body && (
                         <div className="coach-meta">
-                          {t.tools && t.tools.length > 0 && <span className="muted small">{s("From", "Din")} {[...new Set(t.tools)].map((x) => (locale === "ro" ? TOOL.ro : TOOL.en)[x as keyof typeof TOOL.en] ?? x).join(", ")}</span>}
+                          {t.tools && t.tools.length > 0 && (
+                            <span className="coach-src small">
+                              <span className="muted">{s("Figures from", "Cifre din")}</span>
+                              {[...new Set(t.tools)].filter((x) => x !== "find").map((x) => {
+                                const label = (locale === "ro" ? TOOL.ro : TOOL.en)[x as keyof typeof TOOL.en] ?? x;
+                                const href = TOOL_PAGE[x];
+                                return href ? <a key={x} href={href} className="src-chip">{label}</a> : <span key={x} className="src-chip">{label}</span>;
+                              })}
+                            </span>
+                          )}
                           <button type="button" className="link-btn small" onClick={() => navigator.clipboard?.writeText(body)}>{s("Copy", "Copiază")}</button>
                         </div>
                       )}

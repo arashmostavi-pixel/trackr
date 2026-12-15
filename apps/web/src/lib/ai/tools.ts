@@ -9,6 +9,9 @@ import {
   actionPlan,
   addMonths,
   computeDashboard,
+  dataChecks,
+  dataCompleteness,
+  groupFindings,
   type Dataset,
   debtAnalysis,
   DEFAULT_LIQUIDITY,
@@ -29,6 +32,7 @@ import {
   today,
   unitViews,
 } from "@trackr/domain";
+import { checkText } from "@/lib/data-checks";
 import { isNull } from "drizzle-orm";
 import { liquiditySettings } from "@/lib/analysis";
 import { type Ctx, inOrg } from "@/lib/context";
@@ -62,7 +66,8 @@ export const TOOLS = [
   { name: "arrears", description: "Unpaid rent by tenant with ageing (0-30, 31-60, 61-90, over 90 days late) and the collection rate.", input_schema: { type: "object", properties: scopeInput } },
   { name: "lease_events", description: "Leases ending or breakable within a number of months, with rent, renewal stage and chance of staying.", input_schema: { type: "object", properties: { months: { type: "number", description: "1 to 60, default 12." }, ...scopeInput } } },
   { name: "vacant_units", description: "Empty units with area, market rent and how long they have been empty.", input_schema: { type: "object", properties: scopeInput } },
-  { name: "insights", description: "Trackr's insight findings: risks and opportunities ranked by yearly impact.", input_schema: { type: "object", properties: scopeInput } },
+  { name: "insights", description: "Trackr's recommendations as the to-do list shows them: findings bundled by rule and property, each group with a deadline band (this month, this quarter, no deadline) and the reason, ranked by deadline then money a year.", input_schema: { type: "object", properties: scopeInput } },
+  { name: "data_checks", description: "Gaps and stale inputs behind the figures: old or missing valuations, months without recorded costs, missing budgets, units without market rent. Use before trusting value, yield, LTV or NOI for a property.", input_schema: { type: "object", properties: scopeInput } },
   { name: "risk_overview", description: "The Risks tab: each signal with value, target or limit and state; expected rent loss over 12 months; action plan items due now.", input_schema: { type: "object", properties: scopeInput } },
   { name: "loans", description: "Every loan: balance, rate, next payment, the next 12 months due, maturity, hedging and covenant tests with headroom and distance to breach.", input_schema: { type: "object", properties: scopeInput } },
   { name: "scenario", description: "Applies a stress scenario. Use a preset (moderate, severe, deep, rates, fx, tenant) or set changes as fractions: rent -0.1 = rents 10% lower; vacancy 0.05 = 5 points more empty space; yieldShift 0.005 = yields up 0.5 points; rate 0.01 = floating rates up 1 point; costs 0.1; fx -0.1; topTenants 1.", input_schema: { type: "object", properties: { preset: { type: "string" }, rent: { type: "number" }, vacancy: { type: "number" }, yieldShift: { type: "number" }, value: { type: "number" }, rate: { type: "number" }, costs: { type: "number" }, fx: { type: "number" }, topTenants: { type: "number" }, ...scopeInput } } },
@@ -251,7 +256,21 @@ export async function runTool(env: ToolEnv, name: string, input: Json): Promise<
       const configs = await getRuleConfigs(ctx.orgId, ctx.userId);
       const all = runInsights(ds, configs, computeDashboard(ds)).filter((f) => !scope || (f.propertyId && scope.has(f.propertyId)));
       const title = new Map(RULES.map((r) => [r.key, r.title.en]));
-      return { ...meta, count: all.length, findings: all.slice(0, 30).map((f) => ({ kind: f.impactClass, rule: title.get(f.ruleKey) ?? f.ruleKey, about: f.entityType === "tenant" ? tn(f.entityId, f.subject) : mask.hide(f.subject), property: f.propertyId ? pname.get(f.propertyId) : null, impactPerYear: int(f.impactPerYear), detail: mask.hide(describeFinding(f, "en", ds.currency)) })) };
+      const groups = groupFindings(all, ds.asOf);
+      const band = { now: "this month", soon: "this quarter", later: "no deadline" } as const;
+      return {
+        ...meta, findings: all.length, decisions: groups.length,
+        groups: groups.slice(0, 20).map((g) => ({
+          deadline: band[g.urgency], why: g.reason.en, kind: g.impactClass, rule: title.get(g.ruleKey) ?? g.ruleKey,
+          property: g.propertyId ? pname.get(g.propertyId) : "portfolio", count: g.findings.length, impactPerYear: int(g.impactPerYear),
+          items: g.findings.slice(0, 4).map((f) => ({ about: f.entityType === "tenant" ? tn(f.entityId, f.subject) : mask.hide(f.subject), impactPerYear: int(f.impactPerYear), detail: mask.hide(describeFinding(f, "en", ds.currency)) })),
+        })),
+        link: "/insights",
+      };
+    }
+    case "data_checks": {
+      const list = dataChecks(ds).filter((c) => !scope || (c.propertyId && scope.has(c.propertyId)));
+      return { ...meta, ...dataCompleteness(ds, list), gaps: list.map((c) => ({ property: c.propertyId ? pname.get(c.propertyId) : "portfolio", check: c.key, level: c.level, affects: c.affects, detail: checkText(c, "en") })) };
     }
     case "risk_overview": {
       const profile = riskProfile(ds, scope, { settings });

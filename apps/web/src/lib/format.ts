@@ -4,13 +4,17 @@ import type { Locale } from "./i18n";
 const tag = (l: Locale) => (l === "ro" ? "ro-RO" : "en-GB");
 const DASH = "–";
 
-/** 81,700,000 -> "€81.7M"; 5,324 -> "€5,324". Compact above 100k so tiles stay readable. */
+/**
+ * 81,700,000 -> "€81.70m"; 5,324 -> "€5,324". Millions always carry two decimals, so a column
+ * of figures lines up and "€22.4m" never sits above "€1.34m".
+ */
 export function money(v: number | null | undefined, cur: string, locale: Locale, opts: { compact?: boolean; digits?: number } = {}) {
   if (v == null || !Number.isFinite(v)) return DASH;
   const compact = opts.compact ?? Math.abs(v) >= 1_000_000;
+  const digits = opts.digits ?? (compact ? 2 : 0);
   return new Intl.NumberFormat(tag(locale), {
     style: "currency", currency: cur, notation: compact ? "compact" : "standard",
-    maximumFractionDigits: opts.digits ?? (compact ? 2 : 0), minimumFractionDigits: compact ? 1 : 0,
+    maximumFractionDigits: digits, minimumFractionDigits: compact ? digits : Math.min(digits, opts.digits ?? 0),
   }).format(v);
 }
 

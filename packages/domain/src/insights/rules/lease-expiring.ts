@@ -32,7 +32,7 @@ export const leaseExpiring: Rule<{ monthsAhead: number }> = {
         impactPerYear: l.contractedRent * 12, impactClass: "risk", subject: l.tenantName,
         evidence: {
           tenant: l.tenantName, reference: l.reference, endsOn: until, isBreak: until !== l.end ? 1 : 0,
-          areaSqm: l.area, renewalStage: l.renewalStage ?? "none",
+          areaSqm: l.area, renewalStage: l.renewalStage ?? "none", residential: l.leaseType === "residential" ? 1 : 0,
         },
       });
     }
