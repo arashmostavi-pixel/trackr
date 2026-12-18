@@ -241,6 +241,16 @@ set aside:
 
 ## Ask Trackr (optional AI)
 
+The panel (`apps/web/src/components/coach.tsx`) follows NN/g's guidelines for AI chatbots and Material's container transform:
+- The corner button grows into the panel and the panel shrinks back into it.
+- The panel names the page it is on and says what it can and cannot do, with starter questions for that page.
+- While it works, it lists the figures it is reading.
+- A new question moves to the top, so each answer is read from the start rather than followed down as it streams.
+- Answers can be copied, and the last one asked again.
+- Dictation works where the browser supports it.
+- With reduced motion, the panel only fades.
+
+
 - The brief kept AI out of the runtime; the owner later asked for a chat. It is built so the
   numbers still come only from the code above: the model gets 20 tools (`apps/web/src/lib/ai/tools.ts`)
   that run Trackr's functions inside the asking user's organization and return rounded figures,
