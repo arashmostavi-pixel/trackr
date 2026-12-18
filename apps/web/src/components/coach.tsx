@@ -106,6 +106,7 @@ export function Coach({ locale, userKey }: { locale: Locale; userKey: string }) 
   const [copied, setCopied] = useState<number | null>(null);
   const [canDictate, setCanDictate] = useState(false);
   const [listening, setListening] = useState(false);
+  const [cramped, setCramped] = useState<Set<number>>(new Set());
   const abort = useRef<AbortController | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -203,6 +204,17 @@ export function Coach({ locale, userKey }: { locale: Locale; userKey: string }) 
     setTail(Math.max(0, log.clientHeight - el.offsetHeight - 44));
     requestAnimationFrame(() => log.scrollTo({ top: el.offsetTop - 14, behavior: "smooth" }));
   }, [conv.turns.length]);
+
+  // Answers whose table is wider than the panel get a button that widens the panel.
+  useLayoutEffect(() => {
+    const log = logRef.current;
+    if (!log || busy) return;
+    const next = new Set<number>();
+    log.querySelectorAll<HTMLElement>("[data-turn]").forEach((el) => {
+      if ([...el.querySelectorAll<HTMLElement>(".md-table")].some((t) => t.scrollWidth > t.clientWidth + 2)) next.add(Number(el.dataset.turn));
+    });
+    setCramped((prev) => (prev.size === next.size && [...next].every((x) => prev.has(x)) ? prev : next));
+  }, [conv.turns, busy, wide, view]);
 
   const toBottom = (smooth = false) => requestAnimationFrame(() => logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: smooth ? "smooth" : "auto" }));
   const onScroll = () => {
@@ -469,6 +481,11 @@ export function Coach({ locale, userKey }: { locale: Locale; userKey: string }) 
                             <span>{ERR[t.error] ?? ERR.failed}</span>
                             {isLast && t.error !== "off" && t.error !== "not_configured" && <button type="button" className="btn sm" onClick={retry}><Icon d={I.retry} size={14} />{s("Try again", "Încearcă din nou")}</button>}
                           </div>
+                        )}
+                        {!streaming && cramped.has(i) && !wide && (
+                          <button type="button" className="coach-widen-hint coach-widen" onClick={() => { setWide(true); try { localStorage.setItem(`${storeKey}.wide`, "1"); } catch { /* ignore */ } }}>
+                            <Icon d={I.grow} size={13} />{s("Widen the panel to see the whole table", "Lărgește panoul ca să vezi tot tabelul")}
+                          </button>
                         )}
                         {!streaming && !t.error && body && (
                           <div className="coach-meta">
