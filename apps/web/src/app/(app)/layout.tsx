@@ -30,6 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ...(ctx.canWrite ? [{ href: "/collections", label: t("nav.collections"), icon: "collections", group: money }] : []),
     { href: "/debt", label: say("Loans", "Credite"), icon: "debt", group: money },
     { href: "/bank", label: say("Bank accounts", "Conturi bancare"), icon: "bank", group: money },
+    ...(ctx.canWrite ? [{ href: "/efactura", label: "e-Factura", icon: "invoice", group: money }] : []),
     ...(ctx.canWrite ? [{ href: "/import", label: t("nav.import"), icon: "import", group: records }, { href: "/data", label: t("nav.data"), icon: "data", group: records }] : []),
     { href: "/settings", label: t("nav.settings"), icon: "settings", group: ctx.canWrite ? records : money },
   ];

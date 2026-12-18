@@ -49,3 +49,20 @@ export function AutoSelect({ name, defaultValue, options, label }: { name: strin
     </select>
   );
 }
+
+/** A header checkbox that ticks every row checkbox with the same name in its form. */
+export function SelectAll({ name = "id", label }: { name?: string; label: string }) {
+  return (
+    <input
+      type="checkbox"
+      aria-label={label}
+      title={label}
+      onChange={(e) => {
+        const form = e.currentTarget.closest("form");
+        form?.querySelectorAll<HTMLInputElement>(`input[type=checkbox][name="${name}"]`).forEach((b) => {
+          if (!b.disabled) b.checked = e.currentTarget.checked;
+        });
+      }}
+    />
+  );
+}

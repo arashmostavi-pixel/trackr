@@ -16,6 +16,7 @@ import { DEMO_ORG_ID } from "@trackr/db/seed";
 import { hashPassword } from "better-auth/crypto";
 import ExcelJS from "exceljs";
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright-core";
+import { startFakeAnaf } from "./fake-anaf";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const PASSWORD = process.env.DEMO_PASSWORD ?? "";
@@ -166,6 +167,7 @@ function startFakeAi(): { close: () => void; calls: { tools: number; key: string
 async function main() {
   if (PASSWORD.length < 12) throw new Error("DEMO_PASSWORD is not set");
   const fakeAi = startFakeAi();
+  const fakeAnaf = /localhost:3998/.test(process.env.ANAF_API_URL ?? "") ? startFakeAnaf(3998) : null;
   mkdirSync(SHOTS, { recursive: true });
   const users = await createUsers();
   const browser = await chromium.launch({ channel: process.env.E2E_CHANNEL ?? "chrome", args: ["--no-sandbox"] });
@@ -191,7 +193,7 @@ async function main() {
     console.log("portfolio overview");
     assert.ok((await page.locator(".kpi").count()) >= 18, "KPI tiles");
     assert.equal(await page.locator(".kpi .val", { hasText: "NaN" }).count(), 0, "no NaN");
-    await page.waitForSelector(".card svg");
+    await page.waitForFunction(() => document.querySelectorAll(".card svg").length >= 4, null, { timeout: 20_000 }).catch(() => {});
     assert.ok((await page.locator(".card svg").count()) >= 4, "charts rendered");
     const tip = await page.locator(".kpi .tip").first().getAttribute("data-tip");
     assert.ok(tip && tip.length > 30, "metric definition tooltip");
@@ -646,6 +648,76 @@ async function main() {
       step("Ask Trackr explains how to set it up when no key is configured");
     }
 
+    console.log("e-factura");
+    await page.goto(`${BASE}/efactura`);
+    await page.waitForSelector("h1:has-text('e-Factura')");
+    await page.goto(`${BASE}/efactura/setup`);
+    if (fakeAnaf) {
+      await page.locator("button:has-text('Fill in from ANAF')").first().click();
+      await page.waitForURL(/checked=/);
+      step("a company's details fill in from ANAF's public register");
+      await page.click("a:has-text('Connect to SPV')");
+      await page.waitForURL(/connected=1/);
+      assert.match(await page.locator(".notice.ok").first().innerText(), /Connected to SPV/);
+      await withOrg(createDb(databaseUrl("app")).db, { orgId: DEMO_ORG_ID, userId: null }, async (tx) => {
+        const [sec] = await tx.select().from(schema.connectionSecret);
+        assert.ok(sec && sec.ciphertext.startsWith("v1.") && !sec.ciphertext.includes("eyJhbGciOiJub25lIn0"), "tokens are stored encrypted");
+        const audit = await tx.execute(sql`select count(*)::int as n from audit_log where entity_type = 'connection_secret'`);
+        assert.equal((audit.rows[0] as { n: number }).n, 0, "secrets stay out of the audit log");
+      });
+      step("SPV connects through ANAF's OAuth flow and the tokens are stored encrypted");
+      await page.goto(`${BASE}/efactura`);
+      await page.click("button:has-text('Prepare')");
+      await page.waitForURL(/prepared=\d+/);
+      assert.ok(Number(new URL(page.url()).searchParams.get("prepared")) > 0, "drafts prepared");
+      step("a month's charges become draft invoices, one per lease");
+      const draftLink = page.locator("table.ef-list tbody tr a[href*='/efactura/invoices/']").first();
+      await draftLink.click();
+      await page.waitForURL(/\/efactura\/invoices\/[0-9a-f-]{36}/);
+      const invoiceUrl = page.url();
+      await page.click("button:has-text('Issue: give it a number')");
+      await page.waitForURL(/issued=1/);
+      const number = await page.locator("h1").innerText();
+      assert.match(number, /^[A-Z]+\d{4}$/, "numbered with the company's series");
+      await page.click("button:has-text('Validate at ANAF')");
+      await page.waitForURL(/valid=1/);
+      step("an issued invoice gets the next number and passes ANAF's validator");
+      const xml = await (await page.request.get(`${invoiceUrl.replace("/efactura/invoices/", "/api/efactura/issued/")}/xml`)).text();
+      assert.match(xml, /CIUS-RO:1\.0\.1/);
+      assert.match(xml, new RegExp(`<cbc:ID>${number}</cbc:ID>`));
+      await page.click("button:has-text('Send to ANAF')");
+      await page.waitForURL(/sent=1/);
+      await page.click("button:has-text('Check status')");
+      await page.waitForURL(/refreshed=/);
+      await page.goto(invoiceUrl);
+      await page.waitForSelector(".badge:has-text('Accepted')");
+      assert.ok(await page.locator("a:has-text('Signed copy (ZIP)')").count(), "signed copy kept");
+      assert.equal(fakeAnaf.uploads.at(-1)?.number, number);
+      step("the invoice goes to SPV, ANAF accepts it and the signed copy is kept");
+      await page.click("button:has-text('Reverse with a storno')");
+      await page.waitForURL(/storno=1/);
+      assert.match(await page.locator("h1").innerText(), /storno/i);
+      step("an accepted invoice can be reversed with a storno that references it");
+      await page.goto(`${BASE}/efactura/received`);
+      const card = page.locator("article.ef-rec", { hasText: "Address matched" }).first();
+      await card.waitFor();
+      await card.locator("button:has-text('Book as a cost')").click();
+      await page.waitForURL(/booked=1/);
+      await page.goto(`${BASE}/efactura/received?tab=rules`);
+      assert.ok(await page.locator("td:has-text('Energie Exemplu SA')").count(), "supplier rule saved");
+      step("a supplier invoice from SPV is matched to a property by address and booked as a cost");
+      await page.goto(`${BASE}/tenants`);
+      await page.locator("table.tbl a[href^='/tenants/']", { hasText: "SRL" }).first().click();
+      await page.waitForURL(/\/tenants\/[0-9a-f-]{36}/);
+      await page.click("button:has-text('Check at ANAF')");
+      await page.waitForURL(/anaf=1/);
+      await page.waitForSelector("#anaf li:has-text('VAT payer')");
+      step("a tenant is checked in ANAF's public register");
+    } else {
+      assert.match(await page.locator("body").innerText(), /Waiting for the ANAF application/);
+      step("e-Factura explains how to register Trackr with ANAF when no client id is configured");
+    }
+
     console.log("bank");
     const iban = "RO49AAAA1B31007593840000";
     const fxDb = createDb(databaseUrl("app"));
@@ -913,6 +985,7 @@ async function main() {
     await v.goto(`${BASE}/insights`);
     assert.equal(await v.locator("button:has-text('Dismiss')").count(), 0);
     assert.equal((await v.request.get(`${BASE}/api/export/organization`)).status(), 403);
+    assert.equal(await v.locator("nav a:has-text('e-Factura')").count(), 0, "no e-Factura for a viewer");
     step("a viewer can read the dashboard and cannot import, change or bulk-export");
     await vctx.close();
 
@@ -929,10 +1002,13 @@ async function main() {
     assert.equal((await o.request.get(fileUrl)).status(), 404, "another organization cannot open the contract");
     await o.goto(`${BASE}/bank`);
     assert.equal(await o.locator("a.card").count(), 0);
+    await o.goto(`${BASE}/efactura/invoices`);
+    await o.waitForSelector("text=No invoices here");
     step("a new organization starts empty and sees nothing of the demo organization");
     await octx.close();
 
     fakeAi?.close();
+    fakeAnaf?.close();
     assert.deepEqual(errors, [], "no browser errors");
     step("no JavaScript errors in the browser");
     console.log(`\nall end-to-end checks passed; screenshots in ${SHOTS}`);

@@ -1,4 +1,5 @@
 import { today } from "@trackr/domain";
+import { companyWarnings, isValidCui } from "@trackr/domain/efactura";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { gradeLabel, STAGES } from "@/components/risk-view";
@@ -6,6 +7,7 @@ import { requireCtx } from "@/lib/context";
 import { date, money, num } from "@/lib/format";
 import { sayer, sectorLabel } from "@/lib/i18n";
 import { tenantProfile } from "@/lib/tenants";
+import { checkTenantAction } from "../../efactura/actions";
 import { addNoteAction, removeContactAction, saveContactAction, saveTenantAction } from "../actions";
 import { ReminderPanel } from "./reminders";
 
@@ -74,6 +76,12 @@ export default async function TenantPage({ params, searchParams }: { params: Pro
       {sp.noted && <div className="notice ok" role="status">{say("Note added to the history.", "Nota a fost adăugată în istoric.")}</div>}
       {sp.sent && <div className="notice ok" role="status">{say("Reminder sent.", "Notificarea a fost trimisă.")}</div>}
       {err && <div className="notice err" role="alert">{err}</div>}
+      {sp.anaf && <div className="notice ok" role="status">{say("Checked in ANAF's register.", "Verificat în registrul ANAF.")}</div>}
+      {typeof sp.anafError === "string" && <div className="notice err" role="alert">{sp.anafError}</div>}
+      {(() => {
+        const f = t.anaf_profile;
+        return f ? companyWarnings(f).map((w) => <div key={w.en} className={`notice ${w.level === "bad" ? "err" : ""}`} role="alert">{say("ANAF register", "Registrul ANAF")}: {w[L]}</div>) : null;
+      })()}
 
       <nav className="tabs" aria-label={say("Sections", "Secțiuni")}>
         <a href="#contacts">{say("Contacts", "Contacte")}</a>
@@ -235,6 +243,32 @@ export default async function TenantPage({ params, searchParams }: { params: Pro
           )}
         </div>
       </section>
+      {!person && (
+        <section id="anaf" className="risk-section anaf-card">
+          <h2>{say("ANAF register", "Registrul ANAF")}</h2>
+          {t.anaf_profile ? (
+            <ul className="ef-facts">
+              <li><b>{t.anaf_profile.name}</b>{t.anaf_profile.regCom ? ` · ${t.anaf_profile.regCom}` : ""}{t.anaf_profile.caen ? ` · CAEN ${t.anaf_profile.caen}` : ""}</li>
+              <li>{t.anaf_profile.address ?? "–"}</li>
+              <li>
+                {t.anaf_profile.vatPayer ? say("VAT payer", "Plătitor de TVA") : say("Not a VAT payer", "Neplătitor de TVA")}
+                {t.anaf_profile.vatOnCollection ? ` · ${say("VAT on collection", "TVA la încasare")}` : ""}
+                {` · ${t.anaf_profile.eFactura ? say("in the RO e-Factura register", "în Registrul RO e-Factura") : say("not in the RO e-Factura register", "nu este în Registrul RO e-Factura")}`}
+                {t.anaf_profile.inactive ? <span className="neg"> · {say("inactive", "inactiv")}</span> : ""}
+              </li>
+              <li className="muted small">{t.anaf_profile.status}{t.anaf_checked_on ? ` · ${say("checked on", "verificat la")} ${date(t.anaf_checked_on, L)}` : ""}</li>
+            </ul>
+          ) : (
+            <p className="muted">{say("Not checked yet. ANAF's public register gives the official name and address, VAT status and whether the company is inactive. Invoices to this tenant use that address.", "Neverificat încă. Registrul public ANAF dă denumirea și adresa oficiale, statutul de TVA și dacă firma este inactivă. Facturile către acest chiriaș folosesc acea adresă.")}</p>
+          )}
+          {isValidCui(t.tax_id) ? (
+            <form action={checkTenantAction}><input type="hidden" name="id" value={t.id} /><button className="btn" type="submit">{t.anaf_profile ? say("Check again", "Verifică din nou") : say("Check at ANAF", "Verifică la ANAF")}</button></form>
+          ) : (
+            <p className="muted small">{say("Add a valid CUI under Details to check it.", "Adăugați un CUI valid la Detalii pentru verificare.")}</p>
+          )}
+        </section>
+      )}
+
       <section id="details" className="risk-section">
         <h2>{say("Details", "Detalii")}</h2>
         <div className="card">

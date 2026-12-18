@@ -11,6 +11,25 @@ import { type Db, type Tx, withOrg } from "../client";
 import * as s from "../schema/index";
 import type { PnlLine } from "../schema/finance";
 
+/** A fictional CUI with a correct control digit (key 753217532), so invoices pass the checks. */
+function fakeCui(base7: number): string {
+  const body = String(base7).padStart(7, "0").slice(-7);
+  const key = "753217532";
+  const padded = body.padStart(9, "0");
+  let sum = 0;
+  for (let i = 0; i < 9; i++) sum += Number(padded[i]) * Number(key[i]);
+  return `${body}${((sum * 10) % 11) % 10}`;
+}
+
+/** A fictional Romanian IBAN with correct check digits (ISO 13616, mod 97). */
+function fakeIban(bank: string, account: string): string {
+  const bban = `${bank}${account.padStart(16, "0")}`;
+  const digits = `${bban}RO00`.replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55));
+  let r = 0;
+  for (const d of digits) r = (r * 10 + Number(d)) % 97;
+  return `RO${String(98 - r).padStart(2, "0")}${bban}`;
+}
+
 export const DEMO_ORG_ID = "00000000-0000-4000-8000-00000000d3e0";
 export const DEMO_USER_ID = "00000000-0000-4000-8000-00000000d3e1";
 
@@ -170,9 +189,16 @@ export async function seedDemo(db: Db, opts: { asOf?: string } = {}): Promise<Se
     await tx.insert(s.organization).values({ id: org, name: "Carpathia Estates (demo)" });
     await tx.insert(s.membership).values({ orgId: org, userId: DEMO_USER_ID, role: "owner" });
 
-    const entities = ["Carpathia Office SRL", "Carpathia Living SRL", "Carpathia Retail & Logistics SRL"].map(
-      (name, i) => ({ id: uuid(), orgId: org, name, taxId: `RO9${String(1000000 + i)}` }),
-    );
+    const entities = [
+      { name: "Carpathia Office SRL", series: "CO", sector: 1 },
+      { name: "Carpathia Living SRL", series: "CL", sector: 1 },
+      { name: "Carpathia Retail & Logistics SRL", series: "CRL", sector: 2 },
+    ].map((e, i) => ({
+      id: uuid(), orgId: org, name: e.name, taxId: `RO${fakeCui(4100000 + i * 17)}`,
+      regCom: `J40/${1200 + i * 31}/2018`, street: `Str. Exemplului nr. ${10 + i}`, city: `Sector ${e.sector}`, county: "RO-B",
+      postalCode: `0${e.sector}1${String(100 + i).padStart(3, "0")}`, iban: fakeIban("BTRL", String(7000000 + i)),
+      bankName: "Banca Exemplu", email: `facturi${i + 1}@carpathia.test`, invoiceSeries: e.series,
+    }));
     await tx.insert(s.legalEntity).values(entities);
 
     const corePortfolio = { id: uuid(), orgId: org, name: "Core Income" };
@@ -239,7 +265,8 @@ export async function seedDemo(db: Db, opts: { asOf?: string } = {}): Promise<Se
         const i = Math.floor(rand() * COMPANY_B.length);
         tenants.push({
           id, orgId: org, name: `${pick(COMPANY_A)} ${COMPANY_B[i]} ${tenantSeq} SRL`, kind: "company",
-          taxId: `RO${String(20000000 + tenantSeq * 37)}`, sectorCode: SECTORS[i]!,
+          taxId: `RO${fakeCui(2000000 + tenantSeq * 37)}`, sectorCode: SECTORS[i]!,
+          address: `Str. Fictivă nr. ${tenantSeq}, Sector ${1 + (tenantSeq % 6)}, București`,
         });
       }
       return { id, behaviour };

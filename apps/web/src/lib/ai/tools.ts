@@ -67,6 +67,7 @@ export const TOOLS = [
   { name: "lease_events", description: "Leases ending or breakable within a number of months, with rent, renewal stage and chance of staying.", input_schema: { type: "object", properties: { months: { type: "number", description: "1 to 60, default 12." }, ...scopeInput } } },
   { name: "vacant_units", description: "Empty units with area, market rent and how long they have been empty.", input_schema: { type: "object", properties: scopeInput } },
   { name: "insights", description: "Trackr's recommendations as the to-do list shows them: findings bundled by rule and property, each group with a deadline band (this month, this quarter, no deadline) and the reason, ranked by deadline then money a year.", input_schema: { type: "object", properties: scopeInput } },
+  { name: "efactura", description: "RO e-Factura status: invoices to tenants by status (draft, issued but not at ANAF, at ANAF, accepted, rejected), deadlines at ANAF (5 working days from the invoice date) and ANAF's reasons for rejections, plus supplier invoices received through SPV and not yet booked.", input_schema: { type: "object", properties: {} } },
   { name: "data_checks", description: "Gaps and stale inputs behind the figures: old or missing valuations, months without recorded costs, missing budgets, units without market rent. Use before trusting value, yield, LTV or NOI for a property.", input_schema: { type: "object", properties: scopeInput } },
   { name: "risk_overview", description: "The Risks tab: each signal with value, target or limit and state; expected rent loss over 12 months; action plan items due now.", input_schema: { type: "object", properties: scopeInput } },
   { name: "loans", description: "Every loan: balance, rate, next payment, the next 12 months due, maturity, hedging and covenant tests with headroom and distance to breach.", input_schema: { type: "object", properties: scopeInput } },
@@ -266,6 +267,21 @@ export async function runTool(env: ToolEnv, name: string, input: Json): Promise<
           items: g.findings.slice(0, 4).map((f) => ({ about: f.entityType === "tenant" ? tn(f.entityId, f.subject) : mask.hide(f.subject), impactPerYear: int(f.impactPerYear), detail: mask.hide(describeFinding(f, "en", ds.currency)) })),
         })),
         link: "/insights",
+      };
+    }
+    case "efactura": {
+      const { efacturaState } = await import("@/lib/efactura");
+      const { inOrg } = await import("@/lib/context");
+      const { deadlines } = await import("@trackr/domain/efactura-jobs");
+      const st = await efacturaState(ctx);
+      const due = await inOrg(ctx, (tx) => deadlines(tx, asOf));
+      const tenantName = new Map(ds.leases.map((l) => [l.tenantId, l.tenantName]));
+      return {
+        asOf, connectedToSpv: !!st.connection?.hasTokens, environment: st.settings.environment,
+        invoices: st.issued, supplierInvoicesToBook: st.received.new,
+        deadlines: due.slice(0, 10).map((d) => ({ number: d.number, status: d.status, deadline: d.deadline, tenant: tn(d.tenantId, tenantName.get(d.tenantId) ?? ""), total: int(Number(d.total)), currency: d.currency, link: `/efactura/invoices/${d.id}` })),
+        companiesMissingDetails: st.entities.filter((e) => e.gaps.length).map((e) => ({ company: e.name, missing: e.gaps.map((g) => g.en) })),
+        link: "/efactura",
       };
     }
     case "data_checks": {

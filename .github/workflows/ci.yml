@@ -33,12 +33,21 @@ jobs:
       DEMO_PASSWORD: ci-demo-password-2026
       NEXT_TELEMETRY_DISABLED: 1
       SKIP_FX: 1
+      SKIP_REGISTER: 1
       SMTP_URL: log
       MAIL_FROM: Trackr CI <rent@trackr.test>
       REMINDER_TIMER: "off"
       # Ask Trackr talks to a stand-in for the AI service that the end-to-end test starts.
       ANTHROPIC_API_KEY: e2e-test-key
       ANTHROPIC_BASE_URL: http://localhost:3999
+      # e-Factura talks to a stand-in for ANAF (logincert, api and webservicesp) that the end-to-end test starts.
+      ANAF_CLIENT_ID: e2e
+      ANAF_CLIENT_SECRET: e2e-secret
+      ANAF_LOGIN_URL: http://localhost:3998
+      ANAF_API_URL: http://localhost:3998
+      ANAF_PUBLIC_URL: http://localhost:3998
+      EFACTURA_TIMER: "off"
+      SKIP_EFACTURA: 1
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

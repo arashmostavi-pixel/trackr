@@ -1,6 +1,7 @@
 import { createDb, databaseUrl } from "@trackr/db";
 import { syncBnrRates } from "../fx";
 import { runNightly } from "./nightly";
+import { recheckRegister, syncEfactura } from "./efactura";
 import { runReminders } from "./reminders";
 
 async function main() {
@@ -23,6 +24,20 @@ async function main() {
       const r = await runReminders(db);
       console.log(`Rent reminders: ${r.sent} sent, ${r.failed} failed`);
       for (const e of r.errors) console.error(e);
+    }
+    if (process.env.SKIP_REGISTER !== "1") {
+      try {
+        const r = await recheckRegister(db);
+        if (r.checked) console.log(`ANAF register: ${r.checked} companies checked`);
+        for (const e of r.errors) console.error(`ANAF register: ${e}`);
+      } catch (err) {
+        console.error(`ANAF register check failed: ${err instanceof Error ? err.message : err}`);
+      }
+    }
+    if (process.env.SKIP_EFACTURA !== "1") {
+      const e = await syncEfactura(db);
+      if (e.orgs) console.log(`e-Factura: ${e.orgs} organizations synced`);
+      for (const err of e.errors) console.error(`e-Factura: ${err}`);
     }
   } finally {
     await pool.end();

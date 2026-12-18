@@ -218,7 +218,15 @@ Applied loan by loan to each loan's security: NOI falls by the rent fall x 12-mo
 - Tenant credit grade: 1 very strong, 2 strong, 3 adequate, 4 weak, 5 distressed. Private individuals are not graded.
 - Rent agreed in EUR and invoiced in RON at the BNR rate counts as EUR for currency mismatch.
 
-## To-do list
+## e-Factura
+
+Code: `packages/domain/src/efactura/`. Worked examples: `packages/domain/test/efactura.test.ts`. Rules and sources: `docs/efactura.md`.
+
+- Deadline at ANAF: 5 working days after the invoice date, not counting weekends and Romanian legal holidays (1-2, 6-7 and 24 January, Orthodox Good Friday, Easter Sunday and Monday, 1 May, 1 June, Orthodox Pentecost Sunday and Monday, 15 August, 30 November, 1 December, 25-26 December).
+- Invoice lines: one per charge whose period starts in the month. A charge in EUR on a lease invoiced in RON is converted at the latest BNR rate on or before the invoice date, rounded to the cent per line.
+- VAT: the charge's rate snapped to a legal rate (21, 19, 11, 9, 5%); 0 is category E with the art. 292 alin. (2) lit. e) reason. VAT is computed per rate on the sum of the lines (EN 16931 BR-S-09), so it can differ by a cent from the sum of the charges' VAT.
+- Due date: the latest due date of the charges, or the invoice date plus the company's days to pay.
+
 
 Code: `packages/domain/src/insights/priority.ts`. Worked examples: `packages/domain/test/report.test.ts`.
 

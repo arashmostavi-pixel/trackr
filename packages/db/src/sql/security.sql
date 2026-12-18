@@ -110,7 +110,9 @@ BEGIN
       EXECUTE format('DROP TRIGGER IF EXISTS trg_audit ON public.%I', t);
       -- Derived data and logs are not audited: they are reproducible or are themselves a log.
       IF t NOT IN ('metric_snapshot', 'raw_payload', 'sync_run', 'import_row_error', 'file_blob',
-                   'share_link_access', 'insight_finding_event', 'tenant_message') THEN
+                   'share_link_access', 'insight_finding_event', 'tenant_message',
+                   -- Secrets must never be copied into the audit log; the ANAF call log is itself a log.
+                   'connection_secret', 'anaf_log') THEN
         EXECUTE format(
           'CREATE TRIGGER trg_audit AFTER INSERT OR UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION app.audit()', t);
       END IF;

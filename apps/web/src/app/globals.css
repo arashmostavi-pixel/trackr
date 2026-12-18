@@ -1002,3 +1002,48 @@ a.src-chip:hover { color: var(--accent); border-color: var(--line-3); }
   table.cards { min-width: 0 !important; }
 }
 .prop-brief { margin-top: 12px; }
+
+/* ---------- e-Factura ---------- */
+.tab-n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-ink); font-size: 11px; font-weight: 600; }
+.ef-setup { margin-bottom: 12px; }
+.ef-setup .steps li { grid-template-columns: 26px minmax(0, 1fr) auto; }
+.ef-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.hl-val.neg { color: var(--bad-ink); }
+.ef-prepare { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin: 4px 0 10px; }
+.ef-prepare .field { margin: 0; }
+.ef-err { max-width: 34ch; white-space: normal; }
+.ef-bulk { padding: 10px 12px; border-top: 1px solid var(--line); flex-wrap: wrap; position: sticky; bottom: 0; background: var(--panel); z-index: 2; }
+.ef-track { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0 0 12px; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; background: var(--line); }
+.ef-track li { background: var(--panel); padding: 10px 14px; font-size: 12.5px; color: var(--ink-3); display: flex; align-items: center; gap: 8px; border-left: 1px solid var(--line); }
+.ef-track li:first-child { border-left: 0; }
+.ef-track li::before { content: ""; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--line-3); flex: none; }
+.ef-track li.done { color: var(--ink); font-weight: 500; }
+.ef-track li.done::before { background: var(--good); border-color: var(--good); }
+.ef-doc { margin-bottom: 12px; }
+.ef-parties { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-bottom: 14px; }
+.ef-party { display: grid; gap: 2px; align-content: start; }
+.ef-lines tfoot td, .ef-lines tfoot th { border-top: 1px solid var(--line); }
+.ef-actions { flex-wrap: wrap; align-items: flex-end; }
+.ef-actions .field { margin: 0; }
+.ef-book { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 14px; align-items: end; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line-2); }
+.ef-book .bar, .ef-book p { grid-column: 1 / -1; margin: 0; }
+.ef-files { margin-top: 8px; gap: 12px; }
+.ef-entity { padding: 16px 18px; }
+.ef-entity-h { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 10px; }
+.ef-entity-h h3 { margin: 0 0 2px; font-size: 14.5px; }
+fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
+.field.wide { grid-column: span 2; }
+.ef-facts { margin: 8px 0 12px; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
+.ef-guide { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 8px; font-size: 13px; color: var(--ink-2); }
+.ef-code { display: block; margin-top: 4px; padding: 6px 8px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-all; color: var(--ink); }
+.ef-env { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.ef-env-opt { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-lg); cursor: pointer; background: var(--panel); }
+.ef-env-opt input { grid-row: 1 / span 2; margin-top: 2px; }
+.ef-env-opt.on, .ef-env-opt:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.anaf-card .ef-facts { margin: 6px 0; }
+@media (max-width: 860px) {
+  .ef-kpis { grid-template-columns: 1fr 1fr; }
+  .ef-parties, .ef-env { grid-template-columns: 1fr; }
+  .ef-track { grid-template-columns: 1fr 1fr; }
+  .field.wide { grid-column: auto; }
+}

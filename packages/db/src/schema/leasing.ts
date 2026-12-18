@@ -1,4 +1,5 @@
 import {
+  jsonb,
   boolean,
   date,
   numeric,
@@ -47,6 +48,9 @@ export const tenant = pgTable(
     /** False stops rent reminders to this tenant. */
     reminders: boolean("reminders").notNull().default(true),
     notes: text("notes"),
+    /** What ANAF's public register said on the last check (CompanyFacts); companies only. */
+    anafProfile: jsonb("anaf_profile"),
+    anafCheckedOn: date("anaf_checked_on"),
   },
   (t) => [
     unique().on(t.orgId, t.id),

@@ -1,3 +1,4 @@
+import type { CompanyFacts } from "@trackr/domain/efactura";
 import { today } from "@trackr/domain";
 import { sql } from "drizzle-orm";
 import { type Ctx, inOrg } from "@/lib/context";
@@ -80,6 +81,7 @@ export interface TenantProfile {
     id: string; name: string; kind: string; tax_id: string | null; sector: string | null; credit_grade: number | null; credit_grade_on: string | null;
     credit_source: string | null; address: string | null; language: "ro" | "en"; reminders: boolean; notes: string | null;
     parent_id: string | null; parent_name: string | null; created_at: string;
+    anaf_profile: CompanyFacts | null; anaf_checked_on: string | null;
   };
   group: { id: string; name: string }[];
   contacts: { id: string; name: string; email: string | null; phone: string | null; role: string | null; is_primary: boolean; receives_reminders: boolean }[];
@@ -103,7 +105,8 @@ export async function tenantProfile(ctx: Pick<Ctx, "orgId" | "userId">, id: stri
   return inOrg(ctx, async (tx) => {
     const t = await tx.execute<Row<TenantProfile["tenant"]>>(sql`
       select t.id, t.name, t.kind::text as kind, t.tax_id, t.sector_code as sector, t.credit_grade, t.credit_grade_on::text, t.credit_source,
-             t.address, t.language, t.reminders, t.notes, t.parent_tenant_id as parent_id, p.name as parent_name, t.created_at::text
+             t.address, t.language, t.reminders, t.notes, t.parent_tenant_id as parent_id, p.name as parent_name, t.created_at::text,
+             t.anaf_profile, t.anaf_checked_on::text
       from tenant t left join tenant p on p.id = t.parent_tenant_id and p.deleted_at is null
       where t.id = ${id}::uuid and t.deleted_at is null`);
     const tenant = t.rows[0];

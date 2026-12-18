@@ -1,4 +1,5 @@
 import {
+  jsonb,
   boolean,
   date,
   foreignKey,
@@ -41,6 +42,25 @@ export const legalEntity = pgTable(
     taxId: text("tax_id"),
     country: text("country").notNull().default("RO"),
     vatRegistered: boolean("vat_registered").notNull().default(true),
+    /** Details printed on invoices: trade register number, registered office, bank account. */
+    regCom: text("reg_com"),
+    street: text("street"),
+    city: text("city"),
+    /** ISO 3166-2:RO code, e.g. RO-B or RO-CJ. */
+    county: text("county"),
+    postalCode: text("postal_code"),
+    iban: text("iban"),
+    bankName: text("bank_name"),
+    email: text("email"),
+    phone: text("phone"),
+    /** Invoice numbering: series and the next number. Numbers are never reused. */
+    invoiceSeries: text("invoice_series"),
+    invoiceNext: integer("invoice_next").notNull().default(1),
+    /** Days from the invoice date to the due date when a lease does not say. */
+    invoiceDueDays: integer("invoice_due_days").notNull().default(10),
+    /** What ANAF's public register said on the last check (CompanyFacts). */
+    anafProfile: jsonb("anaf_profile"),
+    anafCheckedOn: date("anaf_checked_on"),
   },
   (t) => [unique().on(t.orgId, t.id)],
 );

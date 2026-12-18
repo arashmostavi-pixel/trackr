@@ -217,10 +217,32 @@ set aside:
 - Saved scenarios (`analysis.scenarios`, at most 8) and the cash for the liquidity forecast
   (`analysis.liquidity`) are `org_setting` keys.
 
+## RO e-Factura through SPV
+
+- Pure parts in `packages/domain/src/efactura/`:
+  - working days and the deadline;
+  - CUI, counties and sectors;
+  - the UBL 2.1 / CIUS-RO writer, checker and reader;
+  - ANAF response parsers;
+  - lines from charges and booking proposals.
+- Database work in `packages/domain/src/jobs/efactura.ts`, and the ANAF client with token
+  encryption in `jobs/anaf.ts`.
+- Tables:
+  - `einvoice` (issued), `einvoice_received`, `supplier_rule`;
+  - `connection_secret` (AES-256-GCM, excluded from the audit trigger);
+  - `anaf_log` (calls without payloads).
+  - XML and signed ZIPs live in `file_blob`.
+  - The connection row reuses the connector layer (`connection`, connector key `anaf`).
+- One OAuth application serves every organization: ANAF's tokens identify the certificate holder.
+- Hosts can be pointed at the stand-in in `apps/web/e2e/fake-anaf.ts`.
+- Sync runs hourly from the web server (`instrumentation-node.ts`) and nightly
+  (`jobs/run-nightly.ts`, with the monthly register re-check).
+- Research, rules and setup steps are in `docs/efactura.md`.
+
 ## Ask Trackr (optional AI)
 
 - The brief kept AI out of the runtime; the owner later asked for a chat. It is built so the
-  numbers still come only from the code above: the model gets 19 tools (`apps/web/src/lib/ai/tools.ts`)
+  numbers still come only from the code above: the model gets 20 tools (`apps/web/src/lib/ai/tools.ts`)
   that run Trackr's functions inside the asking user's organization and return rounded figures,
   and the system prompt forbids figures that did not come from a tool.
 - Off by default per organization (`ai` in `org_setting`, owner or asset manager), and only
