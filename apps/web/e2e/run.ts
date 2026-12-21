@@ -203,8 +203,8 @@ async function main() {
     await page.screenshot({ path: join(SHOTS, "overview.png"), fullPage: true });
     step("KPIs, charts, definitions and top insights render");
     await page.selectOption("#compare", "qoq");
-    await page.click('form.titleblock button[type="submit"]');
-    await page.waitForURL(/compare=qoq/);
+    // a full page load (a GET form): wait for it from before the click
+    await Promise.all([page.waitForURL(/compare=qoq/), page.click('form.titleblock button[type="submit"]')]);
     assert.ok((await page.locator(".kpi .chip").count()) > 5, "comparison chips");
     step("the period comparison switches to quarter on quarter");
     const [download] = await Promise.all([page.waitForEvent("download"), page.click("a.btn:has-text('Excel')")]);
@@ -561,7 +561,8 @@ async function main() {
       const send = page.locator('#messages form:has(button:has-text("Send statement"))');
       await send.locator('label:has-text("e2e.contact@tenant.test") input').check();
       await send.locator('button:has-text("Send statement")').click();
-      await page.waitForLoadState("networkidle");
+      // the action either sends (sent=1) or says there was nothing to send: wait for one of them
+      await Promise.race([page.waitForURL(/sent=1/, { timeout: 20_000 }), page.waitForSelector("text=/Nothing is unpaid or due within a week/", { timeout: 20_000 })]);
       const body = await page.locator("main, body").first().innerText();
       if (/sent=1/.test(page.url())) assert.match(await page.locator("#messages").innerText(), /e2e\.contact@tenant\.test/);
       else assert.match(body, /Nothing is unpaid or due within a week/);
@@ -602,8 +603,9 @@ async function main() {
     await page.goto(`${BASE}/analysis/liquidity`);
     await page.fill('input[name="openingCash"]', "1500000");
     await page.fill('input[name="minimumCash"]', "250000");
-    await page.click('button:has-text("Save cash")');
-    await page.waitForLoadState("networkidle");
+    // a server action: wait for its answer (it carries the refreshed page), then for React to show it
+    await Promise.all([page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/analysis/liquidity")).then((r) => r.finished()), page.click('button:has-text("Save cash")')]);
+    await page.waitForFunction(() => /1,500,000|1\.500\.000/.test(document.querySelector(".page-head p")?.textContent ?? ""), null, { timeout: 15_000 });
     assert.match(await page.locator(".page-head p").innerText(), /1,500,000|1\.500\.000/);
     assert.ok((await page.locator("table.tbl tbody tr").count()) >= 24, "24 months forecast");
     step("cash today is saved and the 24-month liquidity forecast starts from it");

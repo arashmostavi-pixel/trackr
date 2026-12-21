@@ -23,7 +23,7 @@ export function Sparkline({ values, budget, width = 132, height = 36, label }: {
     <svg className="spark" width={width} height={height} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img" aria-label={label}>
       <path d={area} className="spark-area" />
       {plan && plan.length > 1 && <path d={`M${plan.join(" L")}`} className="spark-plan" />}
-      <path d={line} className="spark-line" />
+      <path d={line} className="spark-line" pathLength={1} />
     </svg>
   );
 }

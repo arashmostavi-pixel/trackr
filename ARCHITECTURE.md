@@ -339,3 +339,24 @@ Deliberate cuts and unfinished edges, in rough order of importance.
 | Market rent and valuations | Entered by hand under Data. Until they are, reversion, vacancy cost, yields and LTV show a dash or zero |
 | Snapshots | Written nightly but not yet read by the dashboard |
 | Rate limiting | The auth library's defaults only; no limits on share links or exports |
+
+## Smoothness and the opening
+
+Measured with Chrome slowed 4x (`Emulation.setCPUThrottlingRate`); the scripts are described in the commit message.
+
+- **Scroll.** While the page scrolls, `ScrollCalm` (`apps/web/src/components/smooth.tsx`) shows a transparent layer over it. Rows passing under a still cursor no longer repaint for hover, and charts get no mouse events. Slow frames fell from 10% to 0% on the overview, 9% to 0% on tenants and 6% to 2% on risks.
+  - The layer appears only for continuous scrolling with a mouse or trackpad, and goes as soon as the pointer moves.
+  - A press that lands on it is passed to the element underneath, so no click is lost.
+  - An earlier version toggled an attribute on `<html>` instead, which recalculated every element's style twice per scroll.
+- **Navigation.** `NavProgress` shows a 2 px bar at the top after any link click, if the page takes more than 120 ms, and completes it when the page arrives. It animates with transform only, so it keeps moving while React builds a long page.
+  - A new page rises in with a 220 ms CSS animation as it is inserted (`.page-frame > *`).
+  - React view transitions were tried and dropped: snapshotting the old page added 200 to 500 ms to every navigation.
+- **Prefetching.**
+  - The sidebar prefetches each tab's shell, down to its loading skeleton, and fetches the full page on hover or focus. Prefetching every tab in full rendered 15 pages on the server for every page load; on a fresh database two of those took 9 s and held up the page that was asked for.
+  - The seed runs `ANALYZE` so a reset database starts with planner statistics.
+- **Long tables.** Row links (`RowLink`, and `TenantLink`, which uses it) fetch their page on hover or focus, not when they scroll into view. The tenants list has about 200 of them.
+- **The opening** (`components/intro.tsx`) plays once per browser tab on a full load.
+  - Before the first paint, an inline script decides whether it plays. It skips under reduced motion and under test automation; `localStorage trackr.intro=force` overrides the automation check.
+  - The mark draws in CSS from the first frame.
+  - The lift starts from one attribute once 1.05 s have passed and the page's content is in, or at 3 s regardless. The shutter, the mark's flight into the sidebar logo and the page settling in all move with transform and opacity, so they stay in step while hydration keeps the main thread busy.
+  - Any click or key ends it. Without JavaScript it fades after 4 s.

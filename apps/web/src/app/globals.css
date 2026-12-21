@@ -181,7 +181,7 @@ p { max-width: 75ch; }
   margin: 8px 8px 8px 0; padding: 0 28px 64px; min-width: 0; min-height: calc(100vh - 16px); min-height: calc(100svh - 16px);
   background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow);
 }
-.main > :first-child { margin-top: 0; }
+.main > :first-child, .page-frame > :first-child { margin-top: 0; }
 /* The panel's header: page name on the left, reporting controls on the right. */
 .top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 -28px 20px; padding: 9px 20px 9px 28px; min-height: 50px; border-bottom: 1px solid var(--line); }
 .top .grow { flex: 1; }
@@ -608,10 +608,10 @@ h2[id], section[id], div[id] { scroll-margin-top: 64px; }
 .top h1 { font-size: 15px; font-weight: 600; }
 .page-head h1, .page-title { font-size: 22px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.25; }
 /* Pages that open with a title and a short explanation instead of a header bar. */
-.main > .crumbs:first-child { padding-top: 16px; }
-.main > .page-head:first-child { padding-top: 22px; }
+.main > .crumbs:first-child, .page-frame > .crumbs:first-child { padding-top: 16px; }
+.main > .page-head:first-child, .page-frame > .page-head:first-child { padding-top: 22px; }
 .crumbs + .page-head, .crumbs + .top { margin-top: 4px; }
-.main > .crumbs:first-child + .top { border-top: 0; }
+.main > .crumbs:first-child + .top, .page-frame > .crumbs:first-child + .top { border-top: 0; }
 .page-head { margin-bottom: 20px; align-items: flex-end; }
 .page-head p { color: var(--ink-3); font-size: 13px; margin-top: 6px; }
 .crumbs a { color: var(--ink-3); }
@@ -1154,3 +1154,90 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
   .ef-track { grid-template-columns: 1fr 1fr; }
   .field.wide { grid-column: auto; }
 }
+
+
+/* Smoothness. Measured with a 4x slower processor; see components/smooth.tsx. */
+/* While the page scrolls, a transparent layer takes the pointer: no hover repaints, no chart mouse handlers. */
+.scroll-veil { display: none; position: fixed; inset: 0; z-index: 59; }
+/* The page frame holds the page inside the panel; it is what the page transition captures. */
+.page-frame { display: block; min-width: 0; }
+/* Navigation bar along the top edge (NavProgress): transform and opacity only, so it moves off the main thread. */
+.nav-progress { position: fixed; inset: 0 0 auto 0; height: 2px; z-index: 90; pointer-events: none; transform: scaleX(0); transform-origin: 0 50%; opacity: 0;
+  background: linear-gradient(90deg, color-mix(in oklch, var(--accent) 55%, transparent), var(--accent)); box-shadow: 0 0 8px color-mix(in oklch, var(--accent) 45%, transparent); view-transition-name: nav-progress; }
+
+/* A new page rises 6 px and fades in over 220 ms as React inserts it. It plays for a new page or the
+   skeleton giving way to the page, not when a save refreshes the same page. Opacity and transform only. */
+.page-frame > * { animation: page-in 220ms cubic-bezier(0.05, 0.7, 0.1, 1) backwards; }
+.page-frame > .route-loading { animation: fade-in 160ms cubic-bezier(0.2, 0, 0, 1) 120ms both; }
+@keyframes page-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .page-frame > * { animation: page-fade 120ms linear backwards; } }
+@keyframes page-fade { from { opacity: 0; } }
+
+
+/* The opening (components/intro.tsx). Plays once per tab. The drawing runs from the first frame; the
+   lift starts when the script sets data-intro-lift (after 1.15 s and once the page's content is here).
+   Everything after the drawing is transform and opacity, so it runs off the main thread. */
+.intro { display: none; }
+html[data-intro] .intro { display: block; position: fixed; inset: 0; z-index: 100; color: oklch(0.97 0.01 254); }
+/* if the script never runs, the screen fades after 4 s */
+html[data-intro]:not([data-intro-lift]) .intro { animation: intro-fallback 300ms ease 4s forwards; }
+@keyframes intro-fallback { to { opacity: 0; visibility: hidden; } }
+html[data-intro-lift] .intro { animation: intro-gone 1ms linear 720ms forwards; pointer-events: none; }
+@keyframes intro-gone { to { visibility: hidden; } }
+.intro-bg { position: absolute; inset: 0; will-change: transform; background: radial-gradient(120% 90% at 50% 42%, oklch(0.24 0.036 254), oklch(0.15 0.022 254) 70%); }
+/* a faint drafting grid, strongest around the mark */
+.intro-bg::before { content: ""; position: absolute; inset: 0; opacity: 0.6;
+  background: linear-gradient(oklch(1 0 0 / 0.045) 1px, transparent 1px) 50% 50% / 44px 44px, linear-gradient(90deg, oklch(1 0 0 / 0.045) 1px, transparent 1px) 50% 50% / 44px 44px;
+  -webkit-mask: radial-gradient(40% 44% at 50% 44%, #000, transparent); mask: radial-gradient(40% 44% at 50% 44%, #000, transparent); animation: intro-fade 800ms ease-out backwards; }
+@keyframes intro-fade { from { opacity: 0; } }
+/* the shutter slides up; its lower edge is an accent line */
+html[data-intro-lift] .intro-bg { animation: intro-lift 600ms cubic-bezier(0.76, 0, 0.24, 1) forwards; }
+@keyframes intro-lift { to { transform: translateY(-100%); } }
+.intro-edge { position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; opacity: 0;
+  background: linear-gradient(90deg, transparent, oklch(0.74 0.12 254) 15%, oklch(0.84 0.1 254) 50%, oklch(0.74 0.12 254) 85%, transparent);
+  box-shadow: 0 0 18px 1px oklch(0.7 0.13 254 / 0.6); }
+html[data-intro-lift] .intro-edge { animation: intro-edge 600ms linear forwards; }
+@keyframes intro-edge { 0% { opacity: 0; } 8%, 85% { opacity: 1; } 100% { opacity: 0; } }
+.intro-stage { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; padding-bottom: 6vh; }
+.intro-mark { position: relative; width: 80px; height: 80px; color: oklch(0.97 0.01 254); will-change: transform, opacity; }
+.intro-mark i { position: absolute; display: block; border-radius: 2px; background: currentColor; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); animation-fill-mode: backwards; }
+@keyframes intro-seg-x { from { transform: scaleX(0); } }
+@keyframes intro-seg-y { from { transform: scaleY(0); } }
+/* the mark flies into the sidebar logo and hands over to it */
+html[data-intro-lift] .intro-mark { animation: intro-fly 680ms cubic-bezier(0.65, 0, 0.2, 1) forwards; }
+@keyframes intro-fly { 80% { opacity: 1; } to { transform: translate(var(--fly-x, 0), var(--fly-y, -40vh)) scale(var(--fly-k, 0.3)); opacity: 0; } }
+.intro-rule { width: 340px; max-width: 70vw; height: 1px; margin-top: 20px; transform-origin: 50% 50%;
+  background: linear-gradient(90deg, transparent, oklch(0.72 0.12 254) 22%, oklch(0.82 0.1 254) 50%, oklch(0.72 0.12 254) 78%, transparent);
+  box-shadow: 0 0 14px oklch(0.7 0.13 254 / 0.55); animation: intro-rule 700ms cubic-bezier(0.16, 1, 0.3, 1) 220ms backwards; }
+@keyframes intro-rule { from { transform: scaleX(0); opacity: 0.3; } }
+.intro-words { margin-top: 24px; display: grid; justify-items: center; gap: 4px; text-align: center; }
+.intro-title { font-size: 30px; font-weight: 620; letter-spacing: -0.025em; line-height: 1.1; animation: intro-rise 560ms cubic-bezier(0.16, 1, 0.3, 1) 380ms backwards; }
+.intro-org { margin-top: 6px; font-size: 14.5px; font-weight: 500; color: oklch(0.86 0.025 254); animation: intro-rise 560ms cubic-bezier(0.16, 1, 0.3, 1) 470ms backwards; }
+.intro-when { font-size: 12.5px; color: oklch(0.7 0.025 254); font-variant-numeric: tabular-nums; animation: intro-rise 560ms cubic-bezier(0.16, 1, 0.3, 1) 540ms backwards; }
+@keyframes intro-rise { from { opacity: 0; transform: translateY(8px); } }
+html[data-intro-lift] :is(.intro-rule, .intro-words) { animation: intro-out 240ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards; }
+@keyframes intro-out { to { opacity: 0; transform: translateY(-20px); } }
+
+/* Under the screen the page waits, then settles in from the lift. A page's content that arrives later
+   settles in when it arrives. Same keyframes as an ordinary page arrival, so nothing replays when the
+   opening ends. */
+html[data-intro]:not([data-intro-lift]) :is(.page-frame > *, .side) { animation: intro-wait 4s step-end backwards; }
+@keyframes intro-wait { from { opacity: 0; } }
+html[data-intro-lift] .page-frame > * { animation: page-in 640ms cubic-bezier(0.05, 0.7, 0.1, 1) backwards; animation-delay: calc(60ms + var(--k, 0) * 50ms); }
+html[data-intro-lift] .page-frame > :nth-child(2) { --k: 1; } html[data-intro-lift] .page-frame > :nth-child(3) { --k: 2; }
+html[data-intro-lift] .page-frame > :nth-child(4) { --k: 3; } html[data-intro-lift] .page-frame > :nth-child(5) { --k: 4; } html[data-intro-lift] .page-frame > :nth-child(n+6) { --k: 5; }
+html[data-intro-lift] .hl > * { animation: page-in 560ms cubic-bezier(0.05, 0.7, 0.1, 1) backwards; animation-delay: calc(160ms + var(--n, 0) * 55ms); }
+.headline .hl:nth-child(2) { --n: 1; } .headline .hl:nth-child(3) { --n: 2; } .headline .hl:nth-child(4) { --n: 3; }
+.headline .hl:nth-child(5) { --n: 4; } .headline .hl:nth-child(6) { --n: 5; } .headline .hl:nth-child(n+7) { --n: 6; }
+html[data-intro-lift] .spark-line { stroke-dasharray: 1; animation: spark-draw 900ms cubic-bezier(0.45, 0, 0.2, 1) 260ms backwards; }
+@keyframes spark-draw { from { stroke-dashoffset: 1; } }
+html[data-intro-lift] .spark-area { animation: intro-fade 700ms ease-out 380ms backwards; }
+html[data-intro-lift] .meter > span { transform-origin: 0 50%; animation: meter-grow 800ms cubic-bezier(0.16, 1, 0.3, 1) 280ms backwards; }
+@keyframes meter-grow { from { transform: scaleX(0); } }
+html[data-intro-lift] .side { animation: intro-fade 460ms ease-out 80ms backwards; }
+/* the sidebar logo appears as the flying mark lands on it */
+html[data-intro] .side .brand svg { animation: intro-wait 4s step-end backwards; }
+html[data-intro-lift] .side .brand svg { animation: intro-fade 160ms linear 520ms backwards; }
+/* any click or key: everything finishes at once */
+html[data-intro-skip] :is(.intro, .intro *, .page-frame *, .page-frame > *, .side, .side .brand svg) { animation-delay: 0s !important; animation-duration: 200ms !important; }
+@media print { .intro { display: none !important; } }

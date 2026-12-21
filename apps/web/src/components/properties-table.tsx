@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { RowLink } from "@/components/row-link";
 import { useMemo, useState } from "react";
 
 export interface PropertyLine {
@@ -102,10 +102,10 @@ export function PropertiesTable({ rows, labels }: { rows: PropertyLine[]; labels
             {shown.map((r) => (
               <tr key={r.id}>
                 <td>
-                  <Link href={r.href} className="prop-cell">
+                  <RowLink href={r.href} className="prop-cell">
                     {r.photo ? <img src={r.photo} alt="" loading="lazy" /> : <span className="ph" aria-hidden="true" />}
                     <span><b>{r.name}</b><small>{[r.typeLabel, r.city].filter(Boolean).join(", ")}</small></span>
-                  </Link>
+                  </RowLink>
                 </td>
                 {r.cols.map((c, i) => <td key={i} className={c.neg ? "num neg" : "num"} data-label={labels.cols[i]}>{c.text}{c.flag && <span className={c.flag === "bad" ? "urgent" : "urgent warn"}>{c.flag === "bad" ? labels.high : labels.watch}</span>}</td>)}
                 <td data-label={labels.state}>{r.state ? <span className={`badge ${r.state}`}>{labels.states[r.state]}</span> : <span className="muted">–</span>}</td>

@@ -1,3 +1,4 @@
+import { RowLink } from "@/components/row-link";
 import { type FindingGroup, groupFindings, RULES, type Urgency, urgencyCounts } from "@trackr/domain";
 import Link from "next/link";
 import { groupTitle, URGENCY_LABEL } from "@/components/brief";
@@ -75,7 +76,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
       </div>
       <div className="gi-v">{x.f.impactPerYear != null ? <Fig text={money(x.f.impactPerYear, cur, ctx.locale)} /> : "–"}</div>
       <div className="gi-a noprint">
-        <Link className="btn sm" href={findingHref(x.f)}>{t("insights.view")}</Link>
+        <RowLink className="btn sm" href={findingHref(x.f)}>{t("insights.view")}</RowLink>
         {ctx.canWrite && x.status === "open" && <StatusForm items={[x]} to="acknowledged" label={say("Seen", "Văzut")} />}
         {ctx.canWrite && x.status !== "dismissed" && <StatusForm items={[x]} to="dismissed" label={t("insights.dismiss")} />}
         {ctx.canWrite && x.status === "dismissed" && <StatusForm items={[x]} to="open" label={t("insights.reopen")} />}
@@ -97,7 +98,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
           </div>
           <h3>{groupTitle(g, ctx.locale)}</h3>
           <div className="g-sub">
-            {g.propertyId ? <Link className="link" href={`/properties/${g.propertyId}`}>{propertyName.get(g.propertyId)}</Link> : say("Portfolio", "Portofoliu")}
+            {g.propertyId ? <RowLink className="link" href={`/properties/${g.propertyId}`}>{propertyName.get(g.propertyId)}</RowLink> : say("Portfolio", "Portofoliu")}
             <span> · {g.reason[ctx.locale]}</span>
           </div>
           <div className="g-v">

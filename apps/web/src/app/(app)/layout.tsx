@@ -1,3 +1,6 @@
+import { Suspense } from "react";
+import { NavProgress, ScrollCalm } from "@/components/smooth";
+import { INTRO_DECIDE, Intro } from "@/components/intro";
 import { createHash } from "node:crypto";
 import { Coach } from "@/components/coach";
 import { CommandSearch } from "@/components/command-search";
@@ -39,6 +42,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const other = ctx.locale === "ro" ? "en" : "ro";
   return (
     <div className="shell" lang={ctx.locale}>
+      {/* decides before the first paint whether the opening plays (once per tab) */}
+      <script dangerouslySetInnerHTML={{ __html: INTRO_DECIDE }} />
+      <Intro
+        title="Trackr" org={ctx.orgName}
+        when={`${say("Portfolio at", "Portofoliu la")} ${new Intl.DateTimeFormat(ctx.locale === "ro" ? "ro-RO" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Bucharest" }).format(new Date())}`}
+      />
       <aside className="side">
         <div className="brand">
           <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -73,7 +82,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </form>
         </div>
       </aside>
-      <main className="main">{children}</main>
+      <main className="main">
+        {/* A new page rises in as it is inserted (CSS only, no snapshot of the old page, so no wait). Saves and filters keep the same page and do not animate. */}
+        <div className="page-frame">{children}</div>
+      </main>
+      <ScrollCalm />
+      <Suspense fallback={null}><NavProgress /></Suspense>
       <Coach locale={ctx.locale} userKey={createHash("sha256").update(`${ctx.orgId}:${ctx.userId}`).digest("hex").slice(0, 16)} />
     </div>
   );

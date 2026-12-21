@@ -1,3 +1,4 @@
+import { RowLink } from "@/components/row-link";
 import Link from "next/link";
 import { gradeLabel } from "@/components/risk-view";
 import { requireCtx } from "@/lib/context";
@@ -56,7 +57,7 @@ export default async function TenantsPage({ searchParams }: { searchParams: Prom
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td>
-                    <Link className="link" href={`/tenants/${r.id}`}><b>{r.name}</b></Link>
+                    <RowLink className="link" href={`/tenants/${r.id}`}><b>{r.name}</b></RowLink>
                     <div className="muted small">{r.kind === "natural_person" ? say("Person", "Persoană fizică") : r.sector ? sectorLabel(L, r.sector) : say("Company", "Companie")}{r.leases === 0 ? say(", no active lease", ", fără contract activ") : ""}</div>
                   </td>
                   <td className="small" data-label={say("Properties", "Proprietăți")}>{r.properties ?? "–"}</td>

@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { createDb } from "../client";
 import { databaseUrl } from "../env";
 import { seedDemo } from "./demo";
@@ -12,6 +13,9 @@ async function main() {
         ? `demo organization created: ${JSON.stringify(summary)}`
         : "demo organization already exists; reset the database to seed again",
     );
+    // Planner statistics for the freshly loaded tables. Without them the first pages after a reset
+    // pick slow plans (two queries took 9 s in testing) until autovacuum gets round to it.
+    if (summary.created) await db.execute(sql`analyze`).catch((e: Error) => console.warn(`analyze skipped: ${e.message}`));
   } finally {
     await pool.end();
   }

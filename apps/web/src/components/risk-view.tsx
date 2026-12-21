@@ -2,6 +2,7 @@
  * Building blocks of the Risks tab. Server components: every figure is computed by
  * @trackr/domain and only formatted here. Every colour also carries a word.
  */
+import { RowLink } from "@/components/row-link";
 import {
   type LoanRisk,
   type PlanItem,
@@ -21,7 +22,6 @@ import {
   type StressResult,
   riskIndicator,
 } from "@trackr/domain";
-import Link from "next/link";
 import { TenantLink } from "@/components/tenant-link";
 import { Tip } from "@/components/kpi";
 import { date, money, num, pct } from "@/lib/format";
@@ -192,7 +192,7 @@ export function RiskTabHeat({ rows, locale, href }: { rows: RiskTabRow[]; locale
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
-                <th scope="row"><Link className="link" href={href(r.id)}>{r.name}</Link></th>
+                <th scope="row"><RowLink className="link" href={href(r.id)}>{r.name}</RowLink></th>
                 {cols.map((c) => {
                   const lv = r.levels[c.key];
                   return (
@@ -277,7 +277,7 @@ export function RefiTable({ loans, locale, currency }: { loans: LoanRisk[]; loca
         <tbody>
           {loans.map((l) => (
             <tr key={l.id}>
-              <td><Link className="link" href={`/debt/${l.id}`}><b>{l.name}</b></Link><div className="muted small">{l.lender}</div></td>
+              <td><RowLink className="link" href={`/debt/${l.id}`}><b>{l.name}</b></RowLink><div className="muted small">{l.lender}</div></td>
               <td className="nowrap">{date(l.maturity, locale)}<div className="muted small">{monthsText(Math.round(l.monthsLeft))[locale]}</div></td>
               <td className="num">{money(l.balance, currency, locale)}</td>
               <td className="num">{money(l.atMaturity, currency, locale)}<div className="muted small">{l.balloon != null && l.balloon > 0.8 ? say("high balloon", "balon mare") : l.balloon != null ? say(`${pct(l.balloon, locale, 0)} of the loan`, `${pct(l.balloon, locale, 0)} din credit`) : ""}</div></td>
@@ -519,8 +519,8 @@ export function ActionPlan({ items, locale, currency, stageForm, empty }: { item
             <div className="plan-what">
               <div>
                 <span className="muted small">{PLAN_KIND[w.kind][locale]}</span>{" "}
-                {w.tenantId && (w.kind === "tenant" || w.kind === "arrears") ? <TenantLink id={w.tenantId} name={title}><b>{title}</b></TenantLink> : h ? <Link className="link" href={h}><b>{title}</b></Link> : <b>{title}</b>}
-                {w.tenantId && w.kind === "lease" && <> <Link className="link small" href={`/tenants/${w.tenantId}`}>{sayer(locale)("tenant page", "pagina chiriașului")}</Link></>}
+                {w.tenantId && (w.kind === "tenant" || w.kind === "arrears") ? <TenantLink id={w.tenantId} name={title}><b>{title}</b></TenantLink> : h ? <RowLink className="link" href={h}><b>{title}</b></RowLink> : <b>{title}</b>}
+                {w.tenantId && w.kind === "lease" && <> <RowLink className="link small" href={`/tenants/${w.tenantId}`}>{sayer(locale)("tenant page", "pagina chiriașului")}</RowLink></>}
                 {w.propertyName && w.title !== w.propertyName && <span className="muted small"> {say("in", "în")} {w.propertyName}</span>}
                 {w.eventDate && <span className="muted small">, {date(w.eventDate, locale)}</span>}
               </div>
