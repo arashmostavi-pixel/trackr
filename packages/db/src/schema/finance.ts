@@ -1,6 +1,7 @@
 import {
   boolean,
   date,
+  index,
   integer,
   numeric,
   pgEnum,
@@ -110,6 +111,7 @@ export const payment = pgTable(
     unique("payment_source_external_uq").on(t.orgId, t.source, t.externalId),
     orgFk("payment_tenant_fk", t, t.tenantId, tenant),
     orgFk("payment_legal_entity_fk", t, t.legalEntityId, legalEntity),
+    index("payment_bank_tx_idx").on(t.orgId, t.bankTransactionId),
   ],
 );
 

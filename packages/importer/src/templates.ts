@@ -4,7 +4,8 @@
  * To add one: write a Template and add it to TEMPLATES.
  */
 import { createHash } from "node:crypto";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql, gte, lte } from "drizzle-orm";
+import { withoutDoubles } from "./bank-doubles";
 import { schema, type Tx } from "@trackr/db";
 import { type FieldDef, guessFields, type Mapping, missingFields, type Parsed, parseField } from "./fields";
 import { type Cell, cleanText, fold } from "./parse";
@@ -693,8 +694,17 @@ const bankStatement: Template = {
   },
   async apply(tx, { orgId, rows }) {
     const out = outcome();
-    for (let i = 0; i < rows.length; i += 500) {
-      const chunk = rows.slice(i, i + 500);
+    // An account with a live bank feed already has these lines under the bank's own ids.
+    const accountId = rows[0]?.accountId as string | undefined;
+    const days = rows.map((r) => r.bookedOn as string).sort();
+    const stored = accountId
+      ? (await tx.select({ externalId: s.bankTransaction.externalId, bookedOn: s.bankTransaction.bookedOn, amount: s.bankTransaction.amount }).from(s.bankTransaction)
+          .where(and(eq(s.bankTransaction.bankAccountId, accountId), gte(s.bankTransaction.bookedOn, days[0]!), lte(s.bankTransaction.bookedOn, days.at(-1)!)))).map((r) => ({ ...r, amount: Number(r.amount) }))
+      : [];
+    const fresh = withoutDoubles(rows as unknown as { externalId: string; bookedOn: string; amount: number }[], stored) as unknown as typeof rows;
+    out.unchanged += rows.length - fresh.length;
+    for (let i = 0; i < fresh.length; i += 500) {
+      const chunk = fresh.slice(i, i + 500);
       const inserted = await tx
         .insert(s.bankTransaction)
         .values(chunk.map((r) => ({

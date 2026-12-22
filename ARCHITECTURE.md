@@ -252,7 +252,7 @@ The panel (`apps/web/src/components/coach.tsx`) follows NN/g's guidelines for AI
 
 
 - The brief kept AI out of the runtime; the owner later asked for a chat. It is built so the
-  numbers still come only from the code above: the model gets 20 tools (`apps/web/src/lib/ai/tools.ts`)
+  numbers still come only from the code above: the model gets 21 tools (`apps/web/src/lib/ai/tools.ts`)
   that run Trackr's functions inside the asking user's organization and return rounded figures,
   and the system prompt forbids figures that did not come from a tool.
 - Off by default per organization (`ai` in `org_setting`, owner or asset manager), and only
@@ -339,6 +339,13 @@ Deliberate cuts and unfinished edges, in rough order of importance.
 | Market rent and valuations | Entered by hand under Data. Until they are, reversion, vacancy cost, yields and LTV show a dash or zero |
 | Snapshots | Written nightly but not yet read by the dashboard |
 | Rate limiting | The auth library's defaults only; no limits on share links or exports |
+
+## Bank
+
+- Matching rules are pure (`packages/domain/src/banking.ts`); `jobs/bank.ts` reads the inbox across all accounts and records or undoes a decision. `reconciliation_match` holds every decision, including rejections.
+- `components/bank-inbox.tsx` hides a decided row at once and calls server actions; the server recalculates the match before recording it.
+- The live feed (`jobs/bank-feed.ts`, connector key `enablebanking`) reuses `connection` and `connection_secret`. It runs from `instrumentation-node.ts` every six hours and from the nightly job.
+- Rules, limits and setup: `docs/bank.md`.
 
 ## Smoothness and the opening
 

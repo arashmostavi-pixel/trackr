@@ -8,7 +8,9 @@
     "./mail": "./src/jobs/reminders.ts",
     "./efactura": "./src/efactura/index.ts",
     "./anaf": "./src/jobs/anaf.ts",
-    "./efactura-jobs": "./src/jobs/efactura.ts"
+    "./efactura-jobs": "./src/jobs/efactura.ts",
+    "./bank": "./src/jobs/bank.ts",
+    "./bank-feed": "./src/jobs/bank-feed.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

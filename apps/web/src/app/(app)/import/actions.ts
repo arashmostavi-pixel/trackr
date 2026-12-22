@@ -1,5 +1,6 @@
 "use server";
 
+import { autoConfirm } from "@trackr/domain/bank";
 import { createHash } from "node:crypto";
 import { schema } from "@trackr/db";
 import { today } from "@trackr/domain";
@@ -119,6 +120,7 @@ export async function saveMappingAction(formData: FormData) {
   await inOrg(ctx, async (tx) => {
     const result = await template.apply(tx, { orgId: ctx.orgId, rows: v.rows, asOf, ctx: importCtx });
     if (template.key === "rent_roll") await ensureCharges(tx, ctx.orgId, asOf);
+    if (template.key === "bank_statement") await autoConfirm(tx, ctx.orgId);
     const errors = [
       ...v.issues.map((i) => ({ orgId: ctx.orgId, batchId: id, rowNo: i.rowNo, columnName: i.column, code: `${i.severity}:${i.code}`, message: i.message, rawRow: i.raw })),
       ...result.failed.map((f) => ({ orgId: ctx.orgId, batchId: id, rowNo: f.rowNo, columnName: null, code: "error:not_applied", message: f.message, rawRow: null })),

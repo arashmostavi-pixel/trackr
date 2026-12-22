@@ -4,6 +4,7 @@
  * money as whole numbers in `currency`, shares as "12.3%", cover ratios as "1.85x". Each entity
  * carries a `link` to its page in the app, which answers may use.
  */
+import { SURE } from "@trackr/domain";
 import { schema } from "@trackr/db";
 import {
   actionPlan,
@@ -68,6 +69,7 @@ export const TOOLS = [
   { name: "vacant_units", description: "Empty units with area, market rent and how long they have been empty.", input_schema: { type: "object", properties: scopeInput } },
   { name: "insights", description: "Trackr's recommendations as the to-do list shows them: findings bundled by rule and property, each group with a deadline band (this month, this quarter, no deadline) and the reason, ranked by deadline then money a year.", input_schema: { type: "object", properties: scopeInput } },
   { name: "efactura", description: "RO e-Factura status: invoices to tenants by status (draft, issued but not at ANAF, at ANAF, accepted, rejected), deadlines at ANAF (5 working days from the invoice date) and ANAF's reasons for rejections, plus supplier invoices received through SPV and not yet booked.", input_schema: { type: "object", properties: {} } },
+  { name: "bank", description: "Bank reconciliation: how many receipts and payments wait for a decision, how many of them have a sure match, balances from the live bank feed, and issued invoices tenants have not paid, with due dates.", input_schema: { type: "object", properties: {} } },
   { name: "data_checks", description: "Gaps and stale inputs behind the figures: old or missing valuations, months without recorded costs, missing budgets, units without market rent. Use before trusting value, yield, LTV or NOI for a property.", input_schema: { type: "object", properties: scopeInput } },
   { name: "risk_overview", description: "The Risks tab: each signal with value, target or limit and state; expected rent loss over 12 months; action plan items due now.", input_schema: { type: "object", properties: scopeInput } },
   { name: "loans", description: "Every loan: balance, rate, next payment, the next 12 months due, maturity, hedging and covenant tests with headroom and distance to breach.", input_schema: { type: "object", properties: scopeInput } },
@@ -282,6 +284,19 @@ export async function runTool(env: ToolEnv, name: string, input: Json): Promise<
         deadlines: due.slice(0, 10).map((d) => ({ number: d.number, status: d.status, deadline: d.deadline, tenant: tn(d.tenantId, tenantName.get(d.tenantId) ?? ""), total: int(Number(d.total)), currency: d.currency, link: `/efactura/invoices/${d.id}` })),
         companiesMissingDetails: st.entities.filter((e) => e.gaps.length).map((e) => ({ company: e.name, missing: e.gaps.map((g) => g.en) })),
         link: "/efactura",
+      };
+    }
+    case "bank": {
+      const { inOrg } = await import("@/lib/context");
+      const { loadInbox } = await import("@trackr/domain/bank");
+      const { listInvoices } = await import("@/lib/efactura");
+      const { sql } = await import("drizzle-orm");
+      const [box, accounts] = await inOrg(ctx, async (tx) => [await loadInbox(tx, ctx.orgId), (await tx.execute<{ name: string; currency: string; balance: number | null; balance_at: string | null }>(sql`select coalesce(name, bank, 'account') as name, currency, balance::float8, balance_at::text from bank_account where deleted_at is null`)).rows] as const);
+      const unpaid = await listInvoices(ctx, { unpaid: true });
+      return {
+        asOf, receiptsWaiting: box.waiting.filter((t) => t.amount > 0).length, receiptsWithSureMatch: box.proposals.filter((p) => p.confidence >= SURE).length,
+        supplierPaymentsWithMatch: box.billProposals.length, paymentsOutWithoutMatch: box.waiting.filter((t) => t.amount < 0).length - box.billProposals.length, accounts,
+        unpaidInvoices: unpaid.slice(0, 15).map((i) => ({ number: i.number, tenant: tn(i.tenant_id, i.tenant), total: int(Number(i.total)), currency: i.currency, due: i.due_date, state: i.pay, link: `/efactura/invoices/${i.id}` })), unpaidCount: unpaid.length, link: "/bank",
       };
     }
     case "data_checks": {

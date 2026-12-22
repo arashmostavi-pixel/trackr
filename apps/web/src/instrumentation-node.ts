@@ -8,6 +8,7 @@
  */
 export async function startTimers() {
   await efacturaTimer();
+  await bankTimer();
   if (process.env.REMINDER_TIMER === "off" || !process.env.SMTP_URL) return;
   const { runReminders } = await import("@trackr/domain/mail");
   const { db } = await import("@/lib/db");
@@ -47,5 +48,32 @@ async function efacturaTimer() {
     }
   };
   setTimeout(tick, 90_000);
+  setInterval(tick, 60 * 60_000).unref();
+}
+
+/**
+ * Live bank feeds: looks every hour between 06:00 and 23:00 Romanian time and brings each
+ * connection up to date if it was not tried in the last six hours, which keeps within the
+ * four background reads a day that banks allow. BANK_TIMER=off turns it off.
+ */
+async function bankTimer() {
+  if (process.env.BANK_TIMER === "off") return;
+  const { feedEnv, syncAllFeeds } = await import("@trackr/domain/bank-feed");
+  const env = feedEnv();
+  if (env.problem) console.error(`bank feed: ${env.problem}`);
+  if (!env.configured) return;
+  const { db } = await import("@/lib/db");
+  const tick = async () => {
+    const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Bucharest", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
+    if (hour < 6 || hour >= 23) return;
+    try {
+      const r = await syncAllFeeds(db());
+      if (r.added) console.log(`bank feed: ${r.added} new transactions`);
+      if (r.errors.length) console.error(`bank feed: ${r.errors.join("; ")}`);
+    } catch (err) {
+      console.error("bank feed:", err);
+    }
+  };
+  setTimeout(tick, 120_000);
   setInterval(tick, 60 * 60_000).unref();
 }

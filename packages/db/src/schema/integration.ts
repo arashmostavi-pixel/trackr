@@ -1,6 +1,7 @@
 import {
   boolean,
   date,
+  index,
   integer,
   jsonb,
   numeric,
@@ -113,15 +114,21 @@ export const bankAccount = pgTable(
     iban: text("iban").notNull(),
     bank: text("bank"),
     currency: text("currency").notNull().default("RON"),
+    /** From the live bank feed. */
+    balance: money("balance"),
+    balanceAt: timestamp("balance_at", { withTimezone: true }),
+    /** The bank connection that keeps this account up to date; none for accounts fed by statements. */
+    connectionId: uuid("connection_id"),
   },
   (t) => [
     orgUnique(t),
     unique().on(t.orgId, t.iban),
     orgFk("bank_account_legal_entity_fk", t, t.legalEntityId, legalEntity),
+    orgFk("bank_account_connection_fk", t, t.connectionId, connection),
   ],
 );
 
-/** Staging for PSD2 bank feeds. Empty in Phase 1. */
+/** Bank lines, from uploaded statements ("st:" external ids) and the live feed ("eb:"). */
 export const bankTransaction = pgTable(
   "bank_transaction",
   {
@@ -144,7 +151,21 @@ export const bankTransaction = pgTable(
     unique().on(t.orgId, t.bankAccountId, t.externalId),
     orgFk("bank_transaction_account_fk", t, t.bankAccountId, bankAccount),
     orgFk("bank_transaction_raw_fk", t, t.rawPayloadId, rawPayload),
+    index("bank_transaction_booked_idx").on(t.orgId, t.bankAccountId, t.bookedOn),
   ],
+);
+
+/** Payers and payees a person said to always set aside (own savings, salaries, loan instalments). */
+export const bankRule = pgTable(
+  "bank_rule",
+  {
+    ...orgCols(),
+    direction: text("direction").$type<"in" | "out">().notNull(),
+    /** banking.payerKey: an IBAN, or "name:" and the folded name. */
+    matchKey: text("match_key").notNull(),
+    label: text("label").notNull(),
+  },
+  (t) => [orgUnique(t), unique("bank_rule_uq").on(t.orgId, t.direction, t.matchKey)],
 );
 
 /** Staging for e-Factura invoices (UBL 2.1 / RO_CIUS). Empty in Phase 1. */
@@ -176,7 +197,7 @@ export const reconciliationMatch = pgTable(
     ...orgCols(),
     actualType: text("actual_type").$type<"bank_transaction" | "document" | "payment">().notNull(),
     actualId: uuid("actual_id").notNull(),
-    expectedType: text("expected_type").$type<"charge" | "expense" | "payment">().notNull(),
+    expectedType: text("expected_type").$type<"charge" | "expense" | "payment" | "einvoice_received">().notNull(),
     expectedId: uuid("expected_id").notNull(),
     amount: money("amount").notNull(),
     rule: text("rule").notNull(),
@@ -185,5 +206,5 @@ export const reconciliationMatch = pgTable(
     automatic: boolean("automatic").notNull().default(true),
     decidedBy: uuid("decided_by"),
   },
-  (t) => [unique().on(t.orgId, t.actualType, t.actualId, t.expectedType, t.expectedId)],
+  (t) => [unique().on(t.orgId, t.actualType, t.actualId, t.expectedType, t.expectedId), index("reconciliation_match_expected_idx").on(t.orgId, t.expectedType, t.expectedId)],
 );

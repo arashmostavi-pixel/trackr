@@ -1,5 +1,7 @@
 import { schema } from "@trackr/db";
+import { today } from "@trackr/domain";
 import { anafEnv, loadConnection, readEfacturaSettings } from "@trackr/domain/anaf";
+import { invoicePaid } from "@trackr/domain/bank";
 import { type CompanyFacts, COUNTIES, cuiDigits, isValidCui } from "@trackr/domain/efactura";
 import { and, isNull, sql } from "drizzle-orm";
 import { type Ctx, inOrg } from "./context";
@@ -67,22 +69,40 @@ export const COST_LINES = [
   ["other_opex", "Other costs", "Alte costuri"],
 ] as const;
 
+export type PayState = "paid" | "part" | "overdue" | "unpaid";
+export const PAY_LABEL: Record<PayState, { en: string; ro: string; tone: string }> = {
+  paid: { en: "Paid", ro: "Încasată", tone: "good" },
+  part: { en: "Part paid", ro: "Încasată parțial", tone: "warn" },
+  overdue: { en: "Overdue", ro: "Restantă", tone: "bad" },
+  unpaid: { en: "Not paid yet", ro: "Neîncasată", tone: "" },
+};
+/** Where an issued invoice stands with the tenant's money. Drafts, stornos and reversed invoices have none. */
+export function payState(i: { kind: string; number: string | null; status: string; dueDate: string | null; reversed?: boolean }, share: number | undefined): PayState | null {
+  if (i.kind !== "invoice" || !i.number || i.status === "cancelled" || i.reversed) return null;
+  if ((share ?? 0) >= 0.995) return "paid";
+  if (i.dueDate && i.dueDate < today()) return "overdue";
+  return (share ?? 0) > 0.005 ? "part" : "unpaid";
+}
+
 /** Issued invoices, newest first, with the tenant and company names. */
-export async function listInvoices(ctx: Pick<Ctx, "orgId" | "userId">, filter: { status?: string | null; month?: string | null }) {
+export async function listInvoices(ctx: Pick<Ctx, "orgId" | "userId">, filter: { status?: string | null; month?: string | null; unpaid?: boolean }) {
   return inOrg(ctx, async (tx) => {
     const r = await tx.execute<{
       id: string; number: string | null; kind: string; issue_date: string; due_date: string | null; deadline: string | null; status: string; currency: string;
-      net: string; vat: string; total: string; tenant_id: string; tenant: string; entity: string; b2c: boolean; errors: unknown; environment: string | null; [k: string]: unknown;
+      net: string; vat: string; total: string; tenant_id: string; tenant: string; entity: string; b2c: boolean; reversed: boolean; errors: unknown; environment: string | null; [k: string]: unknown;
     }>(sql`
       select i.id, i.number, i.kind, i.issue_date::text, i.due_date::text, i.deadline::text, i.status, i.currency, i.net, i.vat, i.total,
-             i.tenant_id, t.name as tenant, e.name as entity, i.b2c, i.anaf_errors as errors, i.environment
+             i.tenant_id, t.name as tenant, e.name as entity, i.b2c, i.anaf_errors as errors, i.environment,
+             exists (select 1 from einvoice st where st.corrects_id = i.id and st.deleted_at is null and st.status <> 'cancelled') as reversed
       from einvoice i join tenant t on t.id = i.tenant_id join legal_entity e on e.id = i.legal_entity_id
       where i.deleted_at is null
         ${filter.status ? sql`and i.status = ${filter.status}` : sql`and i.status <> 'cancelled'`}
         ${filter.month ? sql`and to_char(i.issue_date, 'YYYY-MM') = ${filter.month}` : sql``}
       order by case i.status when 'rejected' then 0 when 'issued' then 1 when 'draft' then 2 when 'sent' then 3 else 4 end, i.issue_date desc, i.number desc nulls first
       limit 500`);
-    return r.rows;
+    const paid = await invoicePaid(tx, r.rows.map((x) => x.id));
+    const rows = r.rows.map((x) => ({ ...x, pay: payState({ kind: x.kind, number: x.number, status: x.status, dueDate: x.due_date, reversed: x.reversed }, paid.get(x.id)) }));
+    return filter.unpaid ? rows.filter((x) => x.pay && x.pay !== "paid").sort((a, b) => (a.due_date ?? "9").localeCompare(b.due_date ?? "9")) : rows;
   });
 }
 

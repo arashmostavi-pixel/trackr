@@ -388,6 +388,15 @@ const LINE_NAMES: Record<CostLine, { code: string; ro: string; en: string; recov
   other_opex: { code: "OTH", ro: "Alte costuri", en: "Other costs", recoverable: false },
 };
 
+/** The organization's category for a cost line, created on first use. */
+export async function ensureCategory(tx: Tx, orgId: string, line: CostLine) {
+  const meta = LINE_NAMES[line];
+  const find = async () => (await tx.select().from(schema.expenseCategory).where(and(eq(schema.expenseCategory.pnlLine, line), isNull(schema.expenseCategory.deletedAt))))[0];
+  const hit = (await find()) ?? (await tx.insert(schema.expenseCategory).values({ orgId, code: meta.code, nameRo: meta.ro, nameEn: meta.en, pnlLine: line, defaultRecoverable: meta.recoverable }).onConflictDoNothing().returning())[0]
+    ?? (await tx.select().from(schema.expenseCategory).where(eq(schema.expenseCategory.code, meta.code)))[0];
+  return hit!;
+}
+
 /**
  * Books a received invoice as a cost of a property. Remembering the choice makes the supplier's
  * next invoices arrive with it, or book themselves when `autoBook` is on.
@@ -396,10 +405,7 @@ export async function bookReceived(tx: Tx, orgId: string, userId: string | null,
   const [r] = await tx.select().from(schema.einvoiceReceived).where(eq(schema.einvoiceReceived.id, id));
   if (!r) throw new Error("Invoice not found");
   if (r.status === "booked") return;
-  const meta = LINE_NAMES[o.costLine];
-  let [cat] = await tx.select().from(schema.expenseCategory).where(and(eq(schema.expenseCategory.pnlLine, o.costLine), isNull(schema.expenseCategory.deletedAt)));
-  if (!cat) [cat] = await tx.insert(schema.expenseCategory).values({ orgId, code: meta.code, nameRo: meta.ro, nameEn: meta.en, pnlLine: o.costLine, defaultRecoverable: meta.recoverable }).onConflictDoNothing().returning();
-  if (!cat) [cat] = await tx.select().from(schema.expenseCategory).where(eq(schema.expenseCategory.code, meta.code));
+  const cat = await ensureCategory(tx, orgId, o.costLine);
   let supplierId: string | null = null;
   if (r.supplierCui) {
     const [sup] = await tx.select().from(schema.supplier).where(and(sql`regexp_replace(upper(coalesce(${schema.supplier.taxId}, '')), '^RO', '') = ${r.supplierCui}`, isNull(schema.supplier.deletedAt)));
@@ -410,9 +416,9 @@ export async function bookReceived(tx: Tx, orgId: string, userId: string | null,
   const from = parsed?.period?.from ?? parsed?.lines?.find((l) => l.from)?.from ?? `${issue.slice(0, 7)}-01`;
   const to = parsed?.period?.to ?? parsed?.lines?.find((l) => l.to)?.to ?? addDays(`${addDays(`${issue.slice(0, 7)}-28`, 4).slice(0, 7)}-01`, -1);
   const [exp] = await tx.insert(schema.expense).values({
-    orgId, createdBy: userId, source: "efactura", externalId: `efactura:${r.messageId}`, propertyId: o.propertyId, supplierId, categoryId: cat!.id,
+    orgId, createdBy: userId, source: "efactura", externalId: `efactura:${r.messageId}`, propertyId: o.propertyId, supplierId, categoryId: cat.id,
     recoverable: o.recoverable, invoiceNo: r.number, invoiceDate: issue, serviceFrom: from, serviceTo: to < from ? from : to,
-    netAmount: r.net ?? "0", vatAmount: r.vat ?? "0", currency: r.currency ?? "RON", dueDate: r.dueDate,
+    netAmount: r.net ?? "0", vatAmount: r.vat ?? "0", currency: r.currency ?? "RON", dueDate: r.dueDate, paidOn: r.paidOn,
   }).onConflictDoNothing().returning({ id: schema.expense.id });
   await tx.update(schema.einvoiceReceived).set({ status: "booked", propertyId: o.propertyId, expenseIds: exp ? [exp.id] : [], bookedAt: new Date() }).where(eq(schema.einvoiceReceived.id, id));
   if (o.remember && r.supplierCui) {

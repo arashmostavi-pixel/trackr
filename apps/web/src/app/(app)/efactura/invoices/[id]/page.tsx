@@ -1,12 +1,13 @@
 import { today } from "@trackr/domain";
 import { companyWarnings, type CompanyFacts, totalsOf, workingDaysBetween } from "@trackr/domain/efactura";
+import { invoicePaid } from "@trackr/domain/bank";
 import { documentFor } from "@trackr/domain/efactura-jobs";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EfacturaNotices } from "@/components/efactura-head";
 import { TenantLink } from "@/components/tenant-link";
 import { inOrg, requireCtx } from "@/lib/context";
-import { efacturaState, STATUS_LABEL } from "@/lib/efactura";
+import { efacturaState, payState, STATUS_LABEL } from "@/lib/efactura";
 import { date, money, num } from "@/lib/format";
 import { sayer } from "@/lib/i18n";
 import { cancelDraftAction, issueAction, refreshAction, sendAction, stornoAction, updateDraftAction, validateAction } from "../../actions";
@@ -19,7 +20,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const { id } = await params;
   const sp = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const doc = await inOrg(ctx, (tx) => documentFor(tx, id));
+  const [doc, share] = await inOrg(ctx, async (tx) => [await documentFor(tx, id), (await invoicePaid(tx, [id])).get(id)] as const);
   if (!doc) notFound();
   const st = await efacturaState(ctx);
   const { row, inv, issues } = doc;
@@ -31,11 +32,13 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const left = row.deadline && ["issued", "rejected"].includes(row.status) ? workingDaysBetween(today(), row.deadline) : null;
   const facts = doc.tenant.anafProfile as CompanyFacts | null;
   const warnings = facts ? companyWarnings(facts) : [];
+  const pay = payState({ kind: row.kind, number: row.number, status: row.status, dueDate: row.dueDate }, share);
   const steps = [
     { key: "draft", en: "Checked", ro: "Verificată", done: issues.length === 0 },
     { key: "issued", en: "Numbered", ro: "Numerotată", done: !!row.number },
     { key: "sent", en: "Sent to SPV", ro: "Trimisă în SPV", done: !!row.uploadId },
     { key: "accepted", en: "Accepted by ANAF", ro: "Acceptată de ANAF", done: row.status === "accepted" },
+    ...(row.kind === "invoice" ? [{ key: "paid", en: pay === "part" ? "Part paid by tenant" : pay === "overdue" ? "Payment overdue" : "Paid by tenant", ro: pay === "part" ? "Încasată parțial" : pay === "overdue" ? "Plată restantă" : "Încasată de la chiriaș", done: pay === "paid" }] : []),
   ];
   const idField = <input type="hidden" name="id" value={row.id} />;
   const party = (title: string, p: typeof inv.seller, extra?: React.ReactNode) => (

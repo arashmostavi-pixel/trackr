@@ -77,6 +77,7 @@ export default async function ReceivedPage({ searchParams }: { searchParams: Pro
                 <header>
                   <div className="g-head">
                     {s && tab === "new" && <span className={`urg ${s.basis === "rule" ? "later" : s.basis === "address" ? "soon" : "now"}`}>{s.basis === "rule" ? say("Known supplier", "Furnizor cunoscut") : s.basis === "address" ? say("Address matched", "Adresă potrivită") : say("Needs a choice", "Necesită alegere")}</span>}
+                    {r.paidOn && <span className="badge good">{say(`Paid ${date(r.paidOn, L)}`, `Plătită ${date(r.paidOn, L)}`)}</span>}
                     {r.environment === "test" && <span className="badge">test</span>}
                   </div>
                   <h3>{r.supplierName ?? r.supplierCui ?? say("Unknown supplier", "Furnizor necunoscut")}</h3>

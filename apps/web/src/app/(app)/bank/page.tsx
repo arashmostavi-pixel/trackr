@@ -1,77 +1,86 @@
-import { sql } from "drizzle-orm";
-import { SheetBlock } from "@/components/sheet-block";
+import { readBankSettings } from "@trackr/domain/bank";
+import { listFeeds } from "@trackr/domain/bank-feed";
 import Link from "next/link";
-import { Icon } from "@/components/icons";
+import { Suspense } from "react";
+import { BankFeeds } from "@/components/bank-feeds";
+import { BankInbox } from "@/components/bank-inbox";
+import { SheetBlock } from "@/components/sheet-block";
+import { formatIban, listAccounts, readInbox } from "@/lib/bank";
 import { inOrg, requireCtx } from "@/lib/context";
+import { COST_LINES } from "@/lib/efactura";
 import { date, money } from "@/lib/format";
 import { sayer } from "@/lib/i18n";
-import { formatIban } from "@/lib/bank";
-import { addAccountAction } from "./actions";
+import { addAccountAction, saveBankSettingsAction } from "./actions";
 
-/** Bank accounts: upload statements, then match money received to rent with one click. */
+/** Every account in one place: what the bank brought, matched to rent and supplier invoices. */
 export default async function BankPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const ctx = await requireCtx();
-  const say = sayer(ctx.locale);
+  const L = ctx.locale;
+  const say = sayer(L);
   const sp = await searchParams;
-  const accounts = await inOrg(ctx, async (tx) =>
-    (await tx.execute<{ id: string; name: string | null; iban: string; bank: string | null; currency: string; lines: number; last: string | null; inflow: number; waiting: number }>(sql`
-      select a.id, a.name, a.iban, a.bank, a.currency,
-             count(b.id)::int as lines, max(b.booked_on)::text as last,
-             coalesce(sum(b.amount) filter (where b.amount > 0 and b.booked_on >= date_trunc('month', now())), 0)::float8 as inflow,
-             count(b.id) filter (where b.amount > 0 and not b.ignored and not exists (select 1 from payment p where p.bank_transaction_id = b.id and p.deleted_at is null))::int as waiting
-      from bank_account a left join bank_transaction b on b.bank_account_id = a.id and b.deleted_at is null
-      where a.deleted_at is null group by a.id order by a.name nulls last, a.iban`)).rows,
+  const { accounts, inbox, feeds, settings } = await inOrg(ctx, async (tx) => ({
+    accounts: await listAccounts(tx), inbox: await readInbox(tx, ctx.orgId, L), feeds: await listFeeds(tx), settings: await readBankSettings(tx),
+  }));
+  const hasLines = accounts.some((a) => a.last);
+  // Connections come first only while they need something: none yet, just connected, failing or about to end.
+  const feedsFirst = !hasLines || typeof sp.connected === "string" || feeds.some((f) => f.status === "error" || f.lastError || f.daysLeft <= 14 || !f.lastTryAt);
+  const connections = (
+    <Suspense fallback={<div className="bk-feeds"><div className="bk-feed muted small">{say("Loading connections…", "Se încarcă conexiunile…")}</div></div>}>
+      <BankFeeds feeds={feeds} locale={L} canAdmin={ctx.canAdmin} canWrite={ctx.canWrite} />
+    </Suspense>
   );
-
   return (
     <>
       <div className="page-head">
         <div className="grow">
-          <h1>{say("Bank accounts", "Conturi bancare")}</h1>
-          <p>{say("Upload the statement from internet banking. Trackr reads who paid and suggests which rent each payment covers; you confirm with one click and collections update by themselves.", "Încarcă extrasul din internet banking. Trackr vede cine a plătit și propune ce chirie acoperă fiecare plată; confirmi cu un clic și încasările se actualizează singure.")}</p>
+          <h1>{say("Bank", "Bancă")}</h1>
+          <p>{say("Money in is matched to rent, money out to supplier invoices. You confirm; collections, invoices and costs update.", "Încasările se potrivesc cu chiriile, plățile cu facturile furnizorilor. Tu confirmi; încasările, facturile și costurile se actualizează.")}</p>
         </div>
-        <SheetBlock org={ctx.orgName} sheet={say("Bank accounts", "Conturi bancare")} locale={ctx.locale} />
+        <SheetBlock org={ctx.orgName} sheet={say("Bank", "Bancă")} locale={L} />
       </div>
       {typeof sp.error === "string" && <div className="notice err" role="alert">{sp.error}</div>}
+      {typeof sp.connected === "string" && <div className="notice ok" role="status">{say("Bank connected. The first update brings up to a year of transactions.", "Bancă conectată. Prima actualizare aduce tranzacții din ultimul an.")}</div>}
+      {sp.disconnected && <div className="notice ok" role="status">{say("Bank disconnected. Its transactions stay in Trackr.", "Bancă deconectată. Tranzacțiile rămân în Trackr.")}</div>}
+      {sp.saved && <div className="notice ok" role="status">{say("Saved.", "Salvat.")}{Number(sp.booked) > 0 ? ` ${say(`${sp.booked} certain matches were booked.`, `${sp.booked} potriviri certe au fost înregistrate.`)}` : ""}</div>}
 
-      <div className="preview" style={{ marginBottom: 14 }}>
-        <Icon name="bank" size={22} />
-        <div><b>{say("Coming next: automatic bank connection", "În curând: conectare automată la bancă")}</b><div className="small">{say("With your approval through open banking, statements will arrive every morning with no files to upload. Until then, upload the Excel or CSV statement from internet banking.", "Cu acordul tău, prin open banking, extrasele vor veni în fiecare dimineață fără fișiere de încărcat. Până atunci, încarcă extrasul Excel sau CSV din internet banking.")}</div></div>
-      </div>
-
-      {accounts.length === 0 ? (
-        <div className="empty">
-          <h3>{say("No bank accounts yet", "Niciun cont bancar încă")}</h3>
-          <p>{say("Add the account where tenants pay rent. You only need its IBAN.", "Adaugă contul în care chiriașii plătesc chiria. Ai nevoie doar de IBAN.")}</p>
-        </div>
-      ) : (
-        <div className="grid g3" style={{ marginBottom: 14 }}>
+      {accounts.length > 0 && (
+        <div className="bk-accounts">
           {accounts.map((a) => (
-            <Link key={a.id} href={`/bank/${a.id}`} className="card" style={{ display: "block" }}>
-              <header><h3>{a.name ?? a.bank ?? say("Account", "Cont")}</h3><span className="badge">{a.currency}</span></header>
-              <div className="muted small" style={{ fontFamily: "var(--mono)" }}>{formatIban(a.iban)}</div>
-              <div className="muted small">{a.bank ?? ""}</div>
-              <dl className="facts" style={{ marginTop: 12 }}>
-                <div><dt>{say("In this month", "Încasat luna aceasta")}</dt><dd>{money(a.inflow, a.currency, ctx.locale)}</dd></div>
-                <div><dt>{say("To check", "De verificat")}</dt><dd>{a.waiting > 0 ? <span className="badge warn">{a.waiting}</span> : <span className="badge good">0</span>}</dd></div>
-                <div><dt>{say("Latest line", "Ultima tranzacție")}</dt><dd>{a.last ? date(a.last, ctx.locale) : say("No statement yet", "Fără extras")}</dd></div>
-              </dl>
+            <Link key={a.id} href={`/bank/${a.id}`} className="bk-account">
+              <span className="bk-account-h"><b>{a.name ?? a.bank ?? say("Account", "Cont")}</b>{a.live && <span className="badge good">{say("Live", "Live")}</span>}</span>
+              <span className="bk-iban">{formatIban(a.iban)}</span>
+              <span className="bk-bal">{a.balance != null ? money(a.balance, a.currency, L, { compact: false, digits: 2 }) : a.last ? `+${money(a.inflow, a.currency, L)}` : say("Upload a statement", "Încarcă un extras")}</span>
+              <span className="muted small">{a.balance != null ? say("balance", "sold") : a.last ? say("received this month", "încasat luna aceasta") : ""}{a.last ? ` · ${say("latest line", "ultima linie")} ${date(a.last, L)}` : ""}</span>
             </Link>
           ))}
         </div>
       )}
 
-      {ctx.canWrite && (
-        <form action={addAccountAction} className="card" style={{ maxWidth: 720 }}>
-          <header><h3>{say("Add a bank account", "Adaugă un cont bancar")}</h3></header>
-          <div className="form-grid">
-            <label className="field"><span>IBAN</span><input type="text" name="iban" required placeholder="RO49 AAAA 1B31 0075 9384 0000" /></label>
-            <label className="field"><span>{say("Name (optional)", "Denumire (opțional)")}</span><input type="text" name="name" placeholder={say("For example Rent account BT", "De exemplu Cont chirii BT")} /></label>
-            <label className="field"><span>{say("Currency", "Valuta")}</span><select name="currency" defaultValue="RON"><option>RON</option><option>EUR</option></select></label>
-          </div>
-          <p className="muted small" style={{ marginTop: 0 }}>{say("The bank is recognised from the IBAN. Only the account details are stored, never card data or passwords.", "Banca este recunoscută din IBAN. Se păstrează doar datele contului, niciodată date de card sau parole.")}</p>
-          <button className="btn primary" type="submit">{say("Add account", "Adaugă contul")}</button>
+      {feedsFirst && connections}
+
+      {hasLines && <BankInbox {...inbox} locale={L} canWrite={ctx.canWrite} showAccount={accounts.length > 1} costLines={COST_LINES.map(([key, en, ro]) => ({ key, label: L === "ro" ? ro : en }))} />}
+
+      {!feedsFirst && <div style={{ marginTop: 18 }}>{connections}</div>}
+
+      {ctx.canAdmin && hasLines && (
+        <form action={saveBankSettingsAction} className="bk-setting">
+          <label className="check"><input type="checkbox" name="autoConfirm" defaultChecked={settings.autoConfirm} /> <span><b>{say("Book certain matches without asking", "Înregistrează potrivirile certe fără să întrebe")}</b><small>{say("Only when an invoice number, a known account or a tax ID proves who it is and the amount is exact. Each one can be undone from the account's transactions.", "Doar când un număr de factură, un cont cunoscut sau un CUI dovedește cine este, iar suma este exactă. Fiecare poate fi anulată din tranzacțiile contului.")}</small></span></label>
+          <button className="btn sm" type="submit">{say("Save", "Salvează")}</button>
         </form>
+      )}
+
+      {ctx.canWrite && (
+        <details className="more" open={accounts.length === 0} style={{ marginTop: 14 }}>
+          <summary>{say("Add an account by IBAN and upload statements", "Adaugă un cont după IBAN și încarcă extrase")}</summary>
+          <form action={addAccountAction} className="card" style={{ maxWidth: 720, marginTop: 6 }}>
+            <div className="form-grid">
+              <label className="field"><span>IBAN</span><input type="text" name="iban" required placeholder="RO49 AAAA 1B31 0075 9384 0000" /></label>
+              <label className="field"><span>{say("Name (optional)", "Denumire (opțional)")}</span><input type="text" name="name" placeholder={say("For example Rent account BT", "De exemplu Cont chirii BT")} /></label>
+              <label className="field"><span>{say("Currency", "Valuta")}</span><select name="currency" defaultValue="RON"><option>RON</option><option>EUR</option></select></label>
+            </div>
+            <button className="btn primary" type="submit">{say("Add account", "Adaugă contul")}</button>
+          </form>
+        </details>
       )}
     </>
   );

@@ -5,7 +5,7 @@ import { SelectAll } from "@/components/client-bits";
 import { EfacturaHead, EfacturaNotices } from "@/components/efactura-head";
 import { TenantLink } from "@/components/tenant-link";
 import { requireCtx } from "@/lib/context";
-import { efacturaState, listInvoices, STATUS_LABEL } from "@/lib/efactura";
+import { efacturaState, listInvoices, PAY_LABEL, STATUS_LABEL } from "@/lib/efactura";
 import { date, money } from "@/lib/format";
 import { sayer } from "@/lib/i18n";
 import { cancelDraftAction, issueAction, refreshAction, sendAction } from "../actions";
@@ -20,7 +20,8 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const status = FILTERS.find((f) => f && f === sp.status) ?? null;
   const st = await efacturaState(ctx);
-  const rows = await listInvoices(ctx, { status });
+  const unpaid = sp.status === "unpaid";
+  const rows = await listInvoices(ctx, { status, unpaid });
   const now = today();
   const connected = !!st.connection?.hasTokens && st.connection.status !== "paused";
   const count = (k: keyof typeof st.issued) => st.issued[k];
@@ -38,10 +39,11 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       <EfacturaNotices sp={sp} locale={L} />
       <div className="kind-seg noprint" role="group" aria-label={say("Status", "Stare")}>
         {FILTERS.map((f) => (
-          <Link key={f || "all"} href={f ? `/efactura/invoices?status=${f}` : "/efactura/invoices"} className={(status ?? "") === f ? "on" : undefined}>
+          <Link key={f || "all"} href={f ? `/efactura/invoices?status=${f}` : "/efactura/invoices"} className={!unpaid && (status ?? "") === f ? "on" : undefined}>
             {f ? STATUS_LABEL[f]![L] : say("All open", "Toate deschise")}{f && f !== "cancelled" && count(f as keyof typeof st.issued) ? ` ${count(f as keyof typeof st.issued)}` : ""}
           </Link>
         ))}
+        <Link href="/efactura/invoices?status=unpaid" className={unpaid ? "on" : undefined}>{say("To be paid", "De încasat")}</Link>
       </div>
       {rows.length === 0 ? (
         <div className="notice">{say("No invoices here. Prepare a month's invoices from the e-Factura overview.", "Nicio factură aici. Pregătiți facturile unei luni din pagina e-Factura.")} <Link className="link" href="/efactura">{say("Open the overview", "Deschide pagina")}</Link></div>
@@ -52,7 +54,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
               <tr>
                 <th>{ctx.canWrite && <SelectAll label={say("Select all", "Selectează tot")} />}</th>
                 <th>{say("Invoice", "Factura")}</th><th>{say("Tenant", "Chiriaș")}</th><th>{say("Company", "Companie")}</th>
-                <th>{say("Date", "Data")}</th><th>{say("Status", "Stare")}</th><th>{say("To ANAF by", "La ANAF până la")}</th><th className="num">Total</th>
+                <th>{say("Date", "Data")}</th><th>{say("Status", "Stare")}</th><th>{say("Payment", "Încasare")}</th><th>{say("To ANAF by", "La ANAF până la")}</th><th className="num">Total</th>
               </tr>
             </thead>
             <tbody>
@@ -76,6 +78,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                       {r.environment === "test" && r.status !== "draft" && <span className="muted small"> test</span>}
                       {errs[0] && <div className="muted small ef-err" title={errs.join("\n")}>{errs[0].slice(0, 80)}</div>}
                     </td>
+                    <td data-label={say("Payment", "Încasare")}>{r.pay ? <><span className={`badge ${PAY_LABEL[r.pay].tone}`}>{PAY_LABEL[r.pay][L]}</span>{r.pay !== "paid" && r.due_date && <div className="muted small nowrap">{say("due", "scadentă")} {date(r.due_date, L)}</div>}</> : <span className="muted">–</span>}</td>
                     <td data-label={say("To ANAF by", "La ANAF până la")} className={left != null && left <= 1 ? "neg nowrap" : "nowrap"}>{left != null ? <>{date(r.deadline, L)} <span className="muted small">({left < 0 ? say("late", "depășit") : say(`${left} days`, `${left} zile`)})</span></> : "–"}</td>
                     <td data-label="Total" className="num">{money(Number(r.total), r.currency, L)}</td>
                   </tr>

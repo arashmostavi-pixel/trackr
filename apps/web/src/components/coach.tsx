@@ -14,14 +14,14 @@ interface Brief { text: string; href: string | null; tone: "bad" | "warn" | "goo
 const say = (l: Locale) => (en: string, ro: string) => (l === "ro" ? ro : en);
 
 const TOOL = {
-  en: { portfolio_summary: "portfolio figures", property_detail: "the property", monthly_pnl: "income and costs", find: "names", tenants: "tenants", tenant_detail: "the tenant", arrears: "late rent", lease_events: "lease ends", vacant_units: "empty units", insights: "insights", risk_overview: "risks", loans: "loans", scenario: "the scenario", risk_factors: "risk factors", liquidity: "the cash forecast", performance: "returns", optimisation: "optimisation", data_checks: "data checks", efactura: "e-Factura" },
-  ro: { portfolio_summary: "cifrele portofoliului", property_detail: "proprietatea", monthly_pnl: "veniturile și costurile", find: "numele", tenants: "chiriașii", tenant_detail: "chiriașul", arrears: "restanțele", lease_events: "expirările", vacant_units: "spațiile libere", insights: "recomandările", risk_overview: "riscurile", loans: "creditele", scenario: "scenariul", risk_factors: "factorii de risc", liquidity: "prognoza de numerar", performance: "randamentele", optimisation: "optimizarea", data_checks: "verificarea datelor", efactura: "e-Factura" },
+  en: { portfolio_summary: "portfolio figures", property_detail: "the property", monthly_pnl: "income and costs", find: "names", tenants: "tenants", tenant_detail: "the tenant", arrears: "late rent", lease_events: "lease ends", vacant_units: "empty units", insights: "insights", risk_overview: "risks", loans: "loans", scenario: "the scenario", risk_factors: "risk factors", liquidity: "the cash forecast", performance: "returns", optimisation: "optimisation", data_checks: "data checks", efactura: "e-Factura", bank: "bank matching" },
+  ro: { portfolio_summary: "cifrele portofoliului", property_detail: "proprietatea", monthly_pnl: "veniturile și costurile", find: "numele", tenants: "chiriașii", tenant_detail: "chiriașul", arrears: "restanțele", lease_events: "expirările", vacant_units: "spațiile libere", insights: "recomandările", risk_overview: "riscurile", loans: "creditele", scenario: "scenariul", risk_factors: "factorii de risc", liquidity: "prognoza de numerar", performance: "randamentele", optimisation: "optimizarea", data_checks: "verificarea datelor", efactura: "e-Factura", bank: "banca" },
 } as const;
 /** Where each tool's figures live in the app, so a source can be checked in one click. */
 const TOOL_PAGE: Record<string, string> = {
   portfolio_summary: "/", monthly_pnl: "/analysis/attribution", tenants: "/tenants", arrears: "/collections", lease_events: "/risk",
   vacant_units: "/properties", insights: "/insights", risk_overview: "/risk", loans: "/debt", scenario: "/analysis/stress",
-  risk_factors: "/analysis/factors", liquidity: "/analysis/liquidity", performance: "/analysis/attribution", optimisation: "/analysis/optimize", data_checks: "/reports", efactura: "/efactura",
+  risk_factors: "/analysis/factors", liquidity: "/analysis/liquidity", performance: "/analysis/attribution", optimisation: "/analysis/optimize", data_checks: "/reports", efactura: "/efactura", bank: "/bank",
 };
 
 /** Questions to start from, for the page the user is on. */

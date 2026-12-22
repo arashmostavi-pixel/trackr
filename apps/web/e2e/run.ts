@@ -16,6 +16,8 @@ import { DEMO_ORG_ID } from "@trackr/db/seed";
 import { hashPassword } from "better-auth/crypto";
 import ExcelJS from "exceljs";
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright-core";
+import { issueInvoice } from "@trackr/domain/efactura-jobs";
+import { startFakeBank } from "./fake-bank";
 import { startFakeAnaf } from "./fake-anaf";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
@@ -168,6 +170,7 @@ async function main() {
   if (PASSWORD.length < 12) throw new Error("DEMO_PASSWORD is not set");
   const fakeAi = startFakeAi();
   const fakeAnaf = /localhost:3998/.test(process.env.ANAF_API_URL ?? "") ? startFakeAnaf(3998) : null;
+  const fakeBank = /localhost:3997/.test(process.env.ENABLEBANKING_API_URL ?? "") ? startFakeBank(3997, process.env.ENABLEBANKING_KEY_FILE!) : null;
   mkdirSync(SHOTS, { recursive: true });
   const users = await createUsers();
   const browser = await chromium.launch({ channel: process.env.E2E_CHANNEL ?? "chrome", args: ["--no-sandbox"] });
@@ -733,17 +736,24 @@ async function main() {
         order by t.id, c.due_date limit 2`)).rows,
     ).finally(() => fxDb.pool.end());
     assert.equal(due.length, 2, "two tenants with unpaid rent");
+    const openAdd = async () => {
+      const box = page.locator("details.more", { hasText: "Add an account" });
+      await box.locator("summary").waitFor();
+      await box.evaluate((e) => { (e as HTMLDetailsElement).open = true; });
+    };
     await page.goto(`${BASE}/bank`);
-    if ((await page.locator(`a.card:has-text('RO49 AAAA')`).count()) === 0) {
+    if ((await page.locator(`a.bk-account:has-text('RO49 AAAA')`).count()) === 0) {
+      await openAdd();
       await page.fill('input[name="iban"]', "RO49 AAAA 1B31 0075 9384 0001");
       await page.click('button:has-text("Add account")');
       await page.waitForSelector("text=This IBAN is not valid");
+      await openAdd();
       await page.fill('input[name="iban"]', iban);
       await page.fill('input[name="name"]', "E2E rent account");
       await page.click('button:has-text("Add account")');
       await page.waitForURL(/\/bank\/[0-9a-f-]{36}\?added=1/);
     } else {
-      await page.click(`a.card:has-text('RO49 AAAA')`);
+      await page.click(`a.bk-account:has-text('RO49 AAAA')`);
       await page.waitForURL(/\/bank\/[0-9a-f-]{36}/);
     }
     const accountUrl = page.url().split("?")[0]!;
@@ -764,14 +774,92 @@ async function main() {
     await page.click(".notice.ok a.link");
     await page.waitForURL(new RegExp(accountUrl));
     await page.screenshot({ path: join(SHOTS, "bank.png"), fullPage: true });
-    assert.ok((await page.locator(`tr:has-text('${stamp}') .badge:has-text('Sure')`).count()) >= 2, "both receipts matched with confidence");
-    await page.click('button:has-text("Confirm all sure matches")');
-    await page.waitForURL(/matched=/);
-    assert.ok(Number(new URL(page.url()).searchParams.get("matched")) >= 2);
-    assert.equal(await page.locator(`tr:has-text('${stamp}')`).count(), 0, "matched receipts leave the to-check list");
+    assert.equal(await page.locator(`.bk-group.ready li:has-text('${stamp}')`).count(), 2, "both receipts matched with confidence");
+    await page.click(".bk-all");
+    await page.waitForSelector(".bk-toast:has-text('matches confirmed')");
+    await page.waitForFunction((x) => ![...document.querySelectorAll("li[data-row]")].some((e) => e.textContent?.includes(`Plata chirie ${x}`)), stamp);
     await page.goto(`${accountUrl}?tab=all`);
     assert.equal(await page.locator(`tr:has-text('Plata chirie ${stamp}') .badge:has-text('Rent')`).count(), 2);
-    step("a bank statement imports; receipts are matched to unpaid rent by tax ID and amount and confirmed in one click");
+    step("a bank statement imports; receipts are matched to unpaid rent and confirmed in one click");
+
+    if (fakeBank) {
+      const on = new Date().toISOString().slice(0, 10);
+      // An issued invoice, and the supplier invoice booked above.
+      const liveDb = createDb(databaseUrl("app"));
+      const live = await withOrg(liveDb.db, { orgId: DEMO_ORG_ID, userId: null }, async (tx) => {
+        let made: { id: string; number: string; total: number; tenant: string } | null = null;
+        for (const d of (await tx.execute<{ id: string }>(sql`select id from einvoice where status = 'draft' and deleted_at is null and currency = 'RON' and total > 100 order by total limit 20`)).rows) {
+          const r = await issueInvoice(tx, DEMO_ORG_ID, d.id).catch(() => null);
+          if (!r) continue;
+          const [i] = (await tx.execute<{ id: string; number: string | null; total: number; tenant: string }>(sql`select i.id, i.number, i.total::float8, t.name as tenant from einvoice i join tenant t on t.id = i.tenant_id where i.id = ${d.id}::uuid and i.number is not null`)).rows;
+          if (i?.number) { made = { ...i, number: i.number }; break; }
+        }
+        const [bill] = (await tx.execute<{ id: string; number: string; total: number }>(sql`select id, number, total::float8 from einvoice_received where status = 'booked' order by created_at limit 1`)).rows;
+        return { invoice: made!, bill: bill! };
+      });
+      assert.ok(live.invoice && live.bill, "an issued invoice and a booked supplier invoice");
+      const spaced = live.invoice.number.replace(/^([A-Z]+)0*/, "$1 ");
+      fakeBank.txs = [
+        { ref: "BT1", on, amount: live.invoice.total, currency: "RON", name: "PLATITOR NECUNOSCUT SRL", iban: "RO09BCYP0000001234567890", text: `c/v factura ${spaced}` },
+        { ref: "BT2", on, amount: -live.bill.total, currency: "RON", name: "ENERGIE EXEMPLU SA", iban: null, text: `plata ${live.bill.number}` },
+        { ref: "BT3", on, amount: -5000, currency: "RON", name: "Cont propriu", iban, text: "transfer intre conturi" },
+        { ref: "BT4", on, amount: -7.5, currency: "RON", name: null, iban: null, text: "Comision plata interbancara" },
+        { ref: "BT5", on, amount: -321.09, currency: "RON", name: "Instalatii Exemplu SRL", iban: null, text: "reparatie" },
+      ];
+      await page.goto(`${BASE}/bank`);
+      await page.selectOption('select[name="bank"]', "Banca Transilvania");
+      await page.click(".bk-feed.add button:has-text('Connect')");
+      await page.waitForURL(/connected=1/);
+      await page.waitForSelector(".bk-feed:has-text('5 new transactions')", { timeout: 30_000 });
+      await page.waitForSelector(".bk-account:has-text('184,250.75')");
+      assert.ok(fakeBank.calls.some((c) => c.path.endsWith("/transactions")), "transactions fetched");
+      await withOrg(liveDb.db, { orgId: DEMO_ORG_ID, userId: null }, async (tx) => {
+        const r = (await tx.execute<{ n: number }>(sql`select count(*)::int as n from connection_secret where ciphertext like 'v1.%' and deleted_at is null`)).rows;
+        assert.ok(r[0]!.n >= 1, "the bank session is stored encrypted");
+      });
+      step("a bank connects through its own approval page and its transactions and balance arrive");
+      const paidRow = page.locator(".bk-group.ready li", { hasText: "PLATITOR NECUNOSCUT" });
+      assert.match(await paidRow.innerText(), new RegExp(`${live.invoice.number}[\\s\\S]*Invoice number in the details`));
+      const billRow = page.locator(".bk-group.ready li", { hasText: "ENERGIE EXEMPLU SA" });
+      assert.match(await billRow.innerText(), new RegExp(live.bill.number));
+      await page.screenshot({ path: join(SHOTS, "bank-live.png"), fullPage: true });
+      await page.click(".bk-all");
+      await page.waitForSelector(".bk-toast:has-text('confirmed')");
+      await page.goto(`${BASE}/efactura/invoices/${live.invoice.id}`);
+      await page.waitForSelector(".ef-track li.done:has-text('Paid by tenant')");
+      await page.goto(`${BASE}/efactura/received?tab=booked`);
+      await page.waitForSelector("article.ef-rec .badge:has-text('Paid')");
+      step("a receipt that quotes an invoice marks it paid; a payment out marks the supplier invoice paid");
+      await page.goto(`${BASE}/bank`);
+      const aside = page.locator("details.bk-group", { hasText: "set aside automatically" });
+      await aside.locator("summary").click();
+      assert.ok(await aside.locator("li:has-text('Transfer between your own accounts')").count(), "own transfer recognised");
+      assert.ok((await aside.locator("li:has-text('Bank fee')").count()) >= 1, "bank fee recognised");
+      const other = page.locator("details.bk-group", { hasText: /other payments? out/ });
+      if (!(await other.evaluate((e) => (e as HTMLDetailsElement).open))) await other.locator("summary").click();
+      const cost = other.locator("li", { hasText: "Instalatii Exemplu" });
+      await cost.locator("button:has-text('Choose')").click();
+      await cost.locator('select[name="p"]').selectOption({ index: 1 });
+      await cost.locator('select[name="c"]').selectOption("maintenance");
+      await cost.locator("button:has-text('Book as a cost')").click();
+      await page.waitForSelector(".bk-toast:has-text('Booked as a cost')");
+      await page.click(".bk-toast button:has-text('Undo')");
+      await page.waitForSelector(".bk-toast:has-text('Undone')");
+      await page.waitForFunction(() => [...document.querySelectorAll("li[data-row]")].some((e) => e.textContent?.includes("Instalatii Exemplu")));
+      step("a payment without an invoice is booked as a cost in place, and undone");
+      await page.locator(".bk-feed button:has-text('Refresh now')").click();
+      await page.waitForSelector(".bk-feed:has-text('Up to date')");
+      fakeBank.expired = true;
+      await page.locator(".bk-feed button:has-text('Refresh now')").click();
+      await page.waitForSelector(".bk-feed:has-text('approval has ended') a:has-text('Renew approval')");
+      fakeBank.expired = false;
+      await page.click("a:has-text('Renew approval')");
+      await page.waitForURL(/connected=1/);
+      await page.waitForSelector(".bk-feed:has-text('Up to date')", { timeout: 30_000 });
+      assert.equal(await page.locator(".bk-feed:not(.add)").count(), 1, "renewing replaces the old approval");
+      step("a refresh adds nothing twice; an ended approval says so and is renewed");
+      await liveDb.pool.end();
+    }
 
     console.log("development");
     await page.goto(`${BASE}/development`);
@@ -1003,7 +1091,7 @@ async function main() {
     await o.waitForSelector("text=No loans yet");
     assert.equal((await o.request.get(fileUrl)).status(), 404, "another organization cannot open the contract");
     await o.goto(`${BASE}/bank`);
-    assert.equal(await o.locator("a.card").count(), 0);
+    assert.equal(await o.locator("a.bk-account, li[data-row]").count(), 0);
     await o.goto(`${BASE}/efactura/invoices`);
     await o.waitForSelector("text=No invoices here");
     step("a new organization starts empty and sees nothing of the demo organization");
@@ -1011,6 +1099,7 @@ async function main() {
 
     fakeAi?.close();
     fakeAnaf?.close();
+    fakeBank?.close();
     assert.deepEqual(errors, [], "no browser errors");
     step("no JavaScript errors in the browser");
     console.log(`\nall end-to-end checks passed; screenshots in ${SHOTS}`);

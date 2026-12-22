@@ -5,3 +5,4 @@ export * from "./rentroll";
 export * from "./apply";
 export * from "./templates";
 export * from "./sale-stage";
+export * from "./bank-doubles";

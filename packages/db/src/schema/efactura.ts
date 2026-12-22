@@ -98,6 +98,8 @@ export const einvoiceReceived = pgTable(
     propertyId: uuid("property_id"),
     expenseIds: uuid("expense_ids").array().notNull().default([]),
     bookedAt: timestamp("booked_at", { withTimezone: true }),
+    /** Day the bank payment that settled it was booked. */
+    paidOn: date("paid_on"),
     xmlBlobId: uuid("xml_blob_id"),
     signedBlobId: uuid("signed_blob_id"),
   },

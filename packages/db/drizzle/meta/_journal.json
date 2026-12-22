@@ -78,6 +78,13 @@
       "when": 1797621934684,
       "tag": "0010_efactura",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797960285893,
+      "tag": "0011_bank_feed",
+      "breakpoints": true
     }
   ]
 }

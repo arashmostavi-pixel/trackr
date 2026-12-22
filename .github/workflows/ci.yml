@@ -48,6 +48,12 @@ jobs:
       ANAF_PUBLIC_URL: http://localhost:3998
       EFACTURA_TIMER: "off"
       SKIP_EFACTURA: 1
+      # The live bank feed talks to a stand-in for Enable Banking, with a key made below.
+      ENABLEBANKING_APP_ID: e2e
+      ENABLEBANKING_KEY_FILE: /tmp/bank-key.pem
+      ENABLEBANKING_API_URL: http://localhost:3997
+      BANK_TIMER: "off"
+      SKIP_BANK: 1
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -56,6 +62,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out /tmp/bank-key.pem
       - run: pnpm typecheck
       - run: pnpm db:migrate
       - run: pnpm test
