@@ -40,7 +40,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
       </div>
       {typeof sp.error === "string" && <div className="notice err" role="alert">{sp.error}</div>}
       {typeof sp.connected === "string" && <div className="notice ok" role="status">{say("Bank connected. The first update brings up to a year of transactions.", "Bancă conectată. Prima actualizare aduce tranzacții din ultimul an.")}</div>}
-      {sp.disconnected && <div className="notice ok" role="status">{say("Bank disconnected. Its transactions stay in Trackr.", "Bancă deconectată. Tranzacțiile rămân în Trackr.")}</div>}
+      {sp.disconnected && <div className="notice ok" role="status">{say("Bank disconnected. Its transactions stay in Nerva.", "Bancă deconectată. Tranzacțiile rămân în Nerva.")}</div>}
       {sp.saved && <div className="notice ok" role="status">{say("Saved.", "Salvat.")}{Number(sp.booked) > 0 ? ` ${say(`${sp.booked} certain matches were booked.`, `${sp.booked} potriviri certe au fost înregistrate.`)}` : ""}</div>}
 
       {accounts.length > 0 && (

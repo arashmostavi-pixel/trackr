@@ -33,13 +33,13 @@ export default async function RiskSettingsPage({ searchParams }: { searchParams:
         <div>
           <h1>{say("Targets and assumptions", "Ținte și ipoteze")}</h1>
           <p>{say(
-            "Lender limits come from your loan agreements: going over one is a breach and shows in red. Targets are your own comfort levels: past a target, an item is marked for review, never as a breach. The leasing assumptions set the expected loss and the renewal plan. Trackr's defaults follow common valuation practice; change them to your own experience.",
-            "Limitele creditorilor vin din contractele de credit: depășirea uneia este o încălcare și apare în roșu. Țintele sunt pragurile tale de confort: peste o țintă, un punct este marcat de revăzut, niciodată ca încălcare. Ipotezele de închiriere stabilesc pierderea așteptată și planul de reînnoiri. Valorile implicite Trackr urmează practica obișnuită de evaluare; schimbă-le după experiența ta.",
+            "Lender limits come from your loan agreements: going over one is a breach and shows in red. Targets are your own comfort levels: past a target, an item is marked for review, never as a breach. The leasing assumptions set the expected loss and the renewal plan. Nerva's defaults follow common valuation practice; change them to your own experience.",
+            "Limitele creditorilor vin din contractele de credit: depășirea uneia este o încălcare și apare în roșu. Țintele sunt pragurile tale de confort: peste o țintă, un punct este marcat de revăzut, niciodată ca încălcare. Ipotezele de închiriere stabilesc pierderea așteptată și planul de reînnoiri. Valorile implicite Nerva urmează practica obișnuită de evaluare; schimbă-le după experiența ta.",
           )}</p>
         </div>
       </div>
       {sp.saved && <div className="notice ok" role="status">{say("Saved. The Risks tab now uses these values.", "Salvat. Tabul Riscuri folosește acum aceste valori.")}</div>}
-      {sp.reset && <div className="notice ok" role="status">{say("Back to Trackr's defaults.", "Revenit la valorile implicite Trackr.")}</div>}
+      {sp.reset && <div className="notice ok" role="status">{say("Back to Nerva's defaults.", "Revenit la valorile implicite Nerva.")}</div>}
       {!can && <div className="notice" role="note">{say("Only an owner or asset manager can change these.", "Doar un proprietar sau administrator de active le poate schimba.")}</div>}
 
       <form action={saveRiskSettingsAction}>
@@ -150,7 +150,7 @@ export default async function RiskSettingsPage({ searchParams }: { searchParams:
       </form>
       {can && (
         <form action={resetRiskSettingsAction} style={{ marginTop: 12 }}>
-          <button className="btn" type="submit">{say("Reset to Trackr's defaults", "Revino la valorile implicite Trackr")}</button>
+          <button className="btn" type="submit">{say("Reset to Nerva's defaults", "Revino la valorile implicite Nerva")}</button>
         </form>
       )}
     </>

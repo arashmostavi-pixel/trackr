@@ -24,7 +24,7 @@ export function AnalysisHead({ tab, locale, title, lede, properties, propertyId,
     { key: "attribution", href: "/analysis/attribution", label: say("Performance", "Performanță") },
     { key: "debt", href: "/analysis/debt", label: say("Debt", "Datorie") },
     { key: "optimize", href: "/analysis/optimize", label: say("Optimisation", "Optimizare") },
-    { key: "ask", href: "/analysis/ask", label: say("Ask Trackr", "Întreabă Trackr") },
+    { key: "ask", href: "/analysis/ask", label: say("Ask Nerva", "Întreabă Nerva") },
   ];
   return (
     <>

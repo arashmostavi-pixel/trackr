@@ -30,7 +30,7 @@ export async function GET(req: Request) {
   const names = new Map(ds.properties.map((p) => [p.id, p.name]));
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = "Trackr";
+  wb.creator = "Nerva";
   wb.created = new Date();
 
   const sum = wb.addWorksheet("Summary");
@@ -88,7 +88,7 @@ export async function GET(req: Request) {
   }
 
   const buf = await wb.xlsx.writeBuffer();
-  const file = `trackr-${(property?.name ?? "portfolio").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${period.asOf}.xlsx`;
+  const file = `nerva-${(property?.name ?? "portfolio").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${period.asOf}.xlsx`;
   return new Response(buf as ArrayBuffer, {
     headers: {
       "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

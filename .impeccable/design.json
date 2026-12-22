@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-12-12",
-  "title": "Trackr: quiet, dense, fast",
+  "title": "Nerva: quiet, dense, fast",
   "extensions": {
     "tokens": "apps/web/src/app/globals.css",
     "fonts": [

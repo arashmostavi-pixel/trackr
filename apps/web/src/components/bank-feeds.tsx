@@ -37,7 +37,7 @@ export async function BankFeeds({ feeds, locale: L, canAdmin, canWrite }: { feed
             <div className="bar">
               {canAdmin && renew && banks.includes(f.bank) && <a className="btn sm primary" href={connect(f.bank)}>{say("Renew approval", "Reînnoiește aprobarea")}</a>}
               {canWrite && <FeedSync id={f.id} auto={!f.lastTryAt} locale={L} disabled={f.status === "error"} />}
-              {canAdmin && <form action={disconnectFeedAction}><input type="hidden" name="id" value={f.id} /><ConfirmButton className="btn sm" label={say("Disconnect", "Deconectează")} message={say("Stop reading this bank? Transactions already in Trackr stay.", "Oprești citirea acestei bănci? Tranzacțiile din Trackr rămân.")} /></form>}
+              {canAdmin && <form action={disconnectFeedAction}><input type="hidden" name="id" value={f.id} /><ConfirmButton className="btn sm" label={say("Disconnect", "Deconectează")} message={say("Stop reading this bank? Transactions already in Nerva stay.", "Oprești citirea acestei bănci? Tranzacțiile din Nerva rămân.")} /></form>}
             </div>
           </div>
         );
@@ -46,7 +46,7 @@ export async function BankFeeds({ feeds, locale: L, canAdmin, canWrite }: { feed
       {banks.length > 0 && (
         <form action="/api/bank/connect" method="get" className="bk-feed add">
           <Icon name="bank" size={18} />
-          <div className="bk-feed-t"><b>{feeds.length ? say("Connect another bank", "Conectează altă bancă") : say("Connect your bank", "Conectează banca")}</b><span>{say("You approve at your own bank. Trackr can only read, never pay.", "Aprobi la banca ta. Trackr poate doar citi, niciodată plăti.")}</span></div>
+          <div className="bk-feed-t"><b>{feeds.length ? say("Connect another bank", "Conectează altă bancă") : say("Connect your bank", "Conectează banca")}</b><span>{say("You approve at your own bank. Nerva can only read, never pay.", "Aprobi la banca ta. Nerva poate doar citi, niciodată plăti.")}</span></div>
           <div className="bar">
             <select name="bank" required defaultValue="" aria-label={say("Bank", "Banca")}><option value="" disabled>{say("Choose your bank", "Alege banca")}</option>{banks.map((b) => <option key={b}>{b}</option>)}</select>
             <button className={`btn sm${feeds.length ? "" : " primary"}`} type="submit">{say("Connect", "Conectează")}</button>
@@ -59,7 +59,7 @@ export async function BankFeeds({ feeds, locale: L, canAdmin, canWrite }: { feed
           <ol className="ef-guide">
             <li>{say("Create an account at enablebanking.com, the licensed provider that reads Banca Transilvania, BCR, ING, BRD, Raiffeisen, UniCredit and others.", "Creează un cont pe enablebanking.com, furnizorul autorizat care citește Banca Transilvania, BCR, ING, BRD, Raiffeisen, UniCredit și altele.")}</li>
             <li>{say("Register an application there with this redirect address:", "Înregistrează acolo o aplicație cu această adresă de redirecționare:")}<code className="ef-code">{env.redirectUri}</code></li>
-            <li>{say("Put the application ID and its private key (.pem) in .env as ENABLEBANKING_APP_ID and ENABLEBANKING_PRIVATE_KEY, then restart Trackr.", "Pune ID-ul aplicației și cheia privată (.pem) în .env ca ENABLEBANKING_APP_ID și ENABLEBANKING_PRIVATE_KEY, apoi repornește Trackr.")}</li>
+            <li>{say("Put the application ID and its private key (.pem) in .env as ENABLEBANKING_APP_ID and ENABLEBANKING_PRIVATE_KEY, then restart Nerva.", "Pune ID-ul aplicației și cheia privată (.pem) în .env ca ENABLEBANKING_APP_ID și ENABLEBANKING_PRIVATE_KEY, apoi repornește Nerva.")}</li>
             <li>{say("Choose your bank here and approve in its app.", "Alege banca aici și aprobă în aplicația ei.")}</li>
           </ol>
         </details>

@@ -100,7 +100,7 @@ export async function saveRenewalStageAction(formData: FormData) {
 
 /**
  * Saves the organization's targets, lender limits, leasing assumptions, default rates and lead
- * times. Percentages are typed as percentages. A value equal to Trackr's default is not stored,
+ * times. Percentages are typed as percentages. A value equal to Nerva's default is not stored,
  * so later changes to the defaults still reach it.
  */
 export async function saveRiskSettingsAction(formData: FormData) {

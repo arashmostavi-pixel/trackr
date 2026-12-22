@@ -63,7 +63,7 @@ export function EfacturaNotices({ sp, locale }: { sp: Record<string, string | st
   if (v("storno")) ok.push(say("Storno drafted. Check it, then issue and send it.", "Storno pregătit. Verificați-l, apoi emiteți-l și trimiteți-l."));
   if (v("checked")) ok.push(say(`Filled from ANAF's register: ${v("checked")}.`, `Completat din registrul ANAF: ${v("checked")}.`));
   if (v("connected")) ok.push(say(`Connected to SPV.${v("reach") ? ` Reachable: ${v("reach")}.` : ""}`, `Conectat la SPV.${v("reach") ? ` Accesibile: ${v("reach")}.` : ""}`));
-  if (v("disconnected")) ok.push(say("Disconnected. Trackr has forgotten the tokens.", "Deconectat. Trackr a șters tokenurile."));
+  if (v("disconnected")) ok.push(say("Disconnected. Nerva has forgotten the tokens.", "Deconectat. Nerva a șters tokenurile."));
   return (
     <>
       {ok.map((m) => <div key={m} className="notice ok" role="status">{m}</div>)}

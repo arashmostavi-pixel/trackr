@@ -79,5 +79,5 @@ export function sectorFromPostal(postal: string | null | undefined): string | nu
   return m ? `SECTOR${m[1]}` : null;
 }
 
-/** Natural persons with no tax code are invoiced with 13 zeros (OUG 120/2021, B2C). Trackr never stores a CNP. */
+/** Natural persons with no tax code are invoiced with 13 zeros (OUG 120/2021, B2C). Nerva never stores a CNP. */
 export const NO_CNP = "0000000000000";

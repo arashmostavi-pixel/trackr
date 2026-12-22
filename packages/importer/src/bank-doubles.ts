@@ -1,5 +1,5 @@
 /**
- * Leaves out lines already in Trackr from the other source, so an account that had statements
+ * Leaves out lines already in Nerva from the other source, so an account that had statements
  * uploaded can be connected without doubling. `stored` holds what the account has for those dates.
  */
 export function withoutDoubles<T extends { externalId: string; bookedOn: string; amount: number }>(incoming: T[], stored: { externalId: string; bookedOn: string; amount: number }[]): T[] {

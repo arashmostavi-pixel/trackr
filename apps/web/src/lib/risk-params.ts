@@ -20,7 +20,7 @@ const numOf = (raw: string | undefined, fallback: number, max: number) => {
 
 export type StressKey = "moderate" | "severe" | "custom";
 
-/** The refinancing assumptions and the stress scenario from the page address, with Trackr's defaults. */
+/** The refinancing assumptions and the stress scenario from the page address, with Nerva's defaults. */
 export function riskParams(sp: SP): { refi: RefiParams; stressKey: StressKey; stress: StressParams; query: (over: Record<string, string>) => string } {
   const refi: RefiParams = {
     rateUp: pctOf(one(sp, "ru"), DEFAULT_REFI.rateUp, 0.1),

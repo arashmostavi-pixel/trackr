@@ -243,7 +243,7 @@ describe("action plan", () => {
     expect(item.severity).toBe("warn");
     expect(item.impact).toBeCloseTo(6_000_000 - 480_000 / (1.75 * 0.065), 2);
   });
-  it("an organization's own targets replace Trackr's", () => {
+  it("an organization's own targets replace Nerva's", () => {
     const ds = dataset();
     const settings = mergeRiskSettings({ thresholds: { topTenant: { warn: 0.7 } }, leasing: { office: { renewal: 0.9 } } });
     const q = riskProfile(ds, undefined, { settings });

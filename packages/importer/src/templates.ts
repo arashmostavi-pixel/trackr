@@ -93,7 +93,7 @@ function errorText(err: unknown): string {
 const PROPERTY_FIELD: FieldDef = {
   key: "property", required: false, label: L("Property", "Proprietate"),
   synonyms: ["proprietate", "imobil", "obiectiv", "cladire", "property", "building", "asset"], example: "Clădirea A",
-  hint: L("Property name exactly as in Trackr. Leave the column out to use the property chosen on the upload form.", "Numele proprietății exact ca în Trackr. Fără această coloană se folosește proprietatea aleasă la încărcare."),
+  hint: L("Property name exactly as in Nerva. Leave the column out to use the property chosen on the upload form.", "Numele proprietății exact ca în Nerva. Fără această coloană se folosește proprietatea aleasă la încărcare."),
 };
 const CURRENCY_FIELD: FieldDef = { key: "currency", required: false, kind: "currency", label: L("Currency", "Valută"), synonyms: ["valuta", "moneda", "currency"], example: "EUR" };
 
@@ -558,7 +558,7 @@ const loans: Template = {
 // ---------- loan schedule ----------
 
 const SCHEDULE_FIELDS: FieldDef[] = [
-  { key: "loan", required: true, label: L("Loan name", "Denumire credit"), synonyms: ["denumire credit", "credit", "loan name", "loan", "facility"], example: "Credit investiții 2024", hint: L("Exactly as in Trackr: import the loans first.", "Exact ca în Trackr: importă întâi creditele.") },
+  { key: "loan", required: true, label: L("Loan name", "Denumire credit"), synonyms: ["denumire credit", "credit", "loan name", "loan", "facility"], example: "Credit investiții 2024", hint: L("Exactly as in Nerva: import the loans first.", "Exact ca în Nerva: importă întâi creditele.") },
   { key: "date", required: true, kind: "date", label: L("Payment date", "Data plății"), synonyms: ["data platii", "data scadenta", "scadenta", "data", "payment date", "date"], example: "15.04.2027" },
   { key: "principal", required: false, kind: "money", label: L("Principal", "Principal"), synonyms: ["principal", "rata principal", "capital"], example: 25000 },
   { key: "interest", required: false, kind: "money", label: L("Interest", "Dobândă"), synonyms: ["dobanda", "interest"], example: 9800 },
@@ -568,7 +568,7 @@ const SCHEDULE_FIELDS: FieldDef[] = [
 ];
 
 const loanSchedule: Template = {
-  ...base("loan_schedule", L("Loan repayment schedule", "Grafic de rambursare"), L("One row per payment date of a loan already in Trackr.", "Un rând pentru fiecare dată de plată a unui credit existent în Trackr."), SCHEDULE_FIELDS, [
+  ...base("loan_schedule", L("Loan repayment schedule", "Grafic de rambursare"), L("One row per payment date of a loan already in Nerva.", "Un rând pentru fiecare dată de plată a unui credit existent în Nerva."), SCHEDULE_FIELDS, [
     { key: "loanName", label: L("Loan", "Credit") },
     { key: "date", label: L("Date", "Data") },
     { key: "principal", label: L("Principal", "Principal") },
@@ -752,7 +752,7 @@ const INVENTORY_FIELDS: FieldDef[] = [
   { key: "listPrice", required: true, kind: "money", label: L("List price without VAT", "Preț listă fără TVA"), synonyms: ["pret lista", "pret de lista", "pret fara tva", "pret", "list price", "asking price", "price"], example: 145000 },
   CURRENCY_FIELD,
   { key: "vatPct", required: false, kind: "pct", label: L("VAT %", "Cotă TVA %"), synonyms: ["cota tva", "tva", "vat", "vat rate"], example: 21, hint: L("Empty: the organization's default (21%).", "Gol: cota implicită a organizației (21%).") },
-  { key: "status", required: false, kind: "enum", options: SALE_STAGE_WORDS, label: L("Status", "Status"), synonyms: ["status", "stare", "disponibilitate", "situatie", "availability"], example: "disponibil", hint: L("available, reserved, pre-contract or sold. Empty: kept as it is in Trackr (new units: available).", "disponibil, rezervat, antecontract sau vândut. Gol: rămâne cum e în Trackr (unități noi: disponibil).") },
+  { key: "status", required: false, kind: "enum", options: SALE_STAGE_WORDS, label: L("Status", "Status"), synonyms: ["status", "stare", "disponibilitate", "situatie", "availability"], example: "disponibil", hint: L("available, reserved, pre-contract or sold. Empty: kept as it is in Nerva (new units: available).", "disponibil, rezervat, antecontract sau vândut. Gol: rămâne cum e în Nerva (unități noi: disponibil).") },
   { key: "buyer", required: false, label: L("Buyer", "Cumpărător"), synonyms: ["cumparator", "client", "nume client", "buyer", "purchaser"], example: "", hint: L("Name only. Personal ID numbers (CNP) are removed.", "Doar numele. CNP-urile sunt eliminate.") },
   { key: "signedOn", required: false, kind: "date", label: L("Contract date", "Data contractului"), synonyms: ["data vanzarii", "data contract", "data contractului", "data semnarii", "data antecontract", "sold on", "contract date"], example: "" },
   { key: "collected", required: false, kind: "money", label: L("Collected so far", "Încasat până acum"), synonyms: ["incasat", "sume incasate", "avans incasat", "platit", "collected", "paid"], example: "" },
@@ -857,7 +857,7 @@ const addDaysIso = (v: string, n: number) => new Date(Date.parse(`${v}T00:00:00Z
 
 const EPC = /^(A\+|[A-G])$/;
 const PROPERTY_RISK_FIELDS: FieldDef[] = [
-  { ...PROPERTY_FIELD, required: true, hint: L("Property name exactly as in Trackr.", "Numele proprietății exact ca în Trackr.") },
+  { ...PROPERTY_FIELD, required: true, hint: L("Property name exactly as in Nerva.", "Numele proprietății exact ca în Nerva.") },
   { key: "epcClass", required: false, label: L("Energy class (EPC)", "Clasa energetică"), synonyms: ["clasa energetica", "certificat energetic", "clasa cpe", "cpe", "epc class", "epc", "energy class"], example: "C", hint: L("A+, A, B, C, D, E, F or G, from the energy performance certificate.", "A+, A, B, C, D, E, F sau G, din certificatul de performanță energetică.") },
   { key: "energy", required: false, kind: "number", label: L("Energy use, kWh per sqm a year", "Consum de energie, kWh pe mp pe an"), synonyms: ["consum energie", "consum specific", "kwh/mp", "kwh/m2", "energy use", "kwh"], example: 145 },
   { key: "seismicClass", required: false, kind: "enum", label: L("Seismic class", "Clasa de risc seismic"), synonyms: ["clasa de risc seismic", "risc seismic", "clasa seismica", "seismic class", "seismic"], options: {

@@ -1,5 +1,5 @@
 /**
- * Runs every Ask Trackr tool against the demo organization and checks that what the AI would read
+ * Runs every Ask Nerva tool against the demo organization and checks that what the AI would read
  * matches what the app shows: `pnpm --filter @trackr/web exec tsx e2e/ai-tools.ts`.
  */
 import { strict as assert } from "node:assert";
@@ -46,7 +46,7 @@ async function main() {
     assert.equal(m.show("Tenant 4F2A9C owes 120 EUR."), "Alfa Farm SRL owes 120 EUR.");
     assert.equal(TenantMask.pending("Ask Tenant 4F2"), 10);
   }
-  console.log("Ask Trackr tools read the same figures as the app");
+  console.log("Ask Nerva tools read the same figures as the app");
   process.exit(0);
 }
 main().catch((e) => { console.error(e); process.exit(1); });

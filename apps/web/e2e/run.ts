@@ -128,7 +128,7 @@ function settled<P extends import("playwright-core").Page>(p: P): P {
 
 /**
  * A stand-in for the AI service: the first call asks for the portfolio_summary tool, the second
- * answers with the value that tool returned, so the test can check the number came from Trackr.
+ * answers with the value that tool returned, so the test can check the number came from Nerva.
  */
 function startFakeAi(): { close: () => void; calls: { tools: number; key: string | undefined; system: string; stream: boolean }[] } | null {
   const url = process.env.ANTHROPIC_BASE_URL;
@@ -211,7 +211,7 @@ async function main() {
     assert.ok((await page.locator(".kpi .chip").count()) > 5, "comparison chips");
     step("the period comparison switches to quarter on quarter");
     const [download] = await Promise.all([page.waitForEvent("download"), page.click("a.btn:has-text('Excel')")]);
-    assert.match(download.suggestedFilename(), /^trackr-portfolio-.*\.xlsx$/);
+    assert.match(download.suggestedFilename(), /^nerva-portfolio-.*\.xlsx$/);
     step("the Excel export downloads");
 
     console.log("property drill-down");
@@ -497,7 +497,7 @@ async function main() {
     await page.click('button:has-text("Save targets and assumptions")');
     await page.waitForURL(/saved=1/);
     assert.equal(await page.inputValue('input[name="l_office_renewal"]'), "80");
-    await page.click('button:has-text("Reset to Trackr\'s defaults")');
+    await page.click('button:has-text("Reset to Nerva\'s defaults")');
     await page.waitForURL(/reset=1/);
     assert.equal(await page.inputValue('input[name="l_office_renewal"]'), "65");
     step("targets and leasing assumptions are saved and reset");
@@ -627,30 +627,30 @@ async function main() {
       await page.keyboard.press("Enter");
       await page.waitForSelector(".coach-msg.assistant .md:has-text('The portfolio is worth')");
       const answer = await page.locator(".coach-msg.assistant .md").last().innerText();
-      assert.match(answer, /worth \d{6,} EUR/, "the number comes from Trackr's tool");
+      assert.match(answer, /worth \d{6,} EUR/, "the number comes from Nerva's tool");
       assert.ok(!answer.includes("follow-ups"), "the follow-up marker is hidden");
       assert.equal(await page.locator(".coach .coach-suggest .ask-chip:has-text('How much debt is there?')").count(), 1, "follow-up questions become chips");
       assert.match(await page.locator(".coach-msg.assistant .coach-meta").last().innerText(), /portfolio figures/);
       assert.equal(fakeAi.calls.length, 2);
       assert.equal(fakeAi.calls[0]!.key, process.env.ANTHROPIC_API_KEY);
       assert.ok(fakeAi.calls[0]!.stream, "answers stream");
-      assert.ok(fakeAi.calls[0]!.tools >= 15, "the model gets Trackr's tools");
+      assert.ok(fakeAi.calls[0]!.tools >= 15, "the model gets Nerva's tools");
       assert.match(fakeAi.calls[0]!.system, /portfolio overview/, "the model knows the page");
       assert.match(fakeAi.calls[0]!.system, /Picture of the organization/);
       await page.keyboard.press("Escape");
       await page.click(".coach-fab");
       await page.waitForSelector(".coach-msg.user:has-text('What is the portfolio worth?')");
-      step("the corner button opens Ask Trackr; it streams an answer with a figure Trackr calculated, offers follow-ups and keeps the conversation");
+      step("the corner button opens Ask Nerva; it streams an answer with a figure Nerva calculated, offers follow-ups and keeps the conversation");
       await page.keyboard.press("Escape");
       await page.goto(`${BASE}/analysis/ask`);
       await page.uncheck('input[name="enabled"]');
       await page.click('button:has-text("Save")');
       await page.waitForURL(/saved=1/);
       assert.equal((await page.request.post(`${BASE}/api/ai/chat`, { data: { messages: [{ role: "user", content: "hi" }] } })).status(), 403, "off means off");
-      step("Ask Trackr refuses when switched off");
+      step("Ask Nerva refuses when switched off");
     } else {
       assert.match(await page.locator("body").innerText(), /AI is not set up on this server/);
-      step("Ask Trackr explains how to set it up when no key is configured");
+      step("Ask Nerva explains how to set it up when no key is configured");
     }
 
     console.log("e-factura");
@@ -720,7 +720,7 @@ async function main() {
       step("a tenant is checked in ANAF's public register");
     } else {
       assert.match(await page.locator("body").innerText(), /Waiting for the ANAF application/);
-      step("e-Factura explains how to register Trackr with ANAF when no client id is configured");
+      step("e-Factura explains how to register Nerva with ANAF when no client id is configured");
     }
 
     console.log("bank");

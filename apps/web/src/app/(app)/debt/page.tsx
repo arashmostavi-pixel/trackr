@@ -37,7 +37,7 @@ export default async function DebtPage({ searchParams }: { searchParams: Promise
       {loans.length === 0 ? (
         <div className="empty">
           <h3>{say("No loans yet", "Niciun credit încă")}</h3>
-          <p>{say("Add your first loan with the amount, rate and final date from the contract, then upload the signed contract. Trackr builds the repayment schedule.", "Adaugă primul credit cu suma, dobânda și data finală din contract, apoi încarcă contractul semnat. Trackr construiește graficul de rambursare.")}</p>
+          <p>{say("Add your first loan with the amount, rate and final date from the contract, then upload the signed contract. Nerva builds the repayment schedule.", "Adaugă primul credit cu suma, dobânda și data finală din contract, apoi încarcă contractul semnat. Nerva construiește graficul de rambursare.")}</p>
           {ctx.canWrite && (
             <div className="bar">
               <Link className="btn primary" href="/debt/new">+ {say("Add a loan", "Adaugă un credit")}</Link>

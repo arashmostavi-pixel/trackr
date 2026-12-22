@@ -23,9 +23,9 @@ Worked examples: `packages/domain/test/bank-matching.test.ts`.
 
 Code: `packages/domain/src/jobs/bank-feed.ts`. Provider: Enable Banking (https://enablebanking.com/docs/api/reference/).
 
-- The account holder approves at their own bank. Trackr asks only for balances and transactions. The session is stored encrypted, like ANAF's tokens.
-- Approval lasts up to 180 days, or less if the bank says so. Trackr asks to renew it 14 days before the end.
-- The first update asks for a year of history, or 90 days if the bank refuses. After that Trackr updates every six hours, because many banks allow about four background reads a day.
+- The account holder approves at their own bank. Nerva asks only for balances and transactions. The session is stored encrypted, like ANAF's tokens.
+- Approval lasts up to 180 days, or less if the bank says so. Nerva asks to renew it 14 days before the end.
+- The first update asks for a year of history, or 90 days if the bank refuses. After that Nerva updates every six hours, because many banks allow about four background reads a day.
 - Only booked transactions are stored, by the bank's own reference (`entry_reference`). `transaction_id` changes and is not used.
 - An account that had statements uploaded can be connected, and the other way round: a line with the same date and amount from the other source is not added twice.
 

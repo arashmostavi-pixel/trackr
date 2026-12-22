@@ -18,7 +18,7 @@ The same text is shown in the tooltip next to every figure, in English and Roman
 
 | Metric | Unit | Definition |
 | --- | --- | --- |
-| Gross Asset Value | currency | Sum of each property's latest valuation on or before the as-of date. Without a valuation, Trackr uses acquisition cost plus capitalised CAPEX and flags the figure. |
+| Gross Asset Value | currency | Sum of each property's latest valuation on or before the as-of date. Without a valuation, Nerva uses acquisition cost plus capitalised CAPEX and flags the figure. |
 | Passing rent | currency | Annualised base rent payable on the as-of date under current leases. Rent-free units count as 0. Excludes service charges and VAT. |
 | Contracted rent | currency | Annualised base rent under current leases, ignoring rent-free periods. |
 | ERV | currency | Estimated rental value: market rent per sqm per month x GLA x 12, over all lettable units. |
@@ -101,7 +101,7 @@ A signal is one of two kinds.
 - A lender limit comes from a loan agreement or a lender's credit policy: LTV, ICR, DSCR, debt yield and covenant headroom. It reads within limit, close to limit or over limit. Over limit is red.
 - A target is the owner's own comfort level. It reads on target, or above or below target, which means review it. A target never turns red: a lease ending or a tenant concentration is part of running property, not a breach.
 
-Red is used for a lender limit that is crossed and for three matters that are breaches in themselves: a building in seismic class RsI, an insurance policy that has ended, and a loan ending within 12 months whose balance its security can no longer refinance. The organization sets its own targets, limits and assumptions under Risks, Targets and assumptions; the values below are Trackr's defaults.
+Red is used for a lender limit that is crossed and for three matters that are breaches in themselves: a building in seismic class RsI, an insurance policy that has ended, and a loan ending within 12 months whose balance its security can no longer refinance. The organization sets its own targets, limits and assumptions under Risks, Targets and assumptions; the values below are Nerva's defaults.
 
 ### Leverage and debt service
 
@@ -300,6 +300,6 @@ Each loan's tests: its recorded covenants, else the lender limits in the organiz
 - Spare cash for debt: first the amount that brings a broken LTV covenant back, then the dearest loan first.
 - Value added = yearly gain / the property's yield, for letting empty units at market rent, rents under market by more than 5% with a lease event within 24 months, and costs over the portfolio median share of rent by more than 10%.
 
-### Ask Trackr
+### Ask Nerva
 
 Optional and off by default. Claude answers questions by calling tools that run the functions above; the figures in an answer come from those tools, not from the model.

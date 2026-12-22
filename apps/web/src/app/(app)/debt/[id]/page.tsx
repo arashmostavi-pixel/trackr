@@ -79,7 +79,7 @@ export default async function LoanPage({ params, searchParams }: { params: Promi
 
         <div className="card" id="conditions">
           <header><h3>{say("Bank conditions", "Condițiile băncii")}</h3><HealthLabel h={loan.health} locale={ctx.locale} none={loan.conditions.length === 0} /></header>
-          {loan.conditions.length === 0 && <p className="muted">{say("The contract usually sets limits the owner must keep, such as a maximum LTV. Add them so Trackr warns you before one is broken.", "Contractul stabilește de obicei limite de respectat, precum un LTV maxim. Adaugă-le ca Trackr să te avertizeze din timp.")}</p>}
+          {loan.conditions.length === 0 && <p className="muted">{say("The contract usually sets limits the owner must keep, such as a maximum LTV. Add them so Nerva warns you before one is broken.", "Contractul stabilește de obicei limite de respectat, precum un LTV maxim. Adaugă-le ca Nerva să te avertizeze din timp.")}</p>}
           {loan.conditions.map((c) => (
             <div key={c.covenantId} className="finding" style={{ gridTemplateColumns: "minmax(0,1fr) auto" }}>
               <div>

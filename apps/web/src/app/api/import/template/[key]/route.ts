@@ -11,7 +11,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ key: st
   const fields = template.fields.filter((f) => !(template.key === "rent_roll" && (f.key === "period" || f.key === "comment")));
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = "Trackr";
+  wb.creator = "Nerva";
   const ws = wb.addWorksheet(template.label[L].slice(0, 31));
   ws.columns = fields.map((f) => ({ header: f.label.ro, width: Math.max(14, f.label.ro.length + 4) }));
   const head = ws.getRow(1);
@@ -38,7 +38,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ key: st
   return new Response(buf as ArrayBuffer, {
     headers: {
       "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "content-disposition": `attachment; filename="trackr-template-${template.key}.xlsx"`,
+      "content-disposition": `attachment; filename="nerva-template-${template.key}.xlsx"`,
       "cache-control": "no-store",
     },
   });

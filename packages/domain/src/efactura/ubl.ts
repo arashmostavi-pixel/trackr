@@ -189,7 +189,7 @@ const LIMIT = (rule: string, label: [string, string], v: string | null | undefin
   v && v.length > max ? [{ rule, en: `${label[0]} is longer than ${max} characters`, ro: `${label[1]} are peste ${max} de caractere` }] : [];
 
 /**
- * The Romanian national rules (BR-RO) and the EN 16931 rules Trackr's data can break, in
+ * The Romanian national rules (BR-RO) and the EN 16931 rules Nerva's data can break, in
  * plain words. An empty list means the invoice can be sent; ANAF validates again on receipt.
  */
 export function checkInvoice(inv: EInvoice): Issue[] {

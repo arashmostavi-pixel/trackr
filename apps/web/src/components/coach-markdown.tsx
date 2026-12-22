@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 
 /**
- * The small part of markdown Ask Trackr writes: paragraphs, bullet and numbered lists, tables,
+ * The small part of markdown Ask Nerva writes: paragraphs, bullet and numbered lists, tables,
  * bold, italics, code and links. Built as React elements, never as HTML, and only links inside the
  * app are made clickable.
  */
@@ -59,7 +59,7 @@ function inline(text: string, onNavigate?: () => void): ReactNode[] {
     const link = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(part);
     if (link) {
       const href = link[2]!;
-      // Only pages inside Trackr: no outside links, no scripts.
+      // Only pages inside Nerva: no outside links, no scripts.
       if (/^\/(?!\/)[\w\-./?=&#%]*$/.test(href)) return <Link key={i} href={href} className="link" onClick={onNavigate}>{link[1]}</Link>;
       return <Fragment key={i}>{link[1]}</Fragment>;
     }

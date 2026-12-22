@@ -1,20 +1,24 @@
 /*
- * Trackr visual system: quiet, dense, fast.
+ * Nerva visual system: quiet, dense, fast.
  *
  * Measured against the best-regarded work tool interfaces (see docs/linear-analysis.md):
  * Inter at 13 px for the interface, 12 px for small labels, 15 px for reading text; a 244 px
  * sidebar on the canvas; content in one inset panel; 28 px controls; 40 px rows. Every
  * neutral shares one cool hue and differs only in lightness. Colour is kept for state
- * (green, amber, red) and for Trackr's navy accent.
+ * (green, amber, red) and for Nerva's blue accent.
  */
 
 /* ---------- font (self-hosted, SIL Open Font License; weight 100-900) ---------- */
 @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("/fonts/inter-latin-wght-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("/fonts/inter-latin-ext-wght-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 
+/* The brand typeface: titles only. Everything else, every figure included, stays on Inter. */
+@font-face { font-family: "Schibsted Grotesk"; font-style: normal; font-weight: 400 900; font-display: swap; src: url("/fonts/schibsted-grotesk-latin-wght-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Schibsted Grotesk"; font-style: normal; font-weight: 400 900; font-display: swap; src: url("/fonts/schibsted-grotesk-latin-ext-wght-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
 /* ---------- colour ----------
  * Every colour is OKLCH. Each family keeps one hue and changes only lightness and chroma:
- * neutrals and the navy accent at hue 254, green 155, amber 75, red 30. Shadows are tinted
+ * neutrals and the blue accent at hue 254, green 155, amber 75, red 30. Shadows are tinted
  * with the neutral hue (or with the colour of what casts them), never pure black.
  */
 :root {
@@ -40,11 +44,13 @@
   --nav-on: oklch(0.912 0.008 var(--h));
   --nav-on-ink: oklch(0.21 0.01 var(--h));
   --nav-line: oklch(0.9 0.006 var(--h));
-  --accent: oklch(0.43 0.105 var(--h));
-  --accent-2: oklch(0.37 0.098 var(--h));
+  --accent: oklch(0.45 0.13 var(--h));
+  --accent-2: oklch(0.39 0.115 var(--h));
   --accent-soft: oklch(0.948 0.02 var(--h));
-  --accent-ink: oklch(0.36 0.09 var(--h));
+  --accent-ink: oklch(0.38 0.11 var(--h));
   --on-accent: oklch(1 0 0);
+  /* The one main action on a page is ink, not blue: black on light, white on dark. */
+  --primary: oklch(0.21 0.01 var(--h)); --primary-2: oklch(0.32 0.012 var(--h)); --on-primary: oklch(1 0 0);
   --good: oklch(0.5 0.11 155); --good-soft: oklch(0.955 0.026 155); --good-ink: oklch(0.4 0.09 155); --good-line: oklch(0.84 0.055 155);
   --warn: oklch(0.53 0.11 75); --warn-soft: oklch(0.958 0.035 75); --warn-ink: oklch(0.42 0.088 75); --warn-line: oklch(0.85 0.075 75);
   --bad: oklch(0.52 0.165 30); --bad-soft: oklch(0.95 0.025 30); --bad-ink: oklch(0.42 0.135 30); --bad-line: oklch(0.84 0.065 30);
@@ -60,11 +66,11 @@
   --u-arr: oklch(0.9 0.05 30); --u-arr-ink: oklch(0.4 0.13 30);
   --u-nl: oklch(0.952 0.004 var(--h)); --u-nl-ink: oklch(0.62 0.012 var(--h));
   --wall: oklch(0.21 0.01 var(--h));
-  /* Charts: the navy family in steps of lightness, two neutrals and one muted brass. */
-  --c-1: oklch(0.43 0.105 var(--h)); --c-2: oklch(0.6 0.085 var(--h)); --c-3: oklch(0.3 0.08 var(--h)); --c-4: oklch(0.74 0.06 var(--h));
+  /* Charts: the blue family in steps of lightness, two neutrals and one muted brass. */
+  --c-1: oklch(0.45 0.13 var(--h)); --c-2: oklch(0.6 0.105 var(--h)); --c-3: oklch(0.3 0.08 var(--h)); --c-4: oklch(0.74 0.06 var(--h));
   --c-5: oklch(0.52 0.014 var(--h)); --c-6: oklch(0.86 0.035 var(--h)); --c-7: oklch(0.68 0.012 var(--h)); --c-8: oklch(0.62 0.1 80);
   --c-rent: oklch(0.86 0.035 var(--h)); --c-opex: oklch(0.885 0.006 var(--h)); --c-in: oklch(0.86 0.035 var(--h));
-  --c-debt: oklch(0.6 0.085 var(--h)); --c-capex: oklch(0.77 0.01 var(--h)); --c-brk: oklch(0.74 0.06 var(--h));
+  --c-debt: oklch(0.6 0.105 var(--h)); --c-capex: oklch(0.77 0.01 var(--h)); --c-brk: oklch(0.74 0.06 var(--h));
   /* Arrears ageing: one red hue, darker as debts get older. */
   --a-1: oklch(0.82 0.07 30); --a-2: oklch(0.7 0.11 30); --a-3: oklch(0.58 0.15 30); --a-4: oklch(0.46 0.15 30);
   --radius: 6px;
@@ -72,6 +78,7 @@
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --serif: var(--sans);
+  --display: "Schibsted Grotesk", var(--sans);
   --narrow: 100%;
 }
 
@@ -83,7 +90,8 @@
   --line: oklch(0.24 0.007 var(--h)); --line-2: oklch(0.215 0.006 var(--h)); --line-3: oklch(0.31 0.009 var(--h)); --field: oklch(0.165 0.005 var(--h));
   --nav-ink: oklch(0.7 0.01 var(--h)); --nav-dim: oklch(0.62 0.01 var(--h)); --nav-hover: oklch(0.2 0.006 var(--h)); --nav-on: oklch(0.235 0.008 var(--h));
   --nav-on-ink: oklch(0.985 0.002 var(--h)); --nav-line: oklch(0.24 0.007 var(--h));
-  --accent: oklch(0.74 0.088 var(--h)); --accent-2: oklch(0.81 0.072 var(--h)); --accent-soft: oklch(0.27 0.045 var(--h)); --accent-ink: oklch(0.86 0.055 var(--h)); --on-accent: oklch(0.2 0.04 var(--h));
+  --primary: oklch(0.975 0.002 var(--h)); --primary-2: oklch(0.88 0.006 var(--h)); --on-primary: oklch(0.18 0.005 var(--h));
+  --accent: oklch(0.74 0.105 var(--h)); --accent-2: oklch(0.81 0.072 var(--h)); --accent-soft: oklch(0.27 0.045 var(--h)); --accent-ink: oklch(0.86 0.055 var(--h)); --on-accent: oklch(0.2 0.04 var(--h));
   --good: oklch(0.74 0.12 155); --good-soft: oklch(0.25 0.04 155); --good-ink: oklch(0.87 0.07 155); --good-line: oklch(0.37 0.06 155);
   --warn: oklch(0.78 0.115 75); --warn-soft: oklch(0.26 0.04 75); --warn-ink: oklch(0.89 0.08 75); --warn-line: oklch(0.4 0.07 75);
   --bad: oklch(0.7 0.15 30); --bad-soft: oklch(0.25 0.045 30); --bad-ink: oklch(0.86 0.07 30); --bad-line: oklch(0.38 0.08 30);
@@ -98,7 +106,7 @@
   --u-arr: oklch(0.3 0.06 30); --u-arr-ink: oklch(0.88 0.06 30);
   --u-nl: oklch(0.2 0.005 var(--h)); --u-nl-ink: oklch(0.52 0.01 var(--h));
   --wall: oklch(0.55 0.01 var(--h));
-  --c-1: oklch(0.74 0.088 var(--h)); --c-2: oklch(0.58 0.09 var(--h)); --c-3: oklch(0.88 0.04 var(--h)); --c-4: oklch(0.66 0.09 var(--h));
+  --c-1: oklch(0.74 0.105 var(--h)); --c-2: oklch(0.58 0.09 var(--h)); --c-3: oklch(0.88 0.04 var(--h)); --c-4: oklch(0.66 0.09 var(--h));
   --c-5: oklch(0.68 0.012 var(--h)); --c-6: oklch(0.47 0.08 var(--h)); --c-7: oklch(0.5 0.01 var(--h)); --c-8: oklch(0.76 0.09 80);
   --c-rent: oklch(0.4 0.06 var(--h)); --c-opex: oklch(0.32 0.008 var(--h)); --c-in: oklch(0.4 0.06 var(--h));
   --c-debt: oklch(0.66 0.09 var(--h)); --c-capex: oklch(0.45 0.01 var(--h)); --c-brk: oklch(0.58 0.09 var(--h));
@@ -113,7 +121,8 @@
     --line: oklch(0.24 0.007 var(--h)); --line-2: oklch(0.215 0.006 var(--h)); --line-3: oklch(0.31 0.009 var(--h)); --field: oklch(0.165 0.005 var(--h));
     --nav-ink: oklch(0.7 0.01 var(--h)); --nav-dim: oklch(0.62 0.01 var(--h)); --nav-hover: oklch(0.2 0.006 var(--h)); --nav-on: oklch(0.235 0.008 var(--h));
     --nav-on-ink: oklch(0.985 0.002 var(--h)); --nav-line: oklch(0.24 0.007 var(--h));
-    --accent: oklch(0.74 0.088 var(--h)); --accent-2: oklch(0.81 0.072 var(--h)); --accent-soft: oklch(0.27 0.045 var(--h)); --accent-ink: oklch(0.86 0.055 var(--h)); --on-accent: oklch(0.2 0.04 var(--h));
+    --primary: oklch(0.975 0.002 var(--h)); --primary-2: oklch(0.88 0.006 var(--h)); --on-primary: oklch(0.18 0.005 var(--h));
+  --accent: oklch(0.74 0.105 var(--h)); --accent-2: oklch(0.81 0.072 var(--h)); --accent-soft: oklch(0.27 0.045 var(--h)); --accent-ink: oklch(0.86 0.055 var(--h)); --on-accent: oklch(0.2 0.04 var(--h));
     --good: oklch(0.74 0.12 155); --good-soft: oklch(0.25 0.04 155); --good-ink: oklch(0.87 0.07 155); --good-line: oklch(0.37 0.06 155);
     --warn: oklch(0.78 0.115 75); --warn-soft: oklch(0.26 0.04 75); --warn-ink: oklch(0.89 0.08 75); --warn-line: oklch(0.4 0.07 75);
     --bad: oklch(0.7 0.15 30); --bad-soft: oklch(0.25 0.045 30); --bad-ink: oklch(0.86 0.07 30); --bad-line: oklch(0.38 0.08 30);
@@ -128,7 +137,7 @@
     --u-arr: oklch(0.3 0.06 30); --u-arr-ink: oklch(0.88 0.06 30);
     --u-nl: oklch(0.2 0.005 var(--h)); --u-nl-ink: oklch(0.52 0.01 var(--h));
     --wall: oklch(0.55 0.01 var(--h));
-    --c-1: oklch(0.74 0.088 var(--h)); --c-2: oklch(0.58 0.09 var(--h)); --c-3: oklch(0.88 0.04 var(--h)); --c-4: oklch(0.66 0.09 var(--h));
+    --c-1: oklch(0.74 0.105 var(--h)); --c-2: oklch(0.58 0.09 var(--h)); --c-3: oklch(0.88 0.04 var(--h)); --c-4: oklch(0.66 0.09 var(--h));
     --c-5: oklch(0.68 0.012 var(--h)); --c-6: oklch(0.47 0.08 var(--h)); --c-7: oklch(0.5 0.01 var(--h)); --c-8: oklch(0.76 0.09 80);
     --c-rent: oklch(0.4 0.06 var(--h)); --c-opex: oklch(0.32 0.008 var(--h)); --c-in: oklch(0.4 0.06 var(--h));
     --c-debt: oklch(0.66 0.09 var(--h)); --c-capex: oklch(0.45 0.01 var(--h)); --c-brk: oklch(0.58 0.09 var(--h));
@@ -160,11 +169,13 @@ p { max-width: 75ch; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
+h1, .page-title, .coach-hello h2 { font-family: var(--display); }
+
 /* ---------- shell: sidebar on the canvas, content in one inset panel ---------- */
 .shell { display: grid; grid-template-columns: 244px minmax(0, 1fr); min-height: 100vh; min-height: 100svh; }
 .side { color: var(--nav-ink); padding: 10px 12px 12px; position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: none; }
-.brand { color: var(--ink); font-weight: 600; font-size: 13px; padding: 6px 8px 12px; display: flex; align-items: center; gap: 9px; }
-.brand svg { color: var(--ink-2); flex: none; width: 18px; height: 18px; }
+.brand { color: var(--ink); font-weight: 600; font-size: 13px; padding: 8px 8px 14px; display: flex; align-items: center; gap: 9px; }
+.brand svg { color: var(--ink); flex: none; }
 .side nav { display: grid; gap: 1px; }
 .side nav .grp { font-size: 12px; font-weight: 500; color: var(--nav-dim); padding: 16px 8px 4px; }
 .side nav a { display: flex; align-items: center; gap: 9px; padding: 0 9px 0 8px; height: 28px; border-radius: 6px; color: var(--nav-ink); font-weight: 500; font-size: 13px; }
@@ -214,8 +225,8 @@ input[type="file"]::file-selector-button:hover { background: var(--hover); }
 .btn:hover { background: var(--hover); }
 .btn:active { background: var(--active); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.btn.primary:hover { background: var(--accent-2); border-color: var(--accent-2); }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.btn.primary:hover { background: var(--primary-2); border-color: var(--primary-2); }
 .btn.danger { color: var(--bad); border-color: var(--bad-line); }
 .btn.sm { padding: 0 9px; height: 24px; font-size: 12px; border-radius: 6px; }
 .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -626,7 +637,7 @@ mark, .hl {
 }
 :root[data-theme="dark"] mark { background: var(--warn-line); }
 /* 12. Shadows under coloured things take that colour, darker. */
-.btn.primary { box-shadow: 0 1px 2px oklch(from var(--accent) calc(l - 0.12) c h / 0.35); }
+.btn.primary { box-shadow: 0 1px 2px oklch(from var(--shadow-tint) l c h / 0.2); }
 .map-pin.good { box-shadow: 0 1px 3px oklch(from var(--good) calc(l - 0.2) c h / 0.5); }
 .map-pin.warn { box-shadow: 0 1px 3px oklch(from var(--warn) calc(l - 0.2) c h / 0.5); }
 .map-pin.bad { box-shadow: 0 1px 3px oklch(from var(--bad) calc(l - 0.2) c h / 0.5); }
@@ -723,13 +734,13 @@ table.compare th, table.compare td { white-space: nowrap; }
 .ask-form { display: grid; gap: 8px; }
 .ask-form textarea { width: 100%; resize: vertical; }
 
-/* Ask Trackr: the corner button grows into the panel and shrinks back into it.
+/* Ask Nerva: the corner button grows into the panel and shrinks back into it.
    Motion follows Material's container transform: emphasized decelerate in, emphasized accelerate out. */
 :root { --ease-in-out-emph: cubic-bezier(0.2, 0, 0, 1); --ease-dec-emph: cubic-bezier(0.05, 0.7, 0.1, 1); --ease-acc-emph: cubic-bezier(0.3, 0, 0.8, 0.15); }
 .coach-fab { position: fixed; right: 22px; bottom: 22px; z-index: 60; width: 48px; height: 48px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer;
-  background: var(--accent); color: var(--on-accent); box-shadow: 0 6px 18px color-mix(in oklch, var(--accent) 32%, transparent), 0 1px 3px rgb(0 0 0 / 0.16);
+  background: var(--primary); color: var(--on-primary); box-shadow: var(--shadow-pop);
   transition: transform 0.2s var(--ease-in-out-emph), box-shadow 0.2s var(--ease-in-out-emph); animation: coach-fab-in 0.26s var(--ease-dec-emph) backwards; }
-.coach-fab:hover { transform: translateY(-2px); box-shadow: 0 10px 24px color-mix(in oklch, var(--accent) 38%, transparent), 0 2px 4px rgb(0 0 0 / 0.16); }
+.coach-fab:hover { transform: translateY(-2px); background: var(--primary-2); }
 .coach-fab:active { transform: scale(0.96); }
 .coach-fab:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 @keyframes coach-fab-in { from { opacity: 0; transform: scale(0.7); } }
@@ -759,7 +770,7 @@ table.compare th, table.compare td { white-space: nowrap; }
 @keyframes coach-msg-in { from { opacity: 0; transform: translateY(6px); } }
 
 .coach-head { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-bottom: 1px solid var(--line-2); }
-.coach-mark { position: relative; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); flex: none; }
+.coach-mark { position: relative; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: var(--on-primary); flex: none; }
 .coach-mark svg { width: 18px; height: 18px; }
 /* a thin ring turns around the mark while an answer is being written */
 .coach-mark.busy::before { content: ""; position: absolute; inset: -3px; border-radius: 50%; padding: 1.5px; background: conic-gradient(from 0deg, transparent 0 55%, var(--accent) 100%);
@@ -1184,38 +1195,21 @@ html[data-intro]:not([data-intro-lift]) .intro { animation: intro-fallback 300ms
 @keyframes intro-fallback { to { opacity: 0; visibility: hidden; } }
 html[data-intro-lift] .intro { animation: intro-gone 1ms linear 720ms forwards; pointer-events: none; }
 @keyframes intro-gone { to { visibility: hidden; } }
-.intro-bg { position: absolute; inset: 0; will-change: transform; background: radial-gradient(120% 90% at 50% 42%, oklch(0.24 0.036 254), oklch(0.15 0.022 254) 70%); }
-/* a faint drafting grid, strongest around the mark */
-.intro-bg::before { content: ""; position: absolute; inset: 0; opacity: 0.6;
-  background: linear-gradient(oklch(1 0 0 / 0.045) 1px, transparent 1px) 50% 50% / 44px 44px, linear-gradient(90deg, oklch(1 0 0 / 0.045) 1px, transparent 1px) 50% 50% / 44px 44px;
-  -webkit-mask: radial-gradient(40% 44% at 50% 44%, #000, transparent); mask: radial-gradient(40% 44% at 50% 44%, #000, transparent); animation: intro-fade 800ms ease-out backwards; }
+.intro-bg { position: absolute; inset: 0; will-change: transform; background: oklch(0.18 0.005 254); }
 @keyframes intro-fade { from { opacity: 0; } }
-/* the shutter slides up; its lower edge is an accent line */
+/* the screen slides up like a shutter */
 html[data-intro-lift] .intro-bg { animation: intro-lift 600ms cubic-bezier(0.76, 0, 0.24, 1) forwards; }
 @keyframes intro-lift { to { transform: translateY(-100%); } }
-.intro-edge { position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; opacity: 0;
-  background: linear-gradient(90deg, transparent, oklch(0.74 0.12 254) 15%, oklch(0.84 0.1 254) 50%, oklch(0.74 0.12 254) 85%, transparent);
-  box-shadow: 0 0 18px 1px oklch(0.7 0.13 254 / 0.6); }
-html[data-intro-lift] .intro-edge { animation: intro-edge 600ms linear forwards; }
-@keyframes intro-edge { 0% { opacity: 0; } 8%, 85% { opacity: 1; } 100% { opacity: 0; } }
 .intro-stage { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; padding-bottom: 6vh; }
-.intro-mark { position: relative; width: 80px; height: 80px; color: oklch(0.97 0.01 254); will-change: transform, opacity; }
-.intro-mark i { position: absolute; display: block; border-radius: 2px; background: currentColor; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); animation-fill-mode: backwards; }
-@keyframes intro-seg-x { from { transform: scaleX(0); } }
-@keyframes intro-seg-y { from { transform: scaleY(0); } }
+.intro-mark { position: relative; color: oklch(0.97 0.01 254); will-change: transform, opacity; animation: intro-rise 560ms cubic-bezier(0.16, 1, 0.3, 1) 80ms backwards; }
 /* the mark flies into the sidebar logo and hands over to it */
 html[data-intro-lift] .intro-mark { animation: intro-fly 680ms cubic-bezier(0.65, 0, 0.2, 1) forwards; }
 @keyframes intro-fly { 80% { opacity: 1; } to { transform: translate(var(--fly-x, 0), var(--fly-y, -40vh)) scale(var(--fly-k, 0.3)); opacity: 0; } }
-.intro-rule { width: 340px; max-width: 70vw; height: 1px; margin-top: 20px; transform-origin: 50% 50%;
-  background: linear-gradient(90deg, transparent, oklch(0.72 0.12 254) 22%, oklch(0.82 0.1 254) 50%, oklch(0.72 0.12 254) 78%, transparent);
-  box-shadow: 0 0 14px oklch(0.7 0.13 254 / 0.55); animation: intro-rule 700ms cubic-bezier(0.16, 1, 0.3, 1) 220ms backwards; }
-@keyframes intro-rule { from { transform: scaleX(0); opacity: 0.3; } }
 .intro-words { margin-top: 24px; display: grid; justify-items: center; gap: 4px; text-align: center; }
-.intro-title { font-size: 30px; font-weight: 620; letter-spacing: -0.025em; line-height: 1.1; animation: intro-rise 560ms cubic-bezier(0.16, 1, 0.3, 1) 380ms backwards; }
 .intro-org { margin-top: 6px; font-size: 14.5px; font-weight: 500; color: oklch(0.86 0.025 254); animation: intro-rise 560ms cubic-bezier(0.16, 1, 0.3, 1) 470ms backwards; }
 .intro-when { font-size: 12.5px; color: oklch(0.7 0.025 254); font-variant-numeric: tabular-nums; animation: intro-rise 560ms cubic-bezier(0.16, 1, 0.3, 1) 540ms backwards; }
 @keyframes intro-rise { from { opacity: 0; transform: translateY(8px); } }
-html[data-intro-lift] :is(.intro-rule, .intro-words) { animation: intro-out 240ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards; }
+html[data-intro-lift] .intro-words { animation: intro-out 240ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards; }
 @keyframes intro-out { to { opacity: 0; transform: translateY(-20px); } }
 
 /* Under the screen the page waits, then settles in from the lift. A page's content that arrives later

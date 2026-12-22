@@ -78,8 +78,8 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
       </div>
       <p className="muted" style={{ maxWidth: 780 }}>
         {say(
-          "Charges that are not fully paid. Tick the ones that were paid and record them. Trackr creates one payment per tenant on the date you give. The collection rate, arrears and payment insights on the dashboard use this list.",
-          "Facturi care nu sunt plătite integral. Bifează-le pe cele plătite și înregistrează-le. Trackr creează o plată pentru fiecare chiriaș la data pe care o dai. Rata de încasare, restanțele și analizele de plată din panou folosesc această listă.",
+          "Charges that are not fully paid. Tick the ones that were paid and record them. Nerva creates one payment per tenant on the date you give. The collection rate, arrears and payment insights on the dashboard use this list.",
+          "Facturi care nu sunt plătite integral. Bifează-le pe cele plătite și înregistrează-le. Nerva creează o plată pentru fiecare chiriaș la data pe care o dai. Rata de încasare, restanțele și analizele de plată din panou folosesc această listă.",
         )}
       </p>
       {typeof sp.paid === "string" && <div className="notice ok" role="status">{say(`${sp.paid} charges recorded as paid.`, `${sp.paid} facturi înregistrate ca plătite.`)}</div>}

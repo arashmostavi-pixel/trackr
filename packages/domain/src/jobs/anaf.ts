@@ -7,7 +7,7 @@ import {
 } from "../efactura";
 
 /**
- * ANAF's web services, as Trackr uses them.
+ * ANAF's web services, as Nerva uses them.
  *
  * Public, no account needed (webservicesp.anaf.ro): the taxpayer register (PlatitorTvaRest v9),
  * the XML validator and the XML-to-PDF rendering. These work before any SPV connection.

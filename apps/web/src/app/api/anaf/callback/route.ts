@@ -8,7 +8,7 @@ import { inOrg, requireCtx } from "@/lib/context";
 import { readState, STATE_COOKIE } from "../state";
 
 /**
- * ANAF sends the certificate holder back here with a one-time code. Trackr exchanges it for
+ * ANAF sends the certificate holder back here with a one-time code. Nerva exchanges it for
  * tokens, encrypts and stores them, and tries one read call to show which companies it can reach.
  */
 export async function GET(req: Request) {

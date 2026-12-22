@@ -5,7 +5,7 @@ import { lease, tenant } from "./leasing";
 import { connection } from "./integration";
 
 /**
- * RO e-Factura through ANAF's SPV. Invoices Trackr issues from charges, invoices suppliers send
+ * RO e-Factura through ANAF's SPV. Invoices Nerva issues from charges, invoices suppliers send
  * that ANAF delivers, the rules that book them, and the encrypted OAuth tokens.
  *
  * Status of an issued invoice:

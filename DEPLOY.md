@@ -1,4 +1,4 @@
-# Putting Trackr on the internet
+# Putting Nerva on the internet
 
 This describes one way to host it: [Render](https://render.com), in its Frankfurt (EU) region.
 The file `render.yaml` in this repository defines everything. **It has not been run yet**: the first

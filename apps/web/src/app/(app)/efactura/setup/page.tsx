@@ -125,20 +125,20 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
             <>
               <p><span className="badge">{say("Waiting for the ANAF application", "În așteptarea aplicației ANAF")}</span></p>
               <p>{say(
-                "Trackr talks to SPV as an OAuth application registered once with ANAF. Its Client ID and Client Secret go in the server's .env; after a restart, the button to connect appears here.",
-                "Trackr comunică cu SPV ca aplicație OAuth înregistrată o singură dată la ANAF. Client ID și Client Secret se pun în fișierul .env al serverului; după repornire, aici apare butonul de conectare.",
+                "Nerva talks to SPV as an OAuth application registered once with ANAF. Its Client ID and Client Secret go in the server's .env; after a restart, the button to connect appears here.",
+                "Nerva comunică cu SPV ca aplicație OAuth înregistrată o singură dată la ANAF. Client ID și Client Secret se pun în fișierul .env al serverului; după repornire, aici apare butonul de conectare.",
               )}</p>
             </>
           )}
         </section>
         <section className="card">
-          <h3 className="sub-h">{say("Registering Trackr with ANAF (once)", "Înregistrarea Trackr la ANAF (o singură dată)")}</h3>
+          <h3 className="sub-h">{say("Registering Nerva with ANAF (once)", "Înregistrarea Nerva la ANAF (o singură dată)")}</h3>
           <ol className="ef-guide">
             <li>{say("Sign in at anaf.ro with the qualified certificate, then Servicii online › Înregistrare utilizatori › Editare profil Oauth.", "Autentificați-vă pe anaf.ro cu certificatul calificat, apoi Servicii online › Înregistrare utilizatori › Editare profil Oauth.")}</li>
-            <li>{say("Add an application named Trackr and tick the E-Factura service.", "Adăugați o aplicație numită Trackr și bifați serviciul E-Factura.")}</li>
+            <li>{say("Add an application named Nerva and tick the E-Factura service.", "Adăugați o aplicație numită Nerva și bifați serviciul E-Factura.")}</li>
             <li>{say("As callback URL enter exactly:", "Ca adresă de callback introduceți exact:")} <code className="ef-code">{st.env.redirectUri}</code></li>
             <li>{say("Generate the Client ID and copy the Client ID and Client Secret into .env:", "Generați Client ID și copiați Client ID și Client Secret în .env:")} <code className="ef-code">ANAF_CLIENT_ID=…{"\n"}ANAF_CLIENT_SECRET=…</code></li>
-            <li>{say("Restart Trackr, then press Connect to SPV.", "Reporniți Trackr, apoi apăsați Conectează la SPV.")}</li>
+            <li>{say("Restart Nerva, then press Connect to SPV.", "Reporniți Nerva, apoi apăsați Conectează la SPV.")}</li>
           </ol>
           <p className="muted small">{say(
             "The callback must be reachable by your browser and match the registered one character for character. Tokens are encrypted (AES-256-GCM) before they are stored, never shown, and kept out of the audit log. Access lasts 90 days and renews by itself for a year; then the certificate is needed again.",
@@ -147,7 +147,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
         </section>
       </div>
 
-      <h2 id="settings">{say("3. How Trackr works with SPV", "3. Cum lucrează Trackr cu SPV")}</h2>
+      <h2 id="settings">{say("3. How Nerva works with SPV", "3. Cum lucrează Nerva cu SPV")}</h2>
       <section className="card">
         <form action={saveSettingsAction}>
           <fieldset disabled={!can} className="plain">

@@ -39,7 +39,7 @@ export default async function EfacturaPage({ searchParams }: { searchParams: Pro
   for (const c of charges) byCur.set(c.currency, (byCur.get(c.currency) ?? 0) + c.net + c.vat);
   const steps = [
     { done: st.entities.length > 0 && ready === st.entities.length, en: `Company details complete (${ready} of ${st.entities.length})`, ro: `Datele companiilor complete (${ready} din ${st.entities.length})`, href: "/efactura/setup#companies" },
-    { done: st.env.configured, en: "Trackr's ANAF application set up on the server", ro: "Aplicația ANAF a Trackr configurată pe server", href: "/efactura/setup#connect" },
+    { done: st.env.configured, en: "Nerva's ANAF application set up on the server", ro: "Aplicația ANAF a Nerva configurată pe server", href: "/efactura/setup#connect" },
     { done: connected, en: "Connected to SPV with the qualified certificate", ro: "Conectat la SPV cu certificatul calificat", href: "/efactura/setup#connect" },
     { done: st.settings.environment === "prod", en: "Switched from ANAF's test environment to production", ro: "Trecut din mediul de test ANAF în producție", href: "/efactura/setup#settings" },
   ];
@@ -75,8 +75,8 @@ export default async function EfacturaPage({ searchParams }: { searchParams: Pro
             ))}
           </ol>
           <p className="muted small">{say(
-            "Until SPV is connected, Trackr already drafts and numbers invoices, checks them against the Romanian rules and ANAF's own validator, and checks tenants in ANAF's public register.",
-            "Până la conectarea SPV, Trackr deja pregătește și numerotează facturi, le verifică după regulile naționale și cu validatorul ANAF și verifică chiriașii în registrul public ANAF.",
+            "Until SPV is connected, Nerva already drafts and numbers invoices, checks them against the Romanian rules and ANAF's own validator, and checks tenants in ANAF's public register.",
+            "Până la conectarea SPV, Nerva deja pregătește și numerotează facturi, le verifică după regulile naționale și cu validatorul ANAF și verifică chiriașii în registrul public ANAF.",
           )}</p>
         </section>
       )}

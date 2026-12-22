@@ -5,7 +5,7 @@ primary_target: "src/app/(app)/page.tsx"
 related_targets: []
 ---
 
-# Surface brief: Trackr app shell and Portfolio overview
+# Surface brief: Nerva app shell and Portfolio overview
 
 Scope: the whole authenticated app (shell, navigation, controls, tables, figures, stacking plan); first surface is the Portfolio overview, then Property, Development, Loans, Bank.
 Mode: Operate.
@@ -15,7 +15,7 @@ Open decisions: none.
 
 ## Direction contract
 
-THESIS: Every Trackr screen is a drawing sheet for the owner's buildings: ink linework on drafting film, and each page's context (organisation, sheet, date, comparison, currency) set in a title block (cartuș) like a real plan. It refuses the white-card SaaS dashboard with a blue accent and the dark trading terminal.
+THESIS: Every Nerva screen is a drawing sheet for the owner's buildings: ink linework on drafting film, and each page's context (organisation, sheet, date, comparison, currency) set in a title block (cartuș) like a real plan. It refuses the white-card SaaS dashboard with a blue accent and the dark trading terminal.
 
 OWN-WORLD: Drafting-film ground (cool pale grey), white sheets ruled with 1px ink lines, near-square corners, no shadows. Rail in deep diazo ink (violet-black) with pale lettering; diazo violet for selection, links and primary actions. Construction red for problems, ochre for watch, drafting green for healthy, used only for state. Archivo throughout: normal width for reading, narrow width (title-block lettering) for headings, labels of the title block and figures; tabular digits. Hatching marks empty space.
 

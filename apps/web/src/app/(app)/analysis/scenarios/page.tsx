@@ -78,7 +78,7 @@ export default async function ScenariosPage({ searchParams }: { searchParams: Pr
             </tr>
           </tbody>
         </table>
-        <p className="muted small">{say("Red: LTV over 70%, ICR under 1.5x, DSCR under 1.1x, a covenant broken, or a quarter of equity lost. The presets are Trackr's, not a supervisor's.", "Roșu: LTV peste 70%, ICR sub 1,5x, DSCR sub 1,1x, o covenantă încălcată sau un sfert din capital pierdut. Scenariile predefinite sunt ale Trackr, nu ale unui supraveghetor.")}</p>
+        <p className="muted small">{say("Red: LTV over 70%, ICR under 1.5x, DSCR under 1.1x, a covenant broken, or a quarter of equity lost. The presets are Nerva's, not a supervisor's.", "Roșu: LTV peste 70%, ICR sub 1,5x, DSCR sub 1,1x, o covenantă încălcată sau un sfert din capital pierdut. Scenariile predefinite sunt ale Nerva, nu ale unui supraveghetor.")}</p>
       </div>
       {saved.length > 0 && ctx.canWrite && (
         <section className="risk-section">

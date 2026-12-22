@@ -42,7 +42,7 @@ A portfolio dashboard and back office for property owners: one place that shows 
 
 ## Brand Commitments
 
-- Name: Trackr.
+- Name: Nerva.
 - The original brief asks for a premium, calm interface, and the owner asked for a simple UI that anyone in the organization can use, not only experts.
 
 ## Evidence on Hand

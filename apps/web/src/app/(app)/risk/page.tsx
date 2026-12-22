@@ -150,8 +150,8 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
       <section id="income" className="risk-section">
         <h2>{say("Income and tenants", "Venituri și chiriași")}</h2>
         <p className="lede">{say(
-          "Leases end and tenants fail in every portfolio. The question is how much rent to expect to lose and budget for. Trackr weights each lease ending by the chance the tenant leaves, the months a space usually stays empty and the cost to re-let it, as valuers do, and each tenant by its yearly default rate. The assumptions are yours to change.",
-          "În orice portofoliu contractele expiră și unii chiriași intră în dificultate. Întrebarea este câtă chirie să te aștepți să pierzi și să bugetezi. Trackr ponderează fiecare expirare cu șansa ca chiriașul să plece, lunile în care un spațiu stă de obicei liber și costul de reînchiriere, ca evaluatorii, iar fiecare chiriaș cu rata lui anuală de neplată. Ipotezele le poți schimba.",
+          "Leases end and tenants fail in every portfolio. The question is how much rent to expect to lose and budget for. Nerva weights each lease ending by the chance the tenant leaves, the months a space usually stays empty and the cost to re-let it, as valuers do, and each tenant by its yearly default rate. The assumptions are yours to change.",
+          "În orice portofoliu contractele expiră și unii chiriași intră în dificultate. Întrebarea este câtă chirie să te aștepți să pierzi și să bugetezi. Nerva ponderează fiecare expirare cu șansa ca chiriașul să plece, lunile în care un spațiu stă de obicei liber și costul de reînchiriere, ca evaluatorii, iar fiecare chiriaș cu rata lui anuală de neplată. Ipotezele le poți schimba.",
         )}</p>
         <div className="grid g2">
           <div className="card">

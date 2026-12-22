@@ -35,7 +35,7 @@ export const NO_SHOCK: Shock = { rent: 0, vacancy: 0, yieldShift: 0, value: 0, r
 
 export interface Scenario { key: string; name: { en: string; ro: string }; note: { en: string; ro: string }; shock: Shock }
 
-/** Trackr's preset scenarios. Organizations add their own; these are not a supervisor's. */
+/** Nerva's preset scenarios. Organizations add their own; these are not a supervisor's. */
 export const SCENARIO_PRESETS: Scenario[] = [
   { key: "moderate", name: { en: "Moderate downturn", ro: "Recesiune moderată" }, note: { en: "Rents 5% lower, 5% more empty space, yields 0.5 points higher, rates 1 point higher, costs 5% higher.", ro: "Chirii cu 5% mai mici, 5% mai mult spațiu liber, randamente cu 0,5 puncte mai mari, dobânzi cu 1 punct mai mari, costuri cu 5% mai mari." }, shock: { ...NO_SHOCK, rent: -0.05, vacancy: 0.05, yieldShift: 0.005, rate: 0.01, costs: 0.05 } },
   { key: "severe", name: { en: "Severe downturn", ro: "Recesiune severă" }, note: { en: "Rents 10% lower, 10% more empty space, yields 1 point higher, rates 2 points higher, costs 10% higher.", ro: "Chirii cu 10% mai mici, 10% mai mult spațiu liber, randamente cu 1 punct mai mari, dobânzi cu 2 puncte mai mari, costuri cu 10% mai mari." }, shock: { ...NO_SHOCK, rent: -0.1, vacancy: 0.1, yieldShift: 0.01, rate: 0.02, costs: 0.1 } },

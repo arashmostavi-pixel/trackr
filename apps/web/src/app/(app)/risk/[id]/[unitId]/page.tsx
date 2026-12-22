@@ -144,7 +144,7 @@ export default async function UnitRiskPage({ params, searchParams }: { params: P
           <div className="card">
             <h3 className="sub-h">{say("Empty space", "Spațiu liber")}</h3>
             <dl className="facts">
-              <div><dt>{say("Empty since", "Liber din")}</dt><dd>{u.vacantDays == null ? say("Never let in Trackr", "Niciodată închiriat în Trackr") : `${num(u.vacantDays / 30.4375, L, 0)} ${say("months", "luni")}`}</dd></div>
+              <div><dt>{say("Empty since", "Liber din")}</dt><dd>{u.vacantDays == null ? say("Never let in Nerva", "Niciodată închiriat în Nerva") : `${num(u.vacantDays / 30.4375, L, 0)} ${say("months", "luni")}`}</dd></div>
               <div><dt>{say("Market rent lost a month", "Chirie de piață pierdută pe lună")}</dt><dd>{money(u.vacancyCostMonth, cur, L, { compact: false })}</dd></div>
               <div><dt>{say("Market rent per sqm", "Chirie de piață pe mp")}</dt><dd>{money(u.ervPerSqm, cur, L, { compact: false, digits: 2 })}</dd></div>
             </dl>

@@ -2,7 +2,7 @@ import { fold } from "./ro";
 import { type Line, RENT_EXEMPTION_RO, round2, type VatCategory } from "./ubl";
 
 /**
- * From Trackr's charges (what each lease owes) to invoice lines, and from received supplier
+ * From Nerva's charges (what each lease owes) to invoice lines, and from received supplier
  * invoices to a booking proposal. Pure functions: the web layer reads the rows and saves the
  * results.
  */

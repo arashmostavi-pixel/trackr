@@ -12,7 +12,7 @@ import { cancelDraftAction, issueAction, refreshAction, sendAction } from "../ac
 
 const FILTERS = ["", "draft", "issued", "rejected", "sent", "accepted", "cancelled"] as const;
 
-/** Every invoice Trackr has drafted or issued, with what to do next, selectable in bulk. */
+/** Every invoice Nerva has drafted or issued, with what to do next, selectable in bulk. */
 export default async function InvoicesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const ctx = await requireCtx();
   const L = ctx.locale;

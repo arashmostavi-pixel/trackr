@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { aiSettings, saveAiSettings } from "@/lib/ai";
 import { assertAdmin, requireCtx } from "@/lib/context";
 
-/** Switches Ask Trackr on or off for the organization. Owners and asset managers only. */
+/** Switches Ask Nerva on or off for the organization. Owners and asset managers only. */
 export async function saveAiAction(formData: FormData) {
   const ctx = await requireCtx();
   assertAdmin(ctx);

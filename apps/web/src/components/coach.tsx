@@ -41,8 +41,7 @@ function suggestions(path: string, l: Locale): string[] {
 
 const MARK = (
   <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M4 20h16M6 20V10h12v10M6 15h12M12 10v10M8.5 10V6.5h7V10" />
-    <path d="M19 2.5l.6 1.4 1.4.6-1.4.6L19 6.5l-.6-1.4-1.4-.6 1.4-.6z" fill="currentColor" stroke="none" />
+    <path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z" />
   </svg>
 );
 
@@ -79,7 +78,7 @@ const recognitionCtor = (): RecognitionCtor | null => {
 };
 
 /**
- * Ask Trackr, in the corner of every page. The button grows into the panel (a container transform),
+ * Ask Nerva, in the corner of every page. The button grows into the panel (a container transform),
  * and the panel shrinks back into it. The panel names the page it is on, says what it can and cannot
  * do, offers questions for the page, shows which figures it is reading while it works, keeps the
  * start of each answer in view, and keeps recent conversations in this browser.
@@ -303,7 +302,7 @@ export function Coach({ locale, userKey }: { locale: Locale; userKey: string }) 
   };
 
   const ERR: Record<string, string> = {
-    off: s("Ask Trackr is switched off for this organization.", "Întreabă Trackr este oprit pentru această organizație."),
+    off: s("Ask Nerva is switched off for this organization.", "Întreabă Nerva este oprit pentru această organizație."),
     not_configured: s("AI is not set up on this server.", "AI-ul nu este configurat pe acest server."),
     rate: s("Too many questions in the last hour. Try again later.", "Prea multe întrebări în ultima oră. Încearcă mai târziu."),
     bad_key: s("The API key was refused. Check ANTHROPIC_API_KEY in .env.", "Cheia API a fost refuzată. Verifică ANTHROPIC_API_KEY în .env."),
@@ -340,17 +339,17 @@ export function Coach({ locale, userKey }: { locale: Locale; userKey: string }) 
   return (
     <>
       {phase === "closed" && (
-        <button ref={fabRef} type="button" className="coach-fab" onClick={show} aria-label={s("Ask Trackr (Ctrl+J)", "Întreabă Trackr (Ctrl+J)")} title={s("Ask Trackr  Ctrl+J", "Întreabă Trackr  Ctrl+J")}>
+        <button ref={fabRef} type="button" className="coach-fab" onClick={show} aria-label={s("Ask Nerva (Ctrl+J)", "Întreabă Nerva (Ctrl+J)")} title={s("Ask Nerva  Ctrl+J", "Întreabă Nerva  Ctrl+J")}>
           {MARK}
         </button>
       )}
       {phase !== "closed" && (
-        <section ref={panelRef} className={`coach${wide ? " wide" : ""}${entering ? " entering" : ""}`} data-phase={phase} role="dialog" aria-label={s("Ask Trackr", "Întreabă Trackr")}
+        <section ref={panelRef} className={`coach${wide ? " wide" : ""}${entering ? " entering" : ""}`} data-phase={phase} role="dialog" aria-label={s("Ask Nerva", "Întreabă Nerva")}
           onAnimationEnd={(e) => { if (e.target === panelRef.current && phase === "closing") setPhase("closed"); }}>
           <header className="coach-head">
             <span className={`coach-mark${busy ? " busy" : ""}`}>{MARK}</span>
             <div className="coach-title">
-              <b>{s("Ask Trackr", "Întreabă Trackr")}</b>
+              <b>{s("Ask Nerva", "Întreabă Nerva")}</b>
               <span className="muted small">{view === "history" ? s("Recent conversations", "Conversații recente") : view === "settings" ? s("What it knows and sends", "Ce știe și ce trimite") : where ? s(`On ${where}`, `Pe pagina ${where}`) : s("Answers from your figures", "Răspunsuri din cifrele tale")}</span>
             </div>
             <div className="coach-tools">
@@ -383,8 +382,8 @@ export function Coach({ locale, userKey }: { locale: Locale; userKey: string }) 
           {view === "settings" && (
             <div className="coach-body">
               <h3 className="sub-h">{s("Keep in mind", "De ținut minte")}</h3>
-              <p className="muted small" style={{ marginTop: 0 }}>{s("Notes Ask Trackr uses in every answer to you, for example \"I report to the bank every quarter\" or \"Floreasca is for sale\". Only you see them.", "Note pe care Întreabă Trackr le folosește în fiecare răspuns pentru tine, de exemplu „Raportez băncii trimestrial” sau „Floreasca este de vânzare”. Doar tu le vezi.")}</p>
-              <textarea value={memory} onChange={(e) => setMemory(e.target.value)} rows={5} maxLength={2000} style={{ width: "100%" }} aria-label={s("Notes for Ask Trackr", "Note pentru Întreabă Trackr")} />
+              <p className="muted small" style={{ marginTop: 0 }}>{s("Notes Ask Nerva uses in every answer to you, for example \"I report to the bank every quarter\" or \"Floreasca is for sale\". Only you see them.", "Note pe care Întreabă Nerva le folosește în fiecare răspuns pentru tine, de exemplu „Raportez băncii trimestrial” sau „Floreasca este de vânzare”. Doar tu le vezi.")}</p>
+              <textarea value={memory} onChange={(e) => setMemory(e.target.value)} rows={5} maxLength={2000} style={{ width: "100%" }} aria-label={s("Notes for Ask Nerva", "Note pentru Întreabă Nerva")} />
               <div className="bar" style={{ marginTop: 6 }}>
                 <button type="button" className="btn sm primary" onClick={saveMemory}>{s("Save notes", "Salvează notele")}</button>
                 {memory && <button type="button" className="btn sm" onClick={() => setMemory("")}>{s("Clear", "Golește")}</button>}
@@ -392,7 +391,7 @@ export function Coach({ locale, userKey }: { locale: Locale; userKey: string }) 
               </div>
               <h3 className="sub-h" style={{ marginTop: 16 }}>{s("Privacy", "Confidențialitate")}</h3>
               <ul className="small coach-list">
-                <li>{s("Answers are written by Claude, Anthropic's AI. It reads only figures Trackr calculated; it cannot change anything.", "Răspunsurile sunt scrise de Claude, AI-ul Anthropic. Citește doar cifre calculate de Trackr; nu poate schimba nimic.")}</li>
+                <li>{s("Answers are written by Claude, Anthropic's AI. It reads only figures Nerva calculated; it cannot change anything.", "Răspunsurile sunt scrise de Claude, AI-ul Anthropic. Citește doar cifre calculate de Nerva; nu poate schimba nimic.")}</li>
                 <li>{state?.masked ? s("Tenant names are replaced by codes before anything is sent; you see the real names.", "Numele chiriașilor sunt înlocuite cu coduri înainte de trimitere; tu vezi numele reale.") : s("Tenant names are sent. An owner can hide them.", "Numele chiriașilor se trimit. Un proprietar le poate ascunde.")}</li>
                 <li>{s("Contact details are never sent. Conversations stay in this browser.", "Datele de contact nu se trimit niciodată. Conversațiile rămân în acest browser.")}</li>
                 {canDictate && <li>{s("Dictation uses your browser's speech service, which may send the audio to its maker.", "Dictarea folosește serviciul de voce al browserului, care poate trimite sunetul producătorului său.")}</li>}
@@ -407,7 +406,7 @@ export function Coach({ locale, userKey }: { locale: Locale; userKey: string }) 
                 <div className="coach-body" ref={logRef} onScroll={onScroll} aria-live="polite">
                   {state && !ready && (
                     <div className="coach-off">
-                      <p>{!state.configured ? s("Ask Trackr needs an API key on the server: add ANTHROPIC_API_KEY to .env and restart.", "Întreabă Trackr are nevoie de o cheie API pe server: adaugă ANTHROPIC_API_KEY în .env și repornește.") : s("Ask Trackr is off for this organization.", "Întreabă Trackr este oprit pentru această organizație.")}</p>
+                      <p>{!state.configured ? s("Ask Nerva needs an API key on the server: add ANTHROPIC_API_KEY to .env and restart.", "Întreabă Nerva are nevoie de o cheie API pe server: adaugă ANTHROPIC_API_KEY în .env și repornește.") : s("Ask Nerva is off for this organization.", "Întreabă Nerva este oprit pentru această organizație.")}</p>
                       {state.configured && state.canAdmin && <Link className="btn sm primary" href="/analysis/ask" onClick={hide}>{s("Switch it on", "Pornește-l")}</Link>}
                       {state.configured && !state.canAdmin && <p className="muted small">{s("An owner or asset manager can switch it on.", "Un proprietar sau administrator de active îl poate porni.")}</p>}
                     </div>
@@ -416,7 +415,7 @@ export function Coach({ locale, userKey }: { locale: Locale; userKey: string }) 
                     <div className="coach-start">
                       <div className="coach-hello">
                         <h2>{greeting}</h2>
-                        <p className="muted">{s("I answer from the figures Trackr calculates and link to where they are. I can read, not change.", "Răspund din cifrele calculate de Trackr și îți arăt unde se află. Pot citi, nu modifica.")}</p>
+                        <p className="muted">{s("I answer from the figures Nerva calculates and link to where they are. I can read, not change.", "Răspund din cifrele calculate de Nerva și îți arăt unde se află. Pot citi, nu modifica.")}</p>
                       </div>
                       {ready && brief === null && (
                         <div className="coach-brief loading" aria-hidden>

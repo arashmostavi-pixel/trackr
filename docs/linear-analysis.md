@@ -1,6 +1,6 @@
 # Interface reference: what Linear does, measured
 
-Measured on 12 Dec 2026 in a live Linear workspace (dark theme, 1920 px wide window), using the browser's computed styles. No Linear source code was copied; Trackr's implementation is its own.
+Measured on 12 Dec 2026 in a live Linear workspace (dark theme, 1920 px wide window), using the browser's computed styles. No Linear source code was copied; Nerva's implementation is its own.
 
 ## Type
 | Use | Size / line | Weight | Notes |
@@ -33,9 +33,9 @@ Font: Inter Variable (SIL Open Font License, free), with in-between weights 450 
 - After that, every tab switch renders from local data: measured 140-570 ms here (Projects 163-315, Issues 365-574, Views 141-229, Documents 158-229).
 - Techniques: client-side routing, data already in memory, optimistic updates, keyboard shortcuts, no page reloads.
 
-## What Trackr adopts
+## What Nerva adopts
 - Inter Variable, self-hosted; the same type scale (13 / 12 / 15 / 24).
 - The inset-panel shell, 244 px sidebar, 28 px nav items, pill tabs, 44 px rows, 24 px chips.
 - One-hue neutrals in light and dark, with colour only for state.
 - Speed: prefetched tabs, an instant loading state, client cache of visited tabs, and shared cached data per organization and date.
-- Kept as Trackr's own: the navy accent, the product's content, and its own code.
+- Kept as Nerva's own: the navy accent, the product's content, and its own code.

@@ -81,7 +81,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
           <p className="muted small" style={{ marginTop: 0 }}>
             {L === "ro"
               ? "Situația chiriilor are nevoie de o proprietate. Celelalte importuri iau proprietatea din coloana Proprietate. Proprietatea aleasă aici se folosește doar dacă fișierul nu are această coloană."
-              : "A rent roll needs a property. Other imports take the property from a Property column. Trackr uses the property chosen here only when the file has no such column."}
+              : "A rent roll needs a property. Other imports take the property from a Property column. Nerva uses the property chosen here only when the file has no such column."}
           </p>
           <button className="btn primary" type="submit">{t("import.upload")}</button>
         </form>

@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { Coach } from "@/components/coach";
 import { CommandSearch } from "@/components/command-search";
 import { type NavItem, NavLinks } from "@/components/nav-links";
+import { Wordmark } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cookies } from "next/headers";
 import { setLocaleAction, signOutAction } from "@/lib/actions";
@@ -45,15 +46,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* decides before the first paint whether the opening plays (once per tab) */}
       <script dangerouslySetInnerHTML={{ __html: INTRO_DECIDE }} />
       <Intro
-        title="Trackr" org={ctx.orgName}
+        org={ctx.orgName}
         when={`${say("Portfolio at", "Portofoliu la")} ${new Intl.DateTimeFormat(ctx.locale === "ro" ? "ro-RO" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Bucharest" }).format(new Date())}`}
       />
       <aside className="side">
         <div className="brand">
-          <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8">
-            <path d="M3 20h16M5 20V9h12v11M5 14.5h12M11 9v11M7 9V5h8v4" />
-          </svg>
-          Trackr
+          <Wordmark height={17} />
         </div>
         <CommandSearch
           pages={items.map((i) => ({ label: i.label, href: i.href }))}

@@ -60,7 +60,7 @@ export async function GET(req: Request) {
   const groupName: Record<string, string> = { office: t("Offices", "Birouri"), retail: t("Retail", "Comercial"), industrial: t("Industrial", "Industrial"), residential: t("Residential", "Rezidențial"), other: t("Other", "Altele") };
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = "Trackr";
+  wb.creator = "Nerva";
   wb.created = new Date();
 
   // Summary

@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Trackr",
+  title: "Nerva",
   description: "Property portfolio dashboard",
   robots: { index: false, follow: false },
 };

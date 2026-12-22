@@ -10,12 +10,12 @@ import { autoConfirm } from "./bank";
 
 /**
  * Live bank transactions through open banking (PSD2), using Enable Banking as the licensed
- * provider. The account holder approves access at their own bank; Trackr never sees the bank
+ * provider. The account holder approves access at their own bank; Nerva never sees the bank
  * password and can only read. Approval lasts up to 180 days, then it is given again.
  *
  * API: https://enablebanking.com/docs/api/reference/. Each call carries a short-lived JWT signed
  * with the application's private key. Background reads are limited to about four a day by many
- * banks, so Trackr syncs every six hours; a sync a person asks for carries their IP address and
+ * banks, so Nerva syncs every six hours; a sync a person asks for carries their IP address and
  * browser, as the API requires, and does not count towards that limit.
  */
 export interface FeedEnv { appId: string; key: string; apiUrl: string; redirectUri: string; configured: boolean; problem: string | null }
@@ -246,7 +246,7 @@ export async function syncFeed(tx: Tx, orgId: string, connectionId: string, psu?
     } catch (err) {
       if (!(err instanceof FeedError)) throw err;
       if (err.expired) status = "error";
-      error = err.expired ? "The bank's approval has ended. Connect again to continue." : err.status === 429 ? "The bank's daily limit was reached. Trackr tries again later." : err.message;
+      error = err.expired ? "The bank's approval has ended. Connect again to continue." : err.status === 429 ? "The bank's daily limit was reached. Nerva tries again later." : err.message;
       break;
     }
   }

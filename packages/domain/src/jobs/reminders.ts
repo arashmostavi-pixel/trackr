@@ -23,7 +23,7 @@ export function mailer(env: Record<string, string | undefined> = process.env) {
   const url = env.SMTP_URL?.trim();
   const from = env.MAIL_FROM?.trim();
   if (!url) return null;
-  if (url === "log") return { transport: nodemailer.createTransport({ jsonTransport: true }), from: from || "Trackr <no-reply@trackr.test>", test: true };
+  if (url === "log") return { transport: nodemailer.createTransport({ jsonTransport: true }), from: from || "Nerva <no-reply@trackr.test>", test: true };
   if (!from) return null;
   return { transport: nodemailer.createTransport(url), from, test: false };
 }

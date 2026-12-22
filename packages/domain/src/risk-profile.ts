@@ -165,7 +165,7 @@ export const RISK_TAB_INDICATORS: RiskTabIndicator[] = [
 
 export const riskIndicator = (k: RiskKey) => RISK_TAB_INDICATORS.find((i) => i.key === k)!;
 
-/** The organization's thresholds for a signal: its own if set, else Trackr's. */
+/** The organization's thresholds for a signal: its own if set, else Nerva's. */
 export function thresholdOf(i: RiskTabIndicator, s?: RiskSettings): { warn: number; bad: number | null } {
   const o = s?.thresholds[i.key];
   const warn = o?.warn ?? i.warn;
@@ -1113,7 +1113,7 @@ export function actionPlan(ds: Dataset, profile: RiskProfile, scope?: Set<string
     if (c.share == null || c.share >= 0.8) continue;
     out.push({ ...base, key: `data-${c.key}`, kind: "data", status: "planned", severity: "na", propertyId: null, propertyName: null, title: c.name.en, actBy: null, eventDate: null, impact: 0, impactKind: "at_stake",
       situation: T(`${c.name.en}: ${pctText(c.share)} filled in.`, `${c.name.ro}: ${pctText(c.share)} completat.`),
-      next: T("Fill it in on each property's risk page or import it from Excel. Until then, Trackr uses its default assumptions.", "Completează pe pagina de risc a fiecărei proprietăți sau importă din Excel. Până atunci, Trackr folosește ipotezele implicite.") });
+      next: T("Fill it in on each property's risk page or import it from Excel. Until then, Nerva uses its default assumptions.", "Completează pe pagina de risc a fiecărei proprietăți sau importă din Excel. Până atunci, Nerva folosește ipotezele implicite.") });
   }
 
   return out.sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || (a.actBy ?? "9999").localeCompare(b.actBy ?? "9999") || b.impact - a.impact);

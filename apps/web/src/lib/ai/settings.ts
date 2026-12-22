@@ -19,7 +19,7 @@ export async function aiSettings(ctx: Pick<Ctx, "orgId" | "userId">): Promise<Ai
 }
 export const saveAiSettings = (ctx: Pick<Ctx, "orgId" | "userId">, s: AiSettings) => writeSetting(ctx, AI_SETTING_KEY, s);
 
-/** What the user wants Ask Trackr to keep in mind, in their own words. Theirs alone, editable and deletable. */
+/** What the user wants Ask Nerva to keep in mind, in their own words. Theirs alone, editable and deletable. */
 export async function aiMemory(ctx: Pick<Ctx, "orgId" | "userId">): Promise<string> {
   const v = await read(ctx, memoryKey(ctx.userId));
   return typeof v === "object" && v && typeof (v as { text?: unknown }).text === "string" ? (v as { text: string }).text : "";

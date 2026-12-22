@@ -36,8 +36,8 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
         <div>
           <h1>{say("Rent reminders", "Notificări de plată")}</h1>
           <p>{say(
-            "Trackr emails each tenant's reminder contacts before rent is due, on the due date and after it, once per step. All the charges of one tenant go in one email. Tenants can be left out on their page.",
-            "Trackr trimite email contactelor fiecărui chiriaș înainte de scadență, în ziua scadenței și după, o singură dată pe etapă. Toate sumele unui chiriaș merg într-un singur email. Un chiriaș poate fi exclus din pagina lui.",
+            "Nerva emails each tenant's reminder contacts before rent is due, on the due date and after it, once per step. All the charges of one tenant go in one email. Tenants can be left out on their page.",
+            "Nerva trimite email contactelor fiecărui chiriaș înainte de scadență, în ziua scadenței și după, o singură dată pe etapă. Toate sumele unui chiriaș merg într-un singur email. Un chiriaș poate fi exclus din pagina lui.",
           )}</p>
         </div>
       </div>

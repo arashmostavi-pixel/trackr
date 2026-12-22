@@ -60,7 +60,7 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
       text: say(`Value the top improvements would add. ${opt.reviews.filter((r) => r.verdict === "review").length} properties to review.`, `Valoarea pe care ar adăuga-o principalele îmbunătățiri. ${opt.reviews.filter((r) => r.verdict === "review").length} proprietăți de reanalizat.`),
     },
     {
-      href: "/analysis/ask", title: say("Ask Trackr", "Întreabă Trackr"), big: "?",
+      href: "/analysis/ask", title: say("Ask Nerva", "Întreabă Nerva"), big: "?",
       text: say("Questions in plain words, answered from these figures.", "Întrebări în cuvinte simple, cu răspunsuri din aceste cifre."),
     },
   ];

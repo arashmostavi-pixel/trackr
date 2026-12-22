@@ -11,7 +11,7 @@ function build() {
     throw new Error("BETTER_AUTH_SECRET must be set to at least 32 random characters in production");
   }
   return betterAuth({
-    appName: "Trackr",
+    appName: "Nerva",
     // RENDER_EXTERNAL_URL is set by the host; an explicit BETTER_AUTH_URL (custom domain) wins.
     baseURL: process.env.BETTER_AUTH_URL ?? process.env.RENDER_EXTERNAL_URL,
     secret: process.env.BETTER_AUTH_SECRET,
@@ -29,7 +29,7 @@ function build() {
     emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 12 },
     session: { expiresIn: 60 * 60 * 12, updateAge: 60 * 60 },
     advanced: { database: { generateId: "uuid" } },
-    plugins: [twoFactor({ issuer: "Trackr" }), nextCookies()],
+    plugins: [twoFactor({ issuer: "Nerva" }), nextCookies()],
   });
 }
 

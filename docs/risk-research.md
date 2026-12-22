@@ -1,6 +1,6 @@
 # Risk tab: research and design
 
-This note records what banks, supervisors and portfolio managers measure when they look at real-estate risk, and how the Risks tab maps each measure to data Trackr holds. Every figure in the tab is computed by fixed, published rules. No figure comes from a model or a service outside Trackr.
+This note records what banks, supervisors and portfolio managers measure when they look at real-estate risk, and how the Risks tab maps each measure to data Nerva holds. Every figure in the tab is computed by fixed, published rules. No figure comes from a model or a service outside Nerva.
 
 ## Who reads the Risks tab
 
@@ -24,11 +24,11 @@ This note records what banks, supervisors and portfolio managers measure when th
 | MSCI Portfolio Income Insights (IRIS), IPD income-quality research | Income risk is tracked through tenant risk, lease events, over-renting, tenant concentration and WAULT. Looking only at the top 10 tenants misses much of the risk. |
 | Law 212/2022 on reducing seismic risk (Romania) | Seismic classes RsI (may collapse) to RsIV. Banks avoid lending against RsI and the older "U" classifications. |
 | BNR Financial Stability Reports, 2025–2026 | Commercial real-estate loans perform worse than other corporate loans. Foreign-currency lending is high, so the currency of the debt against the rent matters. |
-| CRREM | Transition risk measured as the year a building's energy use exceeds a decarbonisation pathway. CRREM pathways are licensed data, so Trackr records the EPC class and energy use per square metre instead and does not ship the pathways. |
+| CRREM | Transition risk measured as the year a building's energy use exceeds a decarbonisation pathway. CRREM pathways are licensed data, so Nerva records the EPC class and energy use per square metre instead and does not ship the pathways. |
 
 ## Risk families and measures
 
-Thresholds are Trackr defaults. Each one is printed beside its measure.
+Thresholds are Nerva defaults. Each one is printed beside its measure.
 
 ### 1. Leverage and debt service (lender view)
 - LTV: loan balance / value of the security. Watch from 60%, act above 75%. The Basel III LTV band (up to 60%, 60 to 80%, over 80%) is shown beside it.
@@ -106,7 +106,7 @@ The first version turned every lease ending within six months red with "act now"
 ### What a colour means
 Risk-appetite practice separates a limit from an appetite or target. The Institute of Operational Risk reads green as acceptable, keep monitoring, and amber as tolerable, investigate ([IOR](https://www.ior-institute.org/)). ASIC's guidance to boards treats amber as a discussion point and red as needing action to return within appetite ([ASIC REP 802](https://asic.gov.au/)). ServiceNow's GRC model uses amber for approaching a limit and red for crossing it.
 
-Trackr now has two kinds of signal:
+Nerva now has two kinds of signal:
 - Lender limits (LTV, ICR, DSCR, debt yield, covenant headroom) come from loan agreements. Close is amber, over is red.
 - Targets (lease expiries, tenant concentration, vacancy, hedging, energy class and the rest) are the owner's comfort levels. Past target is amber, "review". A target never turns red.
 
@@ -115,7 +115,7 @@ Red is kept for breaches: a lender limit crossed, a building in seismic class Rs
 ### Expected loss in money, not exposure
 Valuers do not treat a lease end as lost rent. ARGUS market leasing assumptions weight the renewal and re-letting outcomes by a renewal probability: at 75% renewal and 9 months empty for a new tenant, the model carries 2.25 months of vacancy ([REFM](https://www.getrefm.com/), [ARGUS help](https://www.askhaleyargushelp.com/)). Common inputs are a 70% renewal chance and 6 months empty ([rets.ai](https://rets.ai/)). Letting commissions are typically 4 to 6% of total lease value for a new lease and 2 to 3% for a renewal; new tenants commonly get 1 to 3 months rent-free ([Wiss](https://wiss.com/)).
 
-Trackr now shows the expected loss over 12 months in money, split into months empty, letting costs and tenants failing, with the assumptions per type of space editable by the organization. Tenant default rates follow S&P's long-run default study: CCC/C issuers default at about 28% a year, speculative grade at about 2 to 4% ([S&P Global](https://www.spglobal.com/ratings/)). Defaults: grade 1 0.1%, 2 0.3%, 3 1%, 4 4%, 5 25%, no grade 2%.
+Nerva now shows the expected loss over 12 months in money, split into months empty, letting costs and tenants failing, with the assumptions per type of space editable by the organization. Tenant default rates follow S&P's long-run default study: CCC/C issuers default at about 28% a year, speculative grade at about 2 to 4% ([S&P Global](https://www.spglobal.com/ratings/)). Defaults: grade 1 0.1%, 2 0.3%, 3 1%, 4 4%, 5 25%, no grade 2%.
 
 ### A plan with dates
 Renewal talks for commercial leases usually start 9 to 18 months before expiry ([MRI Software](https://www.mrisoftware.com/)); landlords and tenants often start 12 to 24 months ahead ([LoopNet](https://www.loopnet.com/)), and occupier advisers suggest 18 to 24 months for large spaces (JLL). Lenders expect refinancing to start about a year before maturity.

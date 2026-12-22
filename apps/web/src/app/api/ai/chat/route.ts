@@ -7,7 +7,7 @@ const recent = new Map<string, number[]>();
 const LIMIT = 60;
 
 /**
- * One question to Ask Trackr, answered as a stream of server-sent events: progress while Trackr's
+ * One question to Ask Nerva, answered as a stream of server-sent events: progress while Nerva's
  * figures are read, then the answer as it is written. The conversation lives in the browser; each
  * question is audited without its text.
  */

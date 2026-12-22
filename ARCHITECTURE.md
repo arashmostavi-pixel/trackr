@@ -106,7 +106,7 @@ modelled in the design but not enforced yet: every member sees the whole organiz
 - The to-do list (`packages/domain/src/insights/priority.ts`) bundles findings by rule and
   property and gives each bundle a deadline band from fixed thresholds (METRICS.md, "To-do
   list"). The overview, the property pages, the Recommendations page, the monthly report and
-  Ask Trackr all use the same groups, so they always agree on what is urgent.
+  Ask Nerva all use the same groups, so they always agree on what is urgent.
 
 ## Briefing, data checks and the monthly report
 
@@ -239,7 +239,7 @@ set aside:
   (`jobs/run-nightly.ts`, with the monthly register re-check).
 - Research, rules and setup steps are in `docs/efactura.md`.
 
-## Ask Trackr (optional AI)
+## Ask Nerva (optional AI)
 
 The panel (`apps/web/src/components/coach.tsx`) follows NN/g's guidelines for AI chatbots and Material's container transform:
 - The corner button grows into the panel and the panel shrinks back into it.
@@ -253,7 +253,7 @@ The panel (`apps/web/src/components/coach.tsx`) follows NN/g's guidelines for AI
 
 - The brief kept AI out of the runtime; the owner later asked for a chat. It is built so the
   numbers still come only from the code above: the model gets 21 tools (`apps/web/src/lib/ai/tools.ts`)
-  that run Trackr's functions inside the asking user's organization and return rounded figures,
+  that run Nerva's functions inside the asking user's organization and return rounded figures,
   and the system prompt forbids figures that did not come from a tool.
 - Off by default per organization (`ai` in `org_setting`, owner or asset manager), and only
   when `ANTHROPIC_API_KEY` is set. Tenant names can be replaced by labels before anything is
@@ -278,7 +278,7 @@ The panel (`apps/web/src/components/coach.tsx`) follows NN/g's guidelines for AI
 ## Map, photos and heatmaps
 
 - **Position.** `property.latitude/longitude` (WGS84). A person sets it on the edit page by clicking the map or pasting two numbers or a Google Maps link (`parseCoordinates`, unit-tested). No geocoding service is called. Without a position the pin stands at the city centre from a built-in table (`cityCentre`) and is drawn dashed.
-- **Map.** MapLibre GL JS 5 (BSD-3), copied into `apps/web/public/vendor/maplibre` and loaded only on pages with a map. Street tiles come from OpenFreeMap by default (EU servers, no key). The browser then contacts `tiles.openfreemap.org`, which sees the visitor's IP address like any website; it receives no data from Trackr. `MAP_TILES=off` stops that; `MAP_STYLE_URL` points to another style, for example self-hosted PMTiles.
+- **Map.** MapLibre GL JS 5 (BSD-3), copied into `apps/web/public/vendor/maplibre` and loaded only on pages with a map. Street tiles come from OpenFreeMap by default (EU servers, no key). The browser then contacts `tiles.openfreemap.org`, which sees the visitor's IP address like any website; it receives no data from Nerva. `MAP_TILES=off` stops that; `MAP_STYLE_URL` points to another style, for example self-hosted PMTiles.
 - **Fallback.** If the street style does not load in 7 seconds or errors, the map redraws with county outlines served by the app itself (`public/geo/ro-counties.geojson`, geoBoundaries / World Bank, CC BY 4.0). The property list under the map always works without it.
 - **Photos.** Stored like other files (`attachment` kind `photo`, bytes in `file_blob`, behind row-level security). The browser shrinks a photo to 2,000 px and re-encodes it; the server also strips Exif, IPTC and comment segments from JPEGs, so no GPS position or device data is kept. `property.cover_photo_id` picks the cover.
 - **Heatmaps.** `packages/domain/src/risk.ts`: `riskMatrix` (property x seven signs, limits in `RISK_INDICATORS`) and `expiryMatrix` (property x year, share of rent ending). Pure functions with worked-example tests; the rules are printed in METRICS.md and under the table itself. Cells always print their number, carry "!" / "!!" marks, and hatch missing data, so colour is never the only signal.

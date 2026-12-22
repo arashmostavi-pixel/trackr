@@ -1,13 +1,13 @@
-# RO e-Factura and SPV in Trackr
+# RO e-Factura and SPV in Nerva
 
-What the law and ANAF's services require, how Trackr uses them, and what an owner does to
+What the law and ANAF's services require, how Nerva uses them, and what an owner does to
 switch it on. Written December 2026.
 
 ## What the rules require
 
 - Invoices between Romanian businesses go through RO e-Factura (OUG 120/2021, Law 296/2023).
   Invoices to private persons also go through it since 1 January 2025. A private person who
-  gives no tax code is invoiced with 13 zeros in place of the CNP. Trackr never stores CNPs, so
+  gives no tax code is invoiced with 13 zeros in place of the CNP. Nerva never stores CNPs, so
   it always uses the 13 zeros.
 - Deadline: 5 working days from the invoice date, since 1 January 2026 (OUG 89/2025). Before
   that the limit was 5 calendar days. Working days exclude weekends and the legal holidays of
@@ -33,8 +33,8 @@ switch it on. Written December 2026.
   - Letting immovable property is exempt (Codul fiscal art. 292 alin. (2) lit. e)).
   - The landlord can opt to tax it at 21% by notifying ANAF (alin. (3)). The 21% rate applies
     since 1 August 2025 (Law 141/2025).
-  - Trackr takes the rate from the lease, and VAT 0 becomes category E with the art. 292 reason.
-- ANAF keeps the messages in SPV for 60 days. Trackr keeps the XML sent and ANAF's signed ZIP for good.
+  - Nerva takes the rate from the lease, and VAT 0 becomes category E with the art. 292 reason.
+- ANAF keeps the messages in SPV for 60 days. Nerva keeps the XML sent and ANAF's signed ZIP for good.
 
 ## ANAF's services
 
@@ -54,12 +54,12 @@ The limits:
 - api.anaf.ro allows 1,000 calls a minute in total.
 - Status checks are limited to 100 per message a day, and downloads to 10 per message a day.
 
-Tokens identify the certificate holder, not the application. So Trackr registers one OAuth
+Tokens identify the certificate holder, not the application. So Nerva registers one OAuth
 application, and each organization connects with its own certificate. The certificate holder
 needs an SPV role for every company that sends or receives invoices: legal representative,
 designated representative or authorized agent.
 
-## What Trackr does
+## What Nerva does
 
 ### Before any SPV connection
 
@@ -74,7 +74,7 @@ designated representative or authorized agent.
   - Each lease's open charges become one draft, in the lease's invoice currency.
   - EUR amounts are converted at the BNR rate of the invoice date, and the rate is stated in a note.
   - A draft has no number until it is issued.
-- Checks: the BR-RO and EN 16931 rules that Trackr's data can break are shown in plain words
+- Checks: the BR-RO and EN 16931 rules that Nerva's data can break are shown in plain words
   before a number is given. "Validate at ANAF" runs ANAF's own validator as well.
 - Issuing:
   - It takes the company's series and next number. A row lock means a number is never reused.
@@ -87,7 +87,7 @@ designated representative or authorized agent.
   - A rejected invoice is rebuilt from the corrected data and sent again under the same number,
     since ANAF does not count a rejected invoice as sent.
 - Status:
-  - Trackr checks every hour (07:00-22:00) and nightly.
+  - Nerva checks every hour (07:00-22:00) and nightly.
   - An accepted invoice stores ANAF's signed ZIP.
   - A rejected one shows ANAF's error messages.
 - Storno: an issued invoice can be reversed with a negative invoice that refers to it.
@@ -120,7 +120,7 @@ designated representative or authorized agent.
 3. Add an application with the E-Factura service and the callback
    `<BETTER_AUTH_URL>/api/anaf/callback`. The callback must match character for character.
 4. Put the Client ID and Client Secret in `.env` as ANAF_CLIENT_ID and ANAF_CLIENT_SECRET, then
-   restart Trackr.
+   restart Nerva.
 5. In e-Factura > Setup, press "Connect to SPV". The browser asks for the certificate.
 6. Send the first invoices in ANAF's test environment. Then switch to production in Setup.
 
@@ -138,7 +138,7 @@ the date.
 - The XML written by the tests passed:
   - the OASIS UBL 2.1 XSD;
   - the official EN 16931 UBL Schematron (CEN/TC 434 artefacts, validation-1.3.16).
-- The CIUS-RO Schematron itself is published by the Ministry of Finance. Trackr covers those
+- The CIUS-RO Schematron itself is published by the Ministry of Finance. Nerva covers those
   rules in code, and ANAF validates again on upload.
 - `apps/web/e2e/fake-anaf.ts` is a stand-in for logincert, api and webservicesp, with the same
   paths and shapes. The end-to-end test uses it to run the whole flow:

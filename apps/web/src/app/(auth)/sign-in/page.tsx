@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Wordmark } from "@/components/logo";
 import { authClient } from "@/lib/auth-client";
 
 export default function SignInPage() {
@@ -30,7 +31,7 @@ export default function SignInPage() {
     <div className="center">
       <div className="authbox">
         <div className="brand" style={{ color: "var(--ink)", paddingLeft: 0, paddingBottom: 14 }}>
-          <i aria-hidden /> Trackr
+          <Wordmark height={24} />
         </div>
         <form className="card" onSubmit={onSubmit}>
           <h1>{ro ? "Autentificare" : "Sign in"}</h1>

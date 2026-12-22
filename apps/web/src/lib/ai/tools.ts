@@ -1,5 +1,5 @@
 /**
- * What Ask Trackr can read. Every tool runs Trackr's own functions for the asking user's
+ * What Ask Nerva can read. Every tool runs Nerva's own functions for the asking user's
  * organization (row-level security applies) and returns figures with their units spelled out:
  * money as whole numbers in `currency`, shares as "12.3%", cover ratios as "1.85x". Each entity
  * carries a `link` to its page in the app, which answers may use.
@@ -67,7 +67,7 @@ export const TOOLS = [
   { name: "arrears", description: "Unpaid rent by tenant with ageing (0-30, 31-60, 61-90, over 90 days late) and the collection rate.", input_schema: { type: "object", properties: scopeInput } },
   { name: "lease_events", description: "Leases ending or breakable within a number of months, with rent, renewal stage and chance of staying.", input_schema: { type: "object", properties: { months: { type: "number", description: "1 to 60, default 12." }, ...scopeInput } } },
   { name: "vacant_units", description: "Empty units with area, market rent and how long they have been empty.", input_schema: { type: "object", properties: scopeInput } },
-  { name: "insights", description: "Trackr's recommendations as the to-do list shows them: findings bundled by rule and property, each group with a deadline band (this month, this quarter, no deadline) and the reason, ranked by deadline then money a year.", input_schema: { type: "object", properties: scopeInput } },
+  { name: "insights", description: "Nerva's recommendations as the to-do list shows them: findings bundled by rule and property, each group with a deadline band (this month, this quarter, no deadline) and the reason, ranked by deadline then money a year.", input_schema: { type: "object", properties: scopeInput } },
   { name: "efactura", description: "RO e-Factura status: invoices to tenants by status (draft, issued but not at ANAF, at ANAF, accepted, rejected), deadlines at ANAF (5 working days from the invoice date) and ANAF's reasons for rejections, plus supplier invoices received through SPV and not yet booked.", input_schema: { type: "object", properties: {} } },
   { name: "bank", description: "Bank reconciliation: how many receipts and payments wait for a decision, how many of them have a sure match, balances from the live bank feed, and issued invoices tenants have not paid, with due dates.", input_schema: { type: "object", properties: {} } },
   { name: "data_checks", description: "Gaps and stale inputs behind the figures: old or missing valuations, months without recorded costs, missing budgets, units without market rent. Use before trusting value, yield, LTV or NOI for a property.", input_schema: { type: "object", properties: scopeInput } },

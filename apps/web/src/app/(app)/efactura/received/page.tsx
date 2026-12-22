@@ -31,8 +31,8 @@ export default async function ReceivedPage({ searchParams }: { searchParams: Pro
         tab="received" locale={L} title={say("Supplier invoices", "Facturi primite")} environment={st.settings.environment} connected={connected}
         counts={{ invoices: st.issued.issued + st.issued.rejected, received: st.received.new }}
         lede={say(
-          "ANAF keeps received invoices for 60 days; Trackr fetches them every hour and keeps the signed copy for good. Book each one to a property and a cost type once, and the same supplier's next invoices follow.",
-          "ANAF păstrează facturile primite 60 de zile; Trackr le preia în fiecare oră și păstrează definitiv copia semnată. Înregistrați fiecare factură o dată pe o proprietate și un tip de cost, iar următoarele facturi ale aceluiași furnizor urmează la fel.",
+          "ANAF keeps received invoices for 60 days; Nerva fetches them every hour and keeps the signed copy for good. Book each one to a property and a cost type once, and the same supplier's next invoices follow.",
+          "ANAF păstrează facturile primite 60 de zile; Nerva le preia în fiecare oră și păstrează definitiv copia semnată. Înregistrați fiecare factură o dată pe o proprietate și un tip de cost, iar următoarele facturi ale aceluiași furnizor urmează la fel.",
         )}
         actions={connected && ctx.canWrite ? <form action={refreshAction}><input type="hidden" name="back" value="/efactura/received" /><button className="btn" type="submit">{say("Fetch from SPV now", "Preia acum din SPV")}</button></form> : null}
       />
@@ -92,7 +92,7 @@ export default async function ReceivedPage({ searchParams }: { searchParams: Pro
                     {p.lines.length > 4 && <li className="muted small">{say(`and ${p.lines.length - 4} more lines`, `și încă ${p.lines.length - 4} linii`)}</li>}
                   </ul>
                 )}
-                {!p && <p className="neg small">{say("Trackr could not read this file; open the XML.", "Trackr nu a putut citi fișierul; deschideți XML-ul.")}</p>}
+                {!p && <p className="neg small">{say("Nerva could not read this file; open the XML.", "Nerva nu a putut citi fișierul; deschideți XML-ul.")}</p>}
                 {tab === "new" && ctx.canWrite ? (
                   <form action={bookAction} className="ef-book">
                     <input type="hidden" name="id" value={r.id} />

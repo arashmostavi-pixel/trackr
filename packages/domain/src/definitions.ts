@@ -23,8 +23,8 @@ const d = (
 
 export const METRICS: MetricDef[] = [
   d("gav", "money", true,
-    ["Gross Asset Value", "Sum of each property's latest valuation on or before the as-of date. Without a valuation, Trackr uses acquisition cost plus capitalised CAPEX and flags the figure."],
-    ["Valoarea brută a activelor", "Suma celei mai recente evaluări a fiecărei proprietăți la data de referință. Fără evaluare, Trackr folosește costul de achiziție plus CAPEX capitalizat și semnalează cifra."]),
+    ["Gross Asset Value", "Sum of each property's latest valuation on or before the as-of date. Without a valuation, Nerva uses acquisition cost plus capitalised CAPEX and flags the figure."],
+    ["Valoarea brută a activelor", "Suma celei mai recente evaluări a fiecărei proprietăți la data de referință. Fără evaluare, Nerva folosește costul de achiziție plus CAPEX capitalizat și semnalează cifra."]),
   d("passingRent", "money", true,
     ["Passing rent", "Annualised base rent payable on the as-of date under current leases. Rent-free units count as 0. Excludes service charges and VAT."],
     ["Chirie curentă", "Chiria de bază anualizată datorată la data de referință. Unitățile în perioadă de grație contează 0. Fără taxe de servicii și TVA."]),

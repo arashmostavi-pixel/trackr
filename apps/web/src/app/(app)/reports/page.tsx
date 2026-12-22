@@ -317,8 +317,8 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           <DataChecks checks={checks} clean={completeness.clean} total={completeness.total} locale={locale} propertyName={propertyName} links={false} limit={20} open />
           <p className="muted small rep-foot">
             {say(
-              "Every figure is computed by fixed, documented rules from the data in Trackr; the definitions are on the info marks in the app and in METRICS.md. No figure in this report is estimated by a model.",
-              "Fiecare cifră este calculată cu reguli fixe, documentate, din datele din Trackr; definițiile sunt la semnele de informare din aplicație și în METRICS.md. Nicio cifră din acest raport nu este estimată de un model.",
+              "Every figure is computed by fixed, documented rules from the data in Nerva; the definitions are on the info marks in the app and in METRICS.md. No figure in this report is estimated by a model.",
+              "Fiecare cifră este calculată cu reguli fixe, documentate, din datele din Nerva; definițiile sunt la semnele de informare din aplicație și în METRICS.md. Nicio cifră din acest raport nu este estimată de un model.",
             )}
           </p>
         </section>

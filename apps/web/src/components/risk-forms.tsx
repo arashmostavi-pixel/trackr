@@ -74,7 +74,7 @@ export function RefiForm({ locale, refi, sp }: { locale: Locale; refi: RefiParam
       </div>
       <div className="bar" style={{ marginTop: 10 }}>
         <button className="btn" type="submit">{say("Recalculate", "Recalculează")}</button>
-        {changed && <Link className="btn" href={`${riskParams(sp).query({ ru: "", ml: "", mi: "", md: "" })}#refinancing`}>{say("Back to Trackr's defaults", "Revino la valorile Trackr")}</Link>}
+        {changed && <Link className="btn" href={`${riskParams(sp).query({ ru: "", ml: "", mi: "", md: "" })}#refinancing`}>{say("Back to Nerva's defaults", "Revino la valorile Nerva")}</Link>}
       </div>
     </form>
   );
@@ -109,7 +109,7 @@ export function StressForm({ locale, stressKey, stress, sp }: { locale: Locale; 
         </div>
         <div className="bar" style={{ marginTop: 10 }}><button className="btn" type="submit">{say("Run the scenario", "Rulează scenariul")}</button></div>
       </form>
-      <p className="muted small">{say("The presets are Trackr's, not a supervisor's. Rates reprice only on floating debt without a swap or cap.", "Scenariile predefinite sunt ale Trackr, nu ale unei autorități. Dobânzile se schimbă doar pe datoria variabilă fără swap sau cap.")}</p>
+      <p className="muted small">{say("The presets are Nerva's, not a supervisor's. Rates reprice only on floating debt without a swap or cap.", "Scenariile predefinite sunt ale Nerva, nu ale unei autorități. Dobânzile se schimbă doar pe datoria variabilă fără swap sau cap.")}</p>
     </>
   );
 }
@@ -129,8 +129,8 @@ export function Method({ locale }: { locale: Locale }) {
       <h2>{say("How this is measured", "Cum se măsoară")}</h2>
       <div className="card">
         <p style={{ marginTop: 0 }}>{say(
-          "Every figure is a formula over the data in Trackr, and every colour is a fixed limit printed beside it. Nothing is estimated by a model. A missing input shows as no data, never as fine. Limits follow common lender practice and the sources below; a bank's own covenants in the loan contract always come first.",
-          "Fiecare cifră este o formulă aplicată datelor din Trackr, iar fiecare culoare o limită fixă afișată alături. Nimic nu este estimat de un model. O dată lipsă apare ca fără date, niciodată ca în regulă. Limitele urmează practica obișnuită a creditorilor și sursele de mai jos; condițiile din contractul de credit al băncii au întotdeauna prioritate.",
+          "Every figure is a formula over the data in Nerva, and every colour is a fixed limit printed beside it. Nothing is estimated by a model. A missing input shows as no data, never as fine. Limits follow common lender practice and the sources below; a bank's own covenants in the loan contract always come first.",
+          "Fiecare cifră este o formulă aplicată datelor din Nerva, iar fiecare culoare o limită fixă afișată alături. Nimic nu este estimat de un model. O dată lipsă apare ca fără date, niciodată ca în regulă. Limitele urmează practica obișnuită a creditorilor și sursele de mai jos; condițiile din contractul de credit al băncii au întotdeauna prioritate.",
         )}</p>
         <ul className="small">
           {SOURCES.map((s) => <li key={s.href}><a className="link" href={s.href} target="_blank" rel="noreferrer">{s[locale]}</a></li>)}

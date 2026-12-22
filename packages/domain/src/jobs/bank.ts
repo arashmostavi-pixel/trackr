@@ -233,7 +233,7 @@ export async function assignBill(tx: Tx, w: Who, txId: string, billId: string): 
   return recordBills(tx, w, { txId, supplierName: b.supplierName, how: "name", fit: "exact", confidence: 1, bills: [{ kind: b.kind, id: b.id, number: b.number, amount, currency: b.currency }] });
 }
 
-/** Turns a payment with no invoice in Trackr into a paid cost of a property. */
+/** Turns a payment with no invoice in Nerva into a paid cost of a property. */
 export async function bookAsCost(tx: Tx, w: Who, txId: string, o: { propertyId: string; costLine: CostLine }): Promise<boolean> {
   const [t] = await tx.select().from(schema.bankTransaction).where(and(eq(schema.bankTransaction.id, txId), isNull(schema.bankTransaction.deletedAt)));
   const [prop] = await tx.select({ id: schema.property.id }).from(schema.property).where(and(eq(schema.property.id, o.propertyId), isNull(schema.property.deletedAt)));

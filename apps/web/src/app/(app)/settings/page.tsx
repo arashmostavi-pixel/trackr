@@ -74,7 +74,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <Link className="link" href="/risk/settings">{say("Risk targets, lender limits and leasing assumptions", "Ținte de risc, limite ale creditorilor și ipoteze de închiriere")}</Link>
             <Link className="link" href="/insights/rules">{say("Insight rule thresholds", "Pragurile regulilor de recomandare")}</Link>
             <Link className="link" href="/tenants/reminders">{say("Rent reminders by email", "Notificări de plată prin email")}</Link>
-            <Link className="link" href="/analysis/ask">{say("Ask Trackr (AI) for the organization", "Întreabă Trackr (AI) pentru organizație")}</Link>
+            <Link className="link" href="/analysis/ask">{say("Ask Nerva (AI) for the organization", "Întreabă Nerva (AI) pentru organizație")}</Link>
           </section>
 
           <h2>{say("Organization", "Organizație")}</h2>
@@ -171,7 +171,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <p className="muted" style={{ marginTop: 0 }}>{t("settings.share.intro")}</p>
             {flash && (
               <div className="notice ok" role="status">
-                {say("Copy this link now. Trackr shows it only once.", "Copiază linkul acum. Trackr îl afișează o singură dată.")}
+                {say("Copy this link now. Nerva shows it only once.", "Copiază linkul acum. Nerva îl afișează o singură dată.")}
                 <pre style={{ fontFamily: "var(--mono)", whiteSpace: "pre-wrap", wordBreak: "break-all", margin: "6px 0 0" }}>{`${origin}/share/${flash}`}</pre>
               </div>
             )}
@@ -243,7 +243,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                     <tr key={a.id}>
                       <td className="muted">{a.at.toISOString().slice(0, 16).replace("T", " ")}</td>
                       <td>{a.actorId ? memberName.get(a.actorId) ?? a.actorId.slice(0, 8) : say("System", "Sistem")}</td>
-                      <td>{{ insert: say("Added", "Adăugat"), update: say("Changed", "Modificat"), soft_delete: say("Deleted", "Șters"), ask: say("Asked Ask Trackr", "Întrebare la Întreabă Trackr"), anonymise: say("Anonymised", "Anonimizat") }[a.action as string] ?? a.action.replace(/_/g, " ")}</td>
+                      <td>{{ insert: say("Added", "Adăugat"), update: say("Changed", "Modificat"), soft_delete: say("Deleted", "Șters"), ask: say("Asked Ask Nerva", "Întrebare la Întreabă Nerva"), anonymise: say("Anonymised", "Anonimizat") }[a.action as string] ?? a.action.replace(/_/g, " ")}</td>
                       <td className="muted">{entityLabel(a.entityType)} <span className="small">{a.entityId.slice(0, 8)}</span></td>
                     </tr>
                   ))}

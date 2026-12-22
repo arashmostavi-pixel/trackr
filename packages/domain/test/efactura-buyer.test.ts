@@ -1,4 +1,4 @@
-/** The buyer on an invoice, from what Trackr knows about a tenant. */
+/** The buyer on an invoice, from what Nerva knows about a tenant. */
 import { describe, expect, it } from "vitest";
 import { buyerParty } from "../src/jobs/efactura";
 

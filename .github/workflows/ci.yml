@@ -35,9 +35,9 @@ jobs:
       SKIP_FX: 1
       SKIP_REGISTER: 1
       SMTP_URL: log
-      MAIL_FROM: Trackr CI <rent@trackr.test>
+      MAIL_FROM: Nerva CI <rent@trackr.test>
       REMINDER_TIMER: "off"
-      # Ask Trackr talks to a stand-in for the AI service that the end-to-end test starts.
+      # Ask Nerva talks to a stand-in for the AI service that the end-to-end test starts.
       ANTHROPIC_API_KEY: e2e-test-key
       ANTHROPIC_BASE_URL: http://localhost:3999
       # e-Factura talks to a stand-in for ANAF (logincert, api and webservicesp) that the end-to-end test starts.
@@ -74,7 +74,7 @@ jobs:
           pnpm start > /tmp/web.log 2>&1 &
           for i in $(seq 1 40); do curl -sf -o /dev/null http://localhost:3000/sign-in && break; sleep 1; done
           pnpm e2e || (tail -50 /tmp/web.log; exit 1)
-      - name: Ask Trackr reads the same figures as the app
+      - name: Ask Nerva reads the same figures as the app
         run: pnpm --filter @trackr/web ai:check
       - name: Nightly job runs
         run: pnpm jobs:nightly

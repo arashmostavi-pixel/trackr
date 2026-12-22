@@ -6,8 +6,8 @@ import { getRiskSettings } from "@/lib/risk-store";
 import { tenantProfile } from "@/lib/tenants";
 
 /**
- * The opening card of Ask Trackr, like a daily outlook: three things worth knowing about where
- * the user is, from Trackr's own rules. No AI is called for this.
+ * The opening card of Ask Nerva, like a daily outlook: three things worth knowing about where
+ * the user is, from Nerva's own rules. No AI is called for this.
  */
 export async function GET(req: Request) {
   const ctx = await requireCtx();

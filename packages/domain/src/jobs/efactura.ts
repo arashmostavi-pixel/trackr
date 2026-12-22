@@ -8,7 +8,7 @@ import {
 import { accessToken, anafEnv, type CallLog, downloadMessage, invoiceStatus, listMessages, loadConnection, readEfacturaSettings, updateConnection, uploadInvoice } from "./anaf";
 
 /**
- * The e-Factura workflow on Trackr's data: draft invoices from charges, number and issue them,
+ * The e-Factura workflow on Nerva's data: draft invoices from charges, number and issue them,
  * send them to ANAF, follow their status, and fetch and book the invoices suppliers send.
  */
 
@@ -245,7 +245,7 @@ export async function sendInvoice(tx: Tx, orgId: string, id: string): Promise<Se
   if (!row || !row.xmlBlobId || !["issued", "rejected"].includes(row.status)) return { ok: false, error: "Only an issued or rejected invoice can be sent" };
   const settings = await readEfacturaSettings(tx);
   const token = await accessToken(tx, orgId);
-  if (!token) return { ok: false, error: "Trackr is not connected to SPV", notConnected: true };
+  if (!token) return { ok: false, error: "Nerva is not connected to SPV", notConnected: true };
   const [entity] = await tx.select().from(schema.legalEntity).where(eq(schema.legalEntity.id, row.legalEntityId));
   // A rejected invoice is rebuilt from today's data under the same number, so a fixed address goes out.
   let xmlId = row.xmlBlobId;
