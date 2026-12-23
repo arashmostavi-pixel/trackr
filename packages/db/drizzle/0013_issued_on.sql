@@ -1,0 +1,1 @@
+ALTER TABLE "einvoice" ADD COLUMN "issued_on" date;

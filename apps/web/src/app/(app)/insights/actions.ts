@@ -85,6 +85,9 @@ export async function saveDecisionAction(formData: FormData) {
   const rentText = signed ? String(formData.get("newRent") ?? "").trim() : "";
   const newRent = rentText ? numOf(rentText) : null;
   if (rentText && (newRent == null || newRent < 0)) redirect(withParam(backOf(formData), "error", ro ? "Chiria nu este un număr." : "The rent is not a number."));
+  // The rent of today runs until the new terms start, normally the day after the old end.
+  const newFrom = signed ? newDay("newFrom") : null;
+  if (newEnd && newFrom && newFrom > newEnd) redirect(withParam(backOf(formData), "error", ro ? "Condițiile noi trebuie să înceapă înainte de noua dată de sfârșit." : "The new terms must start before the new end date."));
   let terms = false;
   await inOrg(ctx, async (tx) => {
     const { ds, rows } = await rowsFor(tx, ctx, [target]);
@@ -96,7 +99,7 @@ export async function saveDecisionAction(formData: FormData) {
       const was = await openBreak(tx, target[2]);
       const breakOn = formData.has("newBreak") ? newDay("newBreak") : was;
       terms = !!newEnd || newRent != null || breakOn !== was;
-      if (terms) await recordLeaseTerms(tx, { orgId: ctx.orgId, leaseId: target[2], from: today(), end: newEnd, rent: newRent, breakOn: breakOn === was ? undefined : breakOn, ro });
+      if (terms) await recordLeaseTerms(tx, { orgId: ctx.orgId, leaseId: target[2], from: newFrom && (newEnd || newFrom <= (ds.leases.find((l) => l.leaseId === target[2])?.end ?? "")) ? newFrom : today(), end: newEnd, rent: newRent, breakOn: breakOn === was ? undefined : breakOn, ro });
     }
     const status = row.status === "dismissed" ? "dismissed" : "acknowledged";
     await tx.update(schema.insightFinding).set({ status, note, followUpOn, ownerId: member?.id ?? null }).where(eq(schema.insightFinding.id, row.id));

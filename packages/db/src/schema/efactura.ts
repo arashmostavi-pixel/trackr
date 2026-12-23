@@ -49,6 +49,8 @@ export const einvoice = pgTable(
     status: text("status").$type<EInvoiceStatus>().notNull().default("draft"),
     /** Last day it can reach ANAF: 5 working days after the issue date. */
     deadline: date("deadline"),
+    /** The day it was really issued. It can be later than the date written on it. */
+    issuedOn: date("issued_on"),
     environment: text("environment").$type<"test" | "prod">(),
     uploadId: text("upload_id"),
     downloadId: text("download_id"),

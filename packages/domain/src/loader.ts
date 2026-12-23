@@ -173,16 +173,16 @@ export async function loadDataset(tx: Tx, asOf: string): Promise<Dataset> {
   });
 
   // Charges with their property and the cash allocated to them by the as-of date.
-  // A charge is due when its invoice says, but only from the day that invoice was issued: a report
+  // A charge is due when its invoice says, but only from the day that invoice was really issued: a report
   // for a past day must not change because an invoice was issued, or reversed, after it.
   const ch = sql`
     with inv as (
       select distinct on (x.charge_id) x.charge_id, i.due_date
       from einvoice i cross join lateral unnest(i.charge_ids) x(charge_id)
       where i.deleted_at is null and i.kind = 'invoice' and i.number is not null and i.status <> 'cancelled'
-        and i.due_date is not null and i.issue_date <= ${asOf}::date
+        and i.due_date is not null and greatest(i.issue_date, i.issued_on) <= ${asOf}::date
         and not exists (select 1 from einvoice st where st.corrects_id = i.id and st.number is not null and st.status <> 'cancelled'
-          and st.deleted_at is null and st.issue_date <= ${asOf}::date)
+          and st.deleted_at is null and greatest(st.issue_date, st.issued_on) <= ${asOf}::date)
       order by x.charge_id, i.issue_date desc
     ), ch as (
       select c.id, c.lease_id, c.type::text as type, c.period_from, coalesce(inv.due_date, c.lease_due_date, c.due_date) as due_date, l.tenant_id,

@@ -53,7 +53,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       {ctx.canWrite && count("draft") > 0 && (status === "draft" || !status) && !unpaid && (
         <form action={issueAction} className="bar ef-all noprint">
           <input type="hidden" name="every" value="drafts" />
-          <ConfirmButton className="btn primary" label={count("draft") === 1 ? say("Issue the draft", "Emite ciorna") : say(`Issue all ${count("draft")} drafts`, `Emite toate cele ${count("draft")} ciorne`)} message={say("Issued invoices get a number and can only be corrected with a storno. Issue them?", "Facturile emise primesc număr și se corectează doar prin storno. Le emiți?")} />
+          <ConfirmButton className="btn primary" label={count("draft") === 1 ? say("Issue the draft", "Emite ciorna") : say(`Issue all ${count("draft")} drafts`, `Emite toate cele ${count("draft")} ciorne`)} message={say("Issued invoices get a number and can only be corrected with a storno. From today their charges are late against the due date on the invoice, also for older months. Issue them?", "Facturile emise primesc număr și se corectează doar prin storno. De azi, sumele lor sunt restante față de scadența din factură, și pentru lunile mai vechi. Le emiți?")} />
           <span className="muted small">{say("A draft that fails a check stays a draft and is named here.", "O ciornă care nu trece verificarea rămâne ciornă și apare aici.")}</span>
         </form>
       )}
@@ -91,7 +91,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                       {errs[0] && <div className="muted small ef-err" title={errs.join("\n")}>{errs[0].slice(0, 80)}</div>}
                     </td>
                     <td data-label={say("Payment", "Încasare")}>{r.pay ? <><span className={`badge ${PAY_LABEL[r.pay].tone}`}>{PAY_LABEL[r.pay][L]}</span>{r.pay !== "paid" && r.due_date && <div className="muted small nowrap">{say("due", "scadentă")} {date(r.due_date, L)}</div>}</> : <span className="muted">–</span>}</td>
-                    <td data-label={say("To ANAF by", "La ANAF până la")} className={left != null && left <= 1 ? "neg nowrap" : "nowrap"}>{left != null ? <>{date(r.deadline, L)} <span className="muted small">({left < 0 ? say("late", "depășit") : say(`${left} days`, `${left} zile`)})</span></> : "–"}</td>
+                    <td data-label={say("To ANAF by", "La ANAF până la")} className={`by nowrap${left != null && left <= 1 ? " neg" : ""}`}>{left != null ? <>{date(r.deadline, L)} <span className="muted small">({left < 0 ? say("late", "depășit") : say(`${left} days`, `${left} zile`)})</span></> : "–"}</td>
                     <td data-label="Total" className="num">{money(Number(r.total), r.currency, L)}</td>
                   </tr>
                 );

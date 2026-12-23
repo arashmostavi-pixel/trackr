@@ -445,6 +445,7 @@ async function main() {
     await again.locator('form:has(input[name="promisedOn"]) input[name="note"]').fill("E2E promise");
     await again.locator('form:has(input[name="promisedOn"]) button:has-text("Save")').click();
     await page.waitForURL(/promise=1/);
+    assert.match(await page.locator(`#${debtorId} summary`).innerText(), /Promised for/, "the promise shows on the line");
     page.once("dialog", (d) => void d.accept());
     const debtorPage = `${BASE}/tenants/${debtorId!.slice(2)}`;
     await page.goto(debtorPage);
@@ -457,7 +458,7 @@ async function main() {
     assert.equal(await page.locator(".timeline li", { hasText: "E2E promise" }).count(), 0, "the note is gone");
     step("a payment recorded by mistake and a note can be taken back");
     await page.goto(`${BASE}/collections?open=${debtorId!.slice(2)}`);
-    assert.match(await page.locator(`#${debtorId} summary`).innerText(), /Promised for/, "the promise shows on the line");
+    assert.doesNotMatch(await page.locator(`#${debtorId} summary`).innerText(), /Promised for/, "deleting its note takes the promise back");
     await page.locator(`#${debtorId} input[name="chargeId"]`).nth(0).check();
     await page.locator(`#${debtorId} button:has-text('Record ticked as paid')`).click();
     await page.waitForSelector("text=1 charge recorded as paid");
@@ -583,11 +584,18 @@ async function main() {
     assert.match(await signed().first().innerText(), /Renewal signed: record the new end date/);
     await signed().first().locator(".gi-act > summary").click();
     const until = `${new Date().getFullYear() + 6}-06-30`;
+    const unitHref = BASE + (await signed().first().locator('a:has-text("Extend or change")').getAttribute("href"));
     await signed().first().locator('input[name="newEnd"]').fill(until);
+    await signed().first().locator('input[name="newRent"]').fill("99999");
     if (await signed().first().locator('input[name="newBreak"]').count()) await signed().first().locator('input[name="newBreak"]').fill("");
     await signed().first().locator('button:has-text("Save")').click();
     await page.waitForURL(/decided=terms/);
     assert.equal(await signed().count(), 0, "a renewed lease leaves the list");
+    await page.goto(unitHref);
+    const terms = await page.locator("#unit").innerText();
+    assert.ok(!terms.includes("99,999"), "the new rent waits for the old term to end");
+    assert.ok(terms.includes(until.slice(0, 4)), "the lease runs to its new end date");
+    await page.goto(`${BASE}/insights`);
     step("a signed renewal records its new end date in the same place, and only then leaves the list");
     const gone = page.locator('.g-items li:has(form button:has-text("Dismiss"))').first();
     const goneKey = await gone.locator('.gi-act input[name="entity"]').inputValue();

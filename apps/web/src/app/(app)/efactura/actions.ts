@@ -115,7 +115,7 @@ export async function prepareAction(formData: FormData) {
   const issueDate = str(formData, "issueDate") || today();
   if (!/^\d{4}-\d{2}$/.test(month) || !/^\d{4}-\d{2}-\d{2}$/.test(issueDate)) throw new Error("Invalid month or date");
   const r = await inOrg(ctx, (tx) => prepareDrafts(tx, ctx.orgId, ctx.userId, month, issueDate));
-  done("/efactura/invoices", { prepared: String(r.created), skipped: String(r.skipped.length), status: "draft" });
+  done("/efactura/invoices", { prepared: String(r.created), skipped: String(r.skipped.length), ...(r.skipped[0] ? { why: `${[...new Set(r.skipped.map((x) => x.tenant))].slice(0, 3).join(", ")}: ${r.skipped[0].why[ctx.locale]}.` } : {}), status: "draft" });
 }
 
 const ids = (f: FormData) => f.getAll("id").map(String).filter(isId).slice(0, 200);
@@ -127,7 +127,7 @@ export async function issueAction(formData: FormData) {
   const r = await inOrg(ctx, async (tx) => {
     const picked = ids(formData);
     const rows = await tx.select({ id: schema.einvoice.id, tenant: schema.tenant.name }).from(schema.einvoice).innerJoin(schema.tenant, eq(schema.tenant.id, schema.einvoice.tenantId))
-      .where(and(isNull(schema.einvoice.deletedAt), eq(schema.einvoice.status, "draft"), every ? undefined : inArray(schema.einvoice.id, picked.length ? picked : ["00000000-0000-0000-0000-000000000000"]))).orderBy(schema.tenant.name).limit(2000);
+      .where(and(isNull(schema.einvoice.deletedAt), eq(schema.einvoice.status, "draft"), every ? undefined : inArray(schema.einvoice.id, picked.length ? picked : ["00000000-0000-0000-0000-000000000000"]))).orderBy(schema.einvoice.issueDate, schema.tenant.name).limit(2000);
     let ok = 0;
     const failed: { id: string; tenant: string; why: string }[] = [];
     for (const row of rows) {
@@ -141,7 +141,7 @@ export async function issueAction(formData: FormData) {
   const list = every ? [] : ids(formData);
   const first = r.failed[0];
   const more = r.failed.length - 1;
-  const problem = first && `${first.tenant}: ${first.why}${more > 0 ? (ctx.locale === "ro" ? ` Încă ${more} neemise, rămân ciorne.` : ` ${more} more not issued, still drafts.`) : ""}`;
+  const problem = first && `${first.tenant}: ${first.why.replace(/[.;\s]+$/, "")}.${more > 0 ? (ctx.locale === "ro" ? ` Încă ${more} neemise, rămân ciorne.` : ` ${more} more not issued, still drafts.`) : ""}`;
   const to = list.length === 1 ? `/efactura/invoices/${list[0]}` : "/efactura/invoices";
   done(to, { issued: String(r.ok), ...(first ? { error: problem!, ...(list.length === 1 ? {} : { failed: first.id }) } : {}) });
 }

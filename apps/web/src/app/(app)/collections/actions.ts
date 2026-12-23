@@ -19,13 +19,13 @@ const go = (f: FormData, k: string, v: string, tenantId?: string): never => {
 
 type Open = { id: string; tenant_id: string; legal_entity_id: string | null; currency: string; open: string; period: string };
 
-async function book(tx: Tx, orgId: string, rows: { r: Open; amount: number }[], paidOn: string, reference: string | null) {
+async function book(tx: Tx, orgId: string, rows: { r: Open; amount: number }[], paidOn: string, reference: string | null, part = false) {
   const total = rows.reduce((a, x) => a + x.amount, 0);
   const periods = [...new Set(rows.map((x) => x.r.period))].sort();
   const first = rows[0]!.r;
   const [p] = await tx.insert(schema.payment).values({
     orgId, tenantId: first.tenant_id, legalEntityId: first.legal_entity_id, receivedOn: paidOn, amount: total.toFixed(2), currency: first.currency,
-    reference: reference ?? `Marked paid: ${periods[0]}${periods.length > 1 ? ` to ${periods.at(-1)}` : ""}`, source: "manual", reconStatus: "reconciled",
+    reference: reference ?? `${part ? "Received for" : "Marked paid:"} ${periods[0]}${periods.length > 1 ? ` to ${periods.at(-1)}` : ""}`, source: "manual", reconStatus: "reconciled",
   }).returning({ id: schema.payment.id });
   await tx.insert(schema.paymentAllocation).values(rows.map((x) => ({ orgId, paymentId: p!.id, chargeId: x.r.id, amount: x.amount.toFixed(2) })));
 }
@@ -91,7 +91,7 @@ export async function recordAmountAction(formData: FormData) {
       rows.push({ r, amount: Math.round(a * 100) / 100 });
       left -= a;
     }
-    await book(tx, ctx.orgId, rows, paidOn, String(formData.get("reference") ?? "").trim().slice(0, 200) || null);
+    await book(tx, ctx.orgId, rows, paidOn, String(formData.get("reference") ?? "").trim().slice(0, 200) || null, true);
     return { owed: null };
   });
   if (res.owed != null) go(formData, "error", say(`That is more than the ${money(res.owed, currency, "en", { compact: false, digits: 2 })} owed. Check the amount.`, `Suma depășește datoria de ${money(res.owed, currency, "ro", { compact: false, digits: 2 })}. Verifică suma.`), tenantId);

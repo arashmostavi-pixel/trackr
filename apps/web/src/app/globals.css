@@ -370,7 +370,7 @@ input[type="file"]::file-selector-button:hover { background: var(--hover); }
   .g3, .g23 { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 860px) {
-  .shell { grid-template-columns: minmax(0, 1fr); }
+  .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .side { position: sticky; top: 0; z-index: 20; height: auto; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 8px; padding: 8px 10px; background: var(--canvas); border-bottom: 1px solid var(--line); }
   .brand { padding: 0 4px; font-size: 14px; }
   .side nav { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 2px; margin: 6px -10px 0; padding: 0 10px 2px; scrollbar-width: none; }
@@ -1462,3 +1462,5 @@ table.heat th[scope="row"], table.heat td { vertical-align: middle; }
 }
 .timeline .tl-x { margin-left: auto; }
 button.link { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-size: 12px; }
+@media (max-width: 720px) { table.ef-list td.by { grid-column: 1 / -1; } }
+@media print { .rep-sec .rep-t:not(.wide):has(.urg) { break-inside: avoid; } }

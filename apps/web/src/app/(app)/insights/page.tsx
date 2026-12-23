@@ -1,6 +1,6 @@
 import { schema } from "@trackr/db";
 import { RowLink } from "@/components/row-link";
-import { type FindingGroup, addMonths, groupFindings, impactKindOf, RULES, type Urgency, urgencyCounts } from "@trackr/domain";
+import { type FindingGroup, addDays, addMonths, groupFindings, impactKindOf, RULES, type Urgency, urgencyCounts } from "@trackr/domain";
 import { asc, eq, isNull } from "drizzle-orm";
 import Link from "next/link";
 import { groupTitle, URGENCY_LABEL } from "@/components/brief";
@@ -108,8 +108,9 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
                   <div className="gi-signed">
                     <label className="field"><span>{say("New end date", "Noua dată de sfârșit")}</span><input type="date" name="newEnd" min={lease.end} /></label>
                     <label className="field"><span>{say(`New monthly rent (${lease.contractCurrency}), if it changes`, `Chirie lunară nouă (${lease.contractCurrency}), dacă se schimbă`)}</span><input type="text" name="newRent" inputMode="decimal" /></label>
+                    <label className="field"><span>{say("New terms start on", "Condițiile noi încep la")}</span><input type="date" name="newFrom" defaultValue={lease.breakDate ?? addDays(lease.end, 1)} /></label>
                     {lease.breakDate && <label className="field"><span>{say("Tenant can break on, empty if given up", "Poate rezilia la, gol dacă a renunțat")}</span><input type="date" name="newBreak" defaultValue={lease.breakDate} /></label>}
-                    <p className="muted small">{say("The lease changes from today. Without a new date it stays on this list as signed.", "Contractul se modifică de azi. Fără o dată nouă, rămâne pe listă ca semnat.")}</p>
+                    <p className="muted small">{say("The rent of today stays until the new terms start. Without a new end date the lease stays on this list as signed.", "Chiria de azi rămâne până încep condițiile noi. Fără o dată nouă de sfârșit, contractul rămâne pe listă ca semnat.")}</p>
                   </div>
                 )}
                 <label className="field"><span>{say("Look again on", "Revino la")}</span><input type="date" name="followUpOn" min={ds.asOf} defaultValue={x.followUpOn ?? ""} title={say(`For example ${date(inAMonth, ctx.locale)}`, `De exemplu ${date(inAMonth, ctx.locale)}`)} /></label>

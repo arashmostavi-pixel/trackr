@@ -55,7 +55,7 @@ export async function invoiceableCharges(tx: Tx, month: string): Promise<Invoice
       where lv.deleted_at is null order by lv.lease_id, x.from_date desc
     )
     select c.id, c.type, c.period_from::text, c.period_to::text, c.due_date::text, c.net_amount, c.vat_amount, c.currency,
-           l.id as lease_id, l.tenant_id, t.name as tenant_name, coalesce(l.legal_entity_id, p.legal_entity_id) as legal_entity_id,
+           l.id as lease_id, l.tenant_id, t.name as tenant_name, coalesce(l.legal_entity_id, p.legal_entity_id, (select min(e.id::text)::uuid from legal_entity e where e.deleted_at is null having count(*) = 1)) as legal_entity_id,
            l.invoice_currency, u.code as unit_code, p.id as property_id, p.name as property_name
     from charge c
     join lease l on l.id = c.lease_id and l.deleted_at is null
@@ -102,14 +102,14 @@ export async function prepareDrafts(tx: Tx, orgId: string, userId: string | null
     const first = list[0]!;
     const entity = entities.find((e) => e.id === first.legalEntityId);
     if (!entity) {
-      out.skipped.push({ lease: leaseId, tenant: first.tenantName, why: { en: "The lease has no owning company", ro: "Contractul nu are o companie proprietară" } });
+      out.skipped.push({ lease: leaseId, tenant: first.tenantName, why: { en: "its building has no owning company; choose one under Edit property", ro: "clădirea nu are companie proprietară; alege una la Editează proprietatea" } });
       continue;
     }
     const cur = first.invoiceCurrency;
     const needsRate = list.some((c) => c.currency !== cur);
     const rate = needsRate ? await bnrRate(tx, list.find((c) => c.currency !== cur)!.currency, issueDate) : null;
     if (needsRate && !rate) {
-      out.skipped.push({ lease: leaseId, tenant: first.tenantName, why: { en: "No BNR rate stored for the issue date", ro: "Nu există curs BNR pentru data facturii" } });
+      out.skipped.push({ lease: leaseId, tenant: first.tenantName, why: { en: "no BNR rate is stored for the invoice date", ro: "nu există curs BNR pentru data facturii" } });
       continue;
     }
     const built = chargesToLines(list, cur, rate);
@@ -218,18 +218,21 @@ export async function documentFor(tx: Tx, id: string): Promise<{ row: typeof sch
 }
 
 /** Numbers the invoice (series + next number, never reused), fixes the deadline and stores the XML. */
-export async function issueInvoice(tx: Tx, orgId: string, id: string, issueDate?: string): Promise<{ ok: true; number: string } | { ok: false; issues: Issue[] }> {
+export async function issueInvoice(tx: Tx, orgId: string, id: string, issueDate?: string, issuedOn = todayIso()): Promise<{ ok: true; number: string } | { ok: false; issues: Issue[] }> {
   const doc = await documentFor(tx, id);
   if (!doc) return { ok: false, issues: [{ rule: "missing", en: "Invoice not found", ro: "Factura nu există" }] };
   if (doc.row.status !== "draft") return { ok: false, issues: [{ rule: "state", en: "Only a draft can be issued", ro: "Doar o ciornă poate fi emisă" }] };
   if (doc.issues.length) return { ok: false, issues: doc.issues };
   const date = issueDate ?? doc.row.issueDate;
+  // Numbers and dates run in the same order: a later number cannot carry an earlier date.
+  const [last] = (await tx.execute<{ on: string | null } & Row>(sql`select max(issue_date)::text as on from einvoice where legal_entity_id = ${doc.entity.id} and number is not null and deleted_at is null`)).rows;
+  if (last?.on && date < last.on) return { ok: false, issues: [{ rule: "order", en: `The last invoice of ${doc.entity.name} is dated ${last.on}. Give this draft that date or a later one.`, ro: `Ultima factură a ${doc.entity.name} are data ${last.on}. Dă ciornei această dată sau una ulterioară.` }] };
   const [seq] = await tx.execute<{ invoice_next: number; invoice_series: string } & Row>(sql`
     update legal_entity set invoice_next = invoice_next + 1 where id = ${doc.entity.id} returning invoice_next - 1 as invoice_next, invoice_series`).then((r) => r.rows);
   const number = invoiceNumber(String(seq!.invoice_series), Number(seq!.invoice_next));
   const xml = buildUbl({ ...doc.inv, number, issueDate: date, payment: doc.inv.payment ? { ...doc.inv.payment, reference: number } : null });
   const xmlBlobId = await blob(tx, orgId, xml);
-  await tx.update(schema.einvoice).set({ number, issueDate: date, status: "issued", deadline: efacturaDeadline(date), xmlBlobId, anafErrors: [] }).where(eq(schema.einvoice.id, id));
+  await tx.update(schema.einvoice).set({ number, issueDate: date, issuedOn, status: "issued", deadline: efacturaDeadline(date), xmlBlobId, anafErrors: [] }).where(eq(schema.einvoice.id, id));
   if (doc.row.kind === "storno" && doc.row.correctsId) {
     const [orig] = await tx.select({ chargeIds: schema.einvoice.chargeIds }).from(schema.einvoice).where(eq(schema.einvoice.id, doc.row.correctsId));
     await chargesFollowInvoice(tx, orig?.chargeIds ?? [], null);

@@ -45,6 +45,7 @@ export async function savePropertyAction(formData: FormData) {
   await inOrg(ctx, async (tx) => {
     await tx.update(schema.property).set({
       latitude: spot ? spot.lat.toFixed(6) : null, longitude: spot ? spot.lng.toFixed(6) : null, yearBuilt: built,
+      ...(formData.has("legalEntityId") ? { legalEntityId: UUID.test(str(formData, "legalEntityId")) ? str(formData, "legalEntityId") : null } : {}),
       name, type: TYPES.find((t) => t === str(formData, "type")) ?? undefined, address: str(formData, "address") || null, city: str(formData, "city") || null,
       acquisitionDate: dateOf(formData, "acquisitionDate"), acquisitionCost: cost == null ? null : m2(cost), acquisitionCurrency: cost == null ? null : currency,
       landAreaSqm: land == null ? null : m2(land),

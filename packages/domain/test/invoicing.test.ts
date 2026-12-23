@@ -38,7 +38,7 @@ describe("an invoice and its charges", () => {
       let picked: (typeof drafts)[number] | undefined;
       for (const d of drafts) {
         const [n] = (await tx.execute<{ n: number; [k: string]: unknown }>(sql`select count(*)::int as n from payment_allocation where charge_id = any(${`{${d.chargeIds.join(",")}}`}::uuid[]) and deleted_at is null`)).rows;
-        if (n!.n === 0) { const x = await issueInvoice(tx, DEMO_ORG_ID, d.id); if (x.ok) { picked = d; break; } }
+        if (n!.n === 0) { const x = await issueInvoice(tx, DEMO_ORG_ID, d.id, undefined, issue); if (x.ok) { picked = d; break; } }
       }
       expect(picked).toBeDefined();
       expect((await invoicePaid(tx, [picked!.id])).get(picked!.id)).toBe(0);
@@ -47,8 +47,13 @@ describe("an invoice and its charges", () => {
       // The invoice counts from its own date: the days before it keep their figures.
       expect(await open(eve)).toEqual(before);
       expect(await lateOn(issue, picked!.chargeIds)).toBe(0);
+      // Numbers and dates run in the same order, and a date written in the past changes no past report.
+      const other = drafts.find((d) => d.id !== picked!.id && d.legalEntityId === picked!.legalEntityId)!;
+      expect(await issueInvoice(tx, DEMO_ORG_ID, other.id, eve, issue)).toMatchObject({ ok: false, issues: [{ rule: "order" }] });
+      await tx.update(schema.einvoice).set({ issueDate: eve }).where(eq(schema.einvoice.id, picked!.id));
+      expect(await open(eve)).toEqual(before);
       const st = await createStorno(tx, DEMO_ORG_ID, null, picked!.id, issue);
-      expect((await issueInvoice(tx, DEMO_ORG_ID, st)).ok).toBe(true);
+      expect((await issueInvoice(tx, DEMO_ORG_ID, st, undefined, issue)).ok).toBe(true);
       const back = await chargesOf(tx, picked!.chargeIds);
       expect(back.map((c) => c.due)).toEqual(after.map((c) => c.own));
       expect(back.every((c) => c.own == null)).toBe(true);

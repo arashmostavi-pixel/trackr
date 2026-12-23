@@ -67,6 +67,7 @@ export function EfacturaNotices({ sp, locale }: { sp: Record<string, string | st
   return (
     <>
       {ok.map((m) => <div key={m} className="notice ok" role="status">{m}</div>)}
+      {v("prepared") && v("why") && <div className="notice warn" role="note">{say("Skipped.", "Sărite.")} {v("why")}</div>}
       {v("noreach") && <div className="notice" role="note">{say(`The certificate has no SPV rights for: ${v("noreach")}. Add them in SPV or connect with the right certificate.`, `Certificatul nu are drepturi SPV pentru: ${v("noreach")}. Adăugați-le în SPV sau conectați-vă cu certificatul potrivit.`)}</div>}
       {v("error") && <div className="notice err" role="alert">{v("error")}{/^[0-9a-f-]{36}$/i.test(v("failed") ?? "") && <> <Link className="link" href={`/efactura/invoices/${v("failed")}`}>{say("Open this draft", "Deschide ciorna")}</Link></>}</div>}
     </>

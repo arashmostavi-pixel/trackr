@@ -46,7 +46,8 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
       left join unit u on u.id = c.unit_id
       left join property p on p.id = u.property_id
       left join (select charge_id, sum(amount) as paid from payment_allocation where deleted_at is null group by charge_id) pa on pa.charge_id = c.id
-      left join lateral (select i.id, i.number, i.status from einvoice i where c.id = any(i.charge_ids) and i.kind = 'invoice' and i.deleted_at is null and i.status <> 'cancelled' order by i.created_at desc limit 1) i on true
+      left join lateral (select i.id, i.number, i.status from einvoice i where c.id = any(i.charge_ids) and i.kind = 'invoice' and i.deleted_at is null and i.status <> 'cancelled'
+        and not exists (select 1 from einvoice st where st.corrects_id = i.id and st.number is not null and st.deleted_at is null and st.status <> 'cancelled') order by i.created_at desc limit 1) i on true
       left join lateral (select x.email, x.phone from contact x where x.tenant_id = t.id and x.deleted_at is null order by x.is_primary desc, x.created_at limit 1) ct on true
       where c.deleted_at is null and c.status = 'open' and c.period_from <= ${now}::date
         and c.net_amount + c.vat_amount - coalesce(pa.paid, 0) > 0.005

@@ -124,7 +124,11 @@ export async function removeNoteAction(formData: FormData) {
   assertWrite(ctx);
   const tenantId = idOf(formData, "tenantId");
   const noteId = idOf(formData, "noteId");
-  await inOrg(ctx, (tx) => tx.update(schema.tenantNote).set({ deletedAt: new Date() }).where(and(eq(schema.tenantNote.id, noteId), eq(schema.tenantNote.tenantId, tenantId), isNull(schema.tenantNote.deletedAt))));
+  await inOrg(ctx, async (tx) => {
+    const [gone] = await tx.update(schema.tenantNote).set({ deletedAt: new Date() }).where(and(eq(schema.tenantNote.id, noteId), eq(schema.tenantNote.tenantId, tenantId), isNull(schema.tenantNote.deletedAt))).returning({ body: schema.tenantNote.body });
+    // The note that recorded a promise to pay takes the promise with it.
+    if (gone && /^(Promised to pay by|A promis plata până la) /.test(gone.body)) await tx.update(schema.tenant).set({ promisedOn: null, promiseNote: null }).where(eq(schema.tenant.id, tenantId));
+  });
   revalidatePath("/", "layout");
   redirect(`/tenants/${tenantId}?unnoted=1#history`);
 }

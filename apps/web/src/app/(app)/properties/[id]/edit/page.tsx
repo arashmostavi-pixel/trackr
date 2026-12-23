@@ -23,10 +23,11 @@ export default async function EditProperty({ params, searchParams }: { params: P
     if (!p) return null;
     const values = await tx.select().from(schema.valuation).where(and(eq(schema.valuation.propertyId, id), isNull(schema.valuation.deletedAt))).orderBy(desc(schema.valuation.valuationDate));
     const [erv] = await tx.select().from(schema.marketRent).where(and(eq(schema.marketRent.propertyId, id), isNull(schema.marketRent.unitId), isNull(schema.marketRent.deletedAt))).orderBy(desc(schema.marketRent.validFrom)).limit(1);
-    return { p, values, erv };
+    const companies = await tx.select({ id: schema.legalEntity.id, name: schema.legalEntity.name }).from(schema.legalEntity).where(isNull(schema.legalEntity.deletedAt)).orderBy(schema.legalEntity.name);
+    return { p, values, erv, companies };
   });
   if (!data) notFound();
-  const { p, values, erv } = data;
+  const { p, values, erv, companies } = data;
   const latest = values[0];
   const spot = placeOf(p);
   const f = (label: string, input: React.ReactNode, hint?: string) => <label className="field"><span>{label}</span>{input}{hint && <small className="muted">{hint}</small>}</label>;
@@ -45,6 +46,7 @@ export default async function EditProperty({ params, searchParams }: { params: P
           {f(say("Address", "Adresă"), <input type="text" name="address" defaultValue={p.address ?? ""} />)}
           {f(say("Land area (sqm)", "Suprafață teren (mp)"), <input type="text" name="landAreaSqm" inputMode="decimal" defaultValue={p.landAreaSqm ?? ""} />)}
           {f(say("Year built", "Anul construcției"), <input type="text" name="yearBuilt" inputMode="numeric" defaultValue={p.yearBuilt ?? ""} placeholder="2008" />)}
+          {companies.length > 0 && f(say("Owning company", "Companie proprietară"), <select name="legalEntityId" defaultValue={p.legalEntityId ?? ""}><option value="">{say("Not set", "Nesetată")}</option>{companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>, say("Issues the invoices to its tenants", "Emite facturile către chiriași"))}
         </div>
         <h2 id="location">{say("Place on the map", "Locul pe hartă")}</h2>
         <p className="muted" style={{ marginTop: 0 }}>{say("Click the map where the building stands, or paste its position: two numbers, or a Google Maps link. Left empty, the pin stands at the centre of the city.", "Dă click pe hartă acolo unde se află clădirea sau lipește poziția: două numere ori un link Google Maps. Dacă rămâne gol, reperul stă în centrul orașului.")}</p>
