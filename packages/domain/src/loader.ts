@@ -4,6 +4,7 @@
  * after this point is pure computation. Must be called inside `withOrg`.
  */
 import { sql } from "drizzle-orm";
+import { mergeRiskSettings } from "./risk-settings";
 import type { Tx } from "@trackr/db";
 import { addDays, addMonths, daysBetween, monthEnd, monthKey, monthStart } from "./dates";
 import { allInRate } from "./loan-schedule";
@@ -41,7 +42,7 @@ const CHARGE_LINE: Record<string, PnlLine> = {
 };
 
 export async function loadDataset(tx: Tx, asOf: string): Promise<Dataset> {
-  const org = await rows<{ cur: string }>(tx, sql`select reporting_currency cur from organization limit 1`);
+  const org = await rows<{ cur: string; rs: unknown }>(tx, sql`select reporting_currency cur, risk_settings rs from organization limit 1`);
   const cur = org[0]?.cur ?? "EUR";
   const pay = await rows<{ has: boolean }>(tx, sql`select exists(select 1 from payment where deleted_at is null) as has`);
   const tracksPayments = pay[0]?.has ?? false;
@@ -297,7 +298,7 @@ export async function loadDataset(tx: Tx, asOf: string): Promise<Dataset> {
   ).map<CapexRow>((r) => ({ propertyId: r.property_id, month: r.m, amount: r.amount }));
 
   return {
-    asOf, currency: cur, tracksPayments, properties, units, leases: leaseRows,
+    asOf, currency: cur, riskSettings: mergeRiskSettings(org[0]?.rs ?? null), tracksPayments, properties, units, leases: leaseRows,
     openCharges: tracksPayments ? openCharges : [], income, expenses: [...expMap.values()],
     billing, payStats: tracksPayments ? payStats : [], budgets, loans, capex,
   };

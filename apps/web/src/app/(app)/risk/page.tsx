@@ -1,12 +1,13 @@
-import { actionPlan, riskProfile, riskTabMatrix, stressTest, today } from "@trackr/domain";
+import { riskProfile, riskTabMatrix, stressTest, today } from "@trackr/domain";
 import Link from "next/link";
 import {
-  ActionPlanGroups, Coverage, EpcBars, FamilyCards, GradeBars, points, IndicatorRows, IndicatorTable, InfoRow, RateShock, RefiTable, RiskTabHeat, SeismicBars, ShareBars, StressTable, TenantTable,
+  Coverage, EpcBars, FamilyCards, GradeBars, points, IndicatorRows, IndicatorTable, InfoRow, RateShock, RefiTable, RiskTabHeat, SeismicBars, ShareBars, StressTable, TenantTable,
 } from "@/components/risk-view";
-import { RefiForm, RiskTabsNav, StageForm, StressForm, Method } from "@/components/risk-forms";
+import { RefiForm, RiskTabsNav, StressForm, Method } from "@/components/risk-forms";
 import { getRiskSettings } from "@/lib/risk-store";
 import { requireCtx } from "@/lib/context";
-import { getDashboard, getDataset } from "@/lib/data";
+import { getDashboard, getDataset, getRuleConfigs } from "@/lib/data";
+import { loadTodo } from "@/lib/todo";
 import { money, num, pct } from "@/lib/format";
 import { sayer, sectorLabel, typeLabel } from "@/lib/i18n";
 import { riskParams } from "@/lib/risk-params";
@@ -41,7 +42,7 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
 
   const profile = riskProfile(ds, undefined, { refi: params.refi, kpis: dash.portfolio, settings });
   const rows = riskTabMatrix(ds, dash, params.refi, undefined, settings);
-  const items = actionPlan(ds, profile);
+  const { groups } = await loadTodo(ctx, ds, dash, await getRuleConfigs(ctx.orgId, ctx.userId));
   const stress = stressTest(ds, undefined, params.stress);
   const d = profile.debt;
   const inc = profile.income;
@@ -54,26 +55,18 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
         <div className="grow">
           <h1>{say("Risks", "Riscuri")}</h1>
           <p>{say(
-            "What a bank's risk department and a portfolio manager check, turned into a plan. Lender limits come from loan agreements and can be breached. Everything else is measured against your own targets: leases ending and tenants changing are normal, so they show as planned work with the money expected, not as alarms. Point at the i to read each rule.",
-            "Ce verifică departamentul de risc al unei bănci și un administrator de portofoliu, transformat într-un plan. Limitele creditorilor vin din contractele de credit și pot fi depășite. Restul se măsoară față de țintele tale: contractele care expiră și chiriașii care se schimbă sunt normale, deci apar ca muncă planificată, cu banii așteptați, nu ca alarme. Ține cursorul pe i ca să citești fiecare regulă.",
+            "What a bank's risk department and a portfolio manager check. Lender limits come from loan agreements and can be breached; everything else is measured against your own targets. Point at the i to read each rule.",
+            "Ce verifică departamentul de risc al unei bănci și un administrator de portofoliu. Limitele creditorilor vin din contractele de credit și pot fi depășite; restul se măsoară față de țintele tale. Ține cursorul pe i ca să citești fiecare regulă.",
           )}</p>
         </div>
         <a className="btn" href={`/api/export/risk${params.query({})}`}>{say("Export to Excel", "Exportă în Excel")}</a>
         <Link className="btn" href="/risk/settings">{say("Targets and assumptions", "Ținte și ipoteze")}</Link>
       </div>
 
-      <RiskTabsNav locale={L} withHeat />
-      {sp.stage && <div className="notice ok" role="status">{say("Renewal stage saved.", "Stadiul reînnoirii a fost salvat.")}</div>}
+      <RiskTabsNav locale={L} withHeat noPlan />
       <FamilyCards profile={profile} locale={L} />
 
-      <section id="plan" className="risk-section">
-        <h2>{say("Action plan", "Plan de acțiune")}</h2>
-        <p className="lede">{say(
-          "Each item says when to act, what is happening, the next step and the money involved. Renewal talks are planned 12 months before a commercial lease ends and refinancing 12 months before a loan ends; change these lead times under Targets and assumptions. Record a renewal's stage and the item moves on: the chance the tenant stays changes with it.",
-          "Fiecare punct spune când să acționezi, ce se întâmplă, pasul următor și banii implicați. Discuțiile de reînnoire se planifică cu 12 luni înainte de expirarea unui contract comercial, iar refinanțarea cu 12 luni înainte de finalul unui credit; schimbă aceste termene în Ținte și ipoteze. Înregistrează stadiul unei reînnoiri și punctul avansează: șansa ca chiriașul să rămână se schimbă odată cu el.",
-        )}</p>
-        <div className="card"><ActionPlanGroups items={items} locale={L} currency={cur} stageForm={ctx.canWrite ? (w) => <StageForm item={w} locale={L} back="/risk" /> : undefined} /></div>
-      </section>
+      <p className="to-queue"><Link className="btn" href="/insights?kind=risk">{say(`${groups.filter((g) => g.impactClass === "risk").length} risks to decide on`, `${groups.filter((g) => g.impactClass === "risk").length} riscuri de decis`)}</Link> <span className="muted small">{say("Everything that needs action, from leases to loans, is in one list under To decide.", "Tot ce cere o acțiune, de la contracte la credite, este într-o singură listă la De decis.")}</span></p>
 
       <section id="heat" className="risk-section">
         <h2>{say("Properties side by side", "Proprietățile una lângă alta")}</h2>
@@ -219,7 +212,7 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
           <div className="card">
             <IndicatorTable profile={profile} family="physical" locale={L} extra={<>
               <InfoRow label={say("Buildings from before 1978 with no seismic survey", "Clădiri dinainte de 1978 fără expertiză seismică")} value={num(ph.preCodeUnassessed, L, 0)} />
-              <InfoRow label={say("Average energy use", "Consum mediu de energie")} value={ph.energyIntensity == null ? "–" : `${num(ph.energyIntensity, L, 0)} kWh/m²`} tip={say("From the energy certificates, per sqm per year, weighted by area.", "Din certificatele energetice, pe mp pe an, ponderat cu suprafața.")} />
+              <InfoRow label={say("Average energy use", "Consum mediu de energie")} value={ph.energyIntensity == null ? "–" : `${num(ph.energyIntensity, L, 0)} kWh/${L === "ro" ? "mp" : "sqm"}`} tip={say("From the energy certificates, per sqm per year, weighted by area.", "Din certificatele energetice, pe mp pe an, ponderat cu suprafața.")} />
               <InfoRow label={say("Value without a fire safety permit", "Valoare fără autorizație ISU")} value={pct(ph.noFirePermitShare, L, 0)} />
             </>} />
           </div>

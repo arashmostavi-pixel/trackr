@@ -21,6 +21,8 @@ export default async function DebtPage({ searchParams }: { searchParams: Promise
   const value = ds.properties.filter((p) => ds.loans.some((l) => l.propertyIds.includes(p.id)) && p.value != null).reduce((a, p) => a + p.value!, 0);
   const needsAttention = loans.filter((l) => l.health === "bad" || l.health === "warn").length;
   const nextDue = loans.map((l) => l.next ? { ...l.next, loan: l } : null).filter((x) => x != null).sort((a, b) => a.date.localeCompare(b.date))[0];
+  // Two loans can fall due on the same day: the bank account has to cover both.
+  const sameDay = nextDue ? loans.filter((l) => l.next?.date === nextDue.date && l.currency === nextDue.loan.currency) : [];
 
   return (
     <>
@@ -50,7 +52,7 @@ export default async function DebtPage({ searchParams }: { searchParams: Promise
           <div className="kpis" style={{ marginBottom: 14 }}>
             <div className="kpi"><div className="lab">{say("Left to pay", "Rest de plată")}</div><div className="val">{money(owed, ctx.currency, ctx.locale)}</div><div className="sub">{say(`${loans.length} loans`, `${loans.length} credite`)}</div></div>
             <div className="kpi"><div className="lab">{say("Due in the next 12 months", "De plătit în următoarele 12 luni")}</div><div className="val">{money(due12, ctx.currency, ctx.locale)}</div><div className="sub">{say("Principal and interest", "Principal și dobândă")}</div></div>
-            <div className="kpi"><div className="lab">{say("Next payment", "Următoarea rată")}</div><div className="val">{nextDue ? money(nextDue.amount, nextDue.loan.currency, ctx.locale) : "–"}</div><div className="sub">{nextDue ? `${date(nextDue.date, ctx.locale)} · ${nextDue.loan.name}` : say("No schedule yet", "Fără grafic")}</div></div>
+            <div className="kpi"><div className="lab">{say("Next payment", "Următoarea rată")}</div><div className="val">{nextDue ? money(sameDay.reduce((a, l) => a + l.next!.amount, 0), nextDue.loan.currency, ctx.locale) : "–"}</div><div className="sub">{nextDue ? `${date(nextDue.date, ctx.locale)} · ${nextDue.loan.name}` : say("No schedule yet", "Fără grafic")}</div></div>
             <div className="kpi"><div className="lab">{say("Debt to property value", "Datorie / valoarea proprietăților")}</div><div className="val">{value > 0 ? pct(owed / value, ctx.locale) : "–"}</div><div className="sub">{say("Of the buildings used as security", "Din clădirile aduse în garanție")}</div></div>
             <div className="kpi"><div className="lab">{say("Need attention", "Necesită atenție")}</div><div className="val">{needsAttention}</div><div className="sub">{say("Loans close to or past a bank limit", "Credite aproape sau peste o limită a băncii")}</div></div>
           </div>

@@ -1,6 +1,6 @@
 import { schema } from "@trackr/db";
 import { DEFAULT_LIQUIDITY, mergeShock, SCENARIO_PRESETS, type Scenario, type Shock } from "@trackr/domain";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { type Ctx, inOrg, readPeriod } from "@/lib/context";
 import { getDashboard, getDataset } from "@/lib/data";
 import { getRiskSettings } from "@/lib/risk-store";
@@ -90,6 +90,14 @@ export async function saveScenarioList(ctx: Pick<Ctx, "orgId" | "userId">, list:
 }
 
 export interface LiquiditySettings { openingCash: number; minimumCash: number; openingOn: string | null }
+
+/** What the connected and uploaded bank accounts hold together, and the date of the oldest balance counted. */
+export async function bankCash(ctx: Pick<Ctx, "orgId" | "userId" | "currency">): Promise<{ cash: number; on: string | null; accounts: number }> {
+  const r = await inOrg(ctx, async (tx) => (await tx.execute<{ cash: number; on: string | null; n: number; [k: string]: unknown }>(sql`
+    select coalesce(sum(app.convert(balance, currency, ${ctx.currency}, current_date)), 0)::float8 as cash, min(balance_at)::date::text as on, count(*)::int as n
+    from bank_account where deleted_at is null and balance is not null`)).rows[0]!);
+  return { cash: Math.round(r.cash), on: r.on, accounts: r.n };
+}
 
 export async function liquiditySettings(ctx: Pick<Ctx, "orgId" | "userId">): Promise<LiquiditySettings> {
   const r = ((await readSetting(ctx, LIQUIDITY_KEY)) ?? {}) as Record<string, unknown>;

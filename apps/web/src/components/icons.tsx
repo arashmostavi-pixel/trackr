@@ -19,6 +19,8 @@ const P: Record<string, string> = {
   moon: "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z",
   system: "M3 4h18v12H3zM8 20h8M12 16v4",
   file: "M14 3H6v18h12V7zM14 3v4h4",
+  month: "M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M9 15.5l2 2 4-4",
+  costs: "M4 6h16v12H4zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM7 9.5h.01M17 14.5h.01",
   invoice: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3",
   report: "M14 3H6v18h12V7zM14 3v4h4M9 17v-3M12 17v-6M15 17v-4",
   upload: "M12 21V9M7 14l5-5 5 5M4 3h16",

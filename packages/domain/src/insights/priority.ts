@@ -7,7 +7,7 @@ import type { Finding, ImpactClass } from "./types";
  *
  *  - every finding gets an urgency: "now" (act this month), "soon" (plan this quarter)
  *    or "later" (worth knowing, no deadline);
- *  - findings of the same rule on the same property are bundled into one group, so four
+ *  - findings of the same rule, property and urgency are bundled into one group, so four
  *    long-vacant units in one building are one decision, not four lines;
  *  - groups rank by urgency first, then by money a year.
  *
@@ -47,6 +47,13 @@ export function urgencyOf(f: Finding, asOf: string): UrgencyCall {
         return days <= 60
           ? { urgency: "soon", reason: { en: "Apartment lease ends within 2 months", ro: "Contract de locuință care se încheie în 2 luni" } }
           : { urgency: "later", reason: { en: "Apartment leases usually renew each year", ro: "Contractele de locuință se reînnoiesc de obicei anual" } };
+      const stage = str(e.renewalStage) ?? "none";
+      if (stage === "lost") return { urgency: days <= 180 ? "now" : "soon", reason: { en: "The tenant is leaving: the space needs a new one", ro: "Chiriașul pleacă: spațiul are nevoie de altul" } };
+      if (stage !== "none") {
+        return days <= 90
+          ? { urgency: "now", reason: { en: "Ends within 3 months, nothing signed yet", ro: "Se încheie în 3 luni, nimic semnat încă" } }
+          : { urgency: "soon", reason: { en: "Talks started, nothing signed yet", ro: "Discuții începute, nimic semnat încă" } };
+      }
       if (days <= 180) return { urgency: "now", reason: { en: "Ends within 6 months, renewal not started", ro: "Se încheie în 6 luni, reînnoirea nu a început" } };
       if (days <= 365) return { urgency: "soon", reason: { en: "Ends within 12 months", ro: "Se încheie în 12 luni" } };
       return { urgency: "later", reason: { en: "Ends in more than a year", ro: "Se încheie în peste un an" } };
@@ -60,20 +67,41 @@ export function urgencyOf(f: Finding, asOf: string): UrgencyCall {
     }
     case "long_vacant":
       return { urgency: "soon", reason: { en: "Empty space costs rent every month", ro: "Spațiul liber costă chirie în fiecare lună" } };
+    case "loan_ending":
+    case "hedge_ending":
+    case "insurance_ending":
+    case "weak_tenant":
+    case "old_debt":
+    case "seismic_survey":
+    case "energy_class": {
+      const st = str(e.status);
+      const by = str(e.actBy);
+      if (st === "decision" || st === "late") return { urgency: "now", reason: { en: "Needs a decision now", ro: "Cere o decizie acum" } };
+      if (st === "now") return { urgency: "soon", reason: { en: "The time to start is now", ro: "Acum este momentul de început" } };
+      return by && daysBetween(asOf, by) <= 90
+        ? { urgency: "soon", reason: { en: "To start within three months", ro: "De început în trei luni" } }
+        : { urgency: "later", reason: { en: "Planned, no deadline yet", ro: "Planificat, fără termen încă" } };
+    }
     default:
       return { urgency: "later", reason: { en: "A structural point, no deadline", ro: "Un aspect structural, fără termen" } };
   }
 }
 
+const AT_STAKE = new Set(["loan_ending", "weak_tenant"]);
+/** What a rule's money means: an amount a year, a debt owed once, or a sum at stake. */
+export const impactKindOf = (ruleKey: string): "per_year" | "owed" | "at_stake" => (ruleKey === "payment_worsening" || ruleKey === "old_debt" ? "owed" : AT_STAKE.has(ruleKey) ? "at_stake" : "per_year");
+
 export interface FindingGroup {
-  /** `${ruleKey}|${propertyId ?? "-"}` */
+  /** `${ruleKey}|${propertyId ?? "-"}|${urgency}` */
   key: string;
   ruleKey: string;
   propertyId: string | null;
   impactClass: ImpactClass;
   urgency: Urgency;
   reason: { en: string; ro: string };
-  /** Sum of the annual figures; null when no finding in the group has one. */
+  /** What the money means: rent or cost a year, or a sum owed once. They are never added up. */
+  impactKind: "per_year" | "owed" | "at_stake";
+  /** Sum of the figures; null when no finding in the group has one. */
   impactPerYear: number | null;
   /** Sorted the same way as groups: most urgent, then largest. */
   findings: Finding[];
@@ -88,7 +116,8 @@ const byFinding = (asOf: string) => (a: Finding, b: Finding) =>
 export function groupFindings(findings: Finding[], asOf: string): FindingGroup[] {
   const groups = new Map<string, Finding[]>();
   for (const f of findings) {
-    const key = `${f.ruleKey}|${f.propertyId ?? "-"}`;
+    // Urgency is part of the key, so the words over a group are true for every line in it.
+    const key = `${f.ruleKey}|${f.propertyId ?? "-"}|${urgencyOf(f, asOf).urgency}`;
     const list = groups.get(key);
     if (list) list.push(f);
     else groups.set(key, [f]);
@@ -106,6 +135,7 @@ export function groupFindings(findings: Finding[], asOf: string): FindingGroup[]
       urgency: top.urgency,
       reason: top.reason,
       impactPerYear: amounts.length ? amounts.reduce((a, b) => a + b, 0) : null,
+      impactKind: impactKindOf(sorted[0]!.ruleKey),
       findings: sorted,
       pinned: sorted.some((f) => f.pinned),
     });
@@ -119,13 +149,14 @@ export function groupFindings(findings: Finding[], asOf: string): FindingGroup[]
   );
 }
 
-/** How many groups and findings sit in each urgency band. */
-export function urgencyCounts(groups: FindingGroup[]): Record<Urgency, { groups: number; findings: number; impact: number }> {
-  const out = { now: { groups: 0, findings: 0, impact: 0 }, soon: { groups: 0, findings: 0, impact: 0 }, later: { groups: 0, findings: 0, impact: 0 } };
+/** How many groups and findings sit in each urgency band, with yearly money and debts apart. */
+export function urgencyCounts(groups: FindingGroup[]): Record<Urgency, { groups: number; findings: number; impact: number; owed: number }> {
+  const zero = () => ({ groups: 0, findings: 0, impact: 0, owed: 0 });
+  const out = { now: zero(), soon: zero(), later: zero() };
   for (const g of groups) {
     out[g.urgency].groups += 1;
     out[g.urgency].findings += g.findings.length;
-    out[g.urgency].impact += g.impactPerYear ?? 0;
+    if (g.impactKind !== "at_stake") out[g.urgency][g.impactKind === "owed" ? "owed" : "impact"] += g.impactPerYear ?? 0;
   }
   return out;
 }

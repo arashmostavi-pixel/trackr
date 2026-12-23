@@ -1,46 +1,92 @@
 "use server";
 
-import { schema } from "@trackr/db";
+import { schema, type Tx } from "@trackr/db";
 import { computeDashboard, loadDataset, loadRuleConfigs, RULES, resolveParams, runInsights, syncFindings, today } from "@trackr/domain";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { assertAdmin, assertWrite, inOrg, requireCtx } from "@/lib/context";
+import { assertAdmin, assertWrite, type Ctx, inOrg, requireCtx } from "@/lib/context";
+import { RENEWAL_STAGES, writeRenewalStage } from "@/lib/leasing";
 
 const STATUSES = ["open", "acknowledged", "dismissed"] as const;
+const UUID = /^[0-9a-f-]{36}$/i;
+const BACK = /^\/(insights|risk)(\/[0-9a-f-]{36})*(\?[\w=&%.-]*)?(#[\w%|.-]*)?$/;
+const backOf = (f: FormData) => { const b = String(f.get("back") ?? ""); return BACK.test(b) ? b : "/insights"; };
+const withParam = (url: string, k: string, v: string) => {
+  const [rest, hash] = url.split("#");
+  const [path, q] = rest!.split("?");
+  const p = new URLSearchParams(q);
+  p.set(k, v);
+  return `${path}?${p}${hash ? `#${hash}` : ""}`;
+};
+
+type Target = [ruleKey: string, entityType: string, entityId: string];
+const targetsOf = (f: FormData) => f.getAll("entity").map((x) => String(x).split("|"))
+  .filter((x): x is Target => x.length === 3 && RULES.some((r) => r.key === x[0]) && UUID.test(x[2]!)).slice(0, 200);
+
+/** Makes sure today's findings are stored, so a decision has a row to attach to, then returns the row. */
+async function rowsFor(tx: Tx, ctx: Ctx, targets: Target[]) {
+  const ds = await loadDataset(tx, today());
+  await syncFindings(tx, ctx.orgId, runInsights(ds, await loadRuleConfigs(tx), computeDashboard(ds)), ds.asOf);
+  const out = [];
+  for (const [ruleKey, entityType, entityId] of targets) {
+    const [row] = await tx.select().from(schema.insightFinding).where(and(eq(schema.insightFinding.ruleKey, ruleKey), eq(schema.insightFinding.entityType, entityType), eq(schema.insightFinding.entityId, entityId)));
+    if (row) out.push(row);
+  }
+  return { ds, rows: out };
+}
 
 /**
- * Acknowledge, dismiss or reopen findings. One finding (ruleKey, entityType, entityId) or a
- * whole group (repeated `entity` fields, "ruleKey|entityType|entityId"). Each decision is
- * stored with who made it and when.
+ * Marks findings as seen, dismisses or reopens them: one finding or a whole group (repeated
+ * `entity` fields, "ruleKey|entityType|entityId"). Each decision is stored with who and when.
  */
 export async function setFindingStatusAction(formData: FormData) {
   const ctx = await requireCtx();
   assertWrite(ctx);
   const status = STATUSES.find((s) => s === formData.get("status"));
-  const many = formData.getAll("entity").map(String);
-  const targets = (many.length ? many : [`${formData.get("ruleKey")}|${formData.get("entityType")}|${formData.get("entityId")}`])
-    .map((x) => x.split("|"))
-    .filter((x): x is [string, string, string] => x.length === 3 && RULES.some((r) => r.key === x[0]))
-    .slice(0, 200);
+  const targets = targetsOf(formData);
   if (!status || targets.length === 0) throw new Error("Invalid request");
-
   await inOrg(ctx, async (tx) => {
-    // Make sure today's findings are stored, so the decision has a row to attach to.
-    const ds = await loadDataset(tx, today());
-    await syncFindings(tx, ctx.orgId, runInsights(ds, await loadRuleConfigs(tx), computeDashboard(ds)), ds.asOf);
-    for (const [ruleKey, entityType, entityId] of targets) {
-      const where = and(eq(schema.insightFinding.ruleKey, ruleKey), eq(schema.insightFinding.entityType, entityType), eq(schema.insightFinding.entityId, entityId));
-      const [row] = await tx.select().from(schema.insightFinding).where(where);
-      if (!row || row.status === status) continue;
-      await tx.update(schema.insightFinding).set({ status, ownerId: ctx.userId }).where(eq(schema.insightFinding.id, row.id));
+    const { rows } = await rowsFor(tx, ctx, targets);
+    for (const row of rows) {
+      if (row.status === status && !(status === "open" && row.followUpOn)) continue;
+      await tx.update(schema.insightFinding).set({ status, ownerId: row.ownerId ?? ctx.userId, ...(status === "open" ? { followUpOn: null } : {}) }).where(eq(schema.insightFinding.id, row.id));
       await tx.insert(schema.insightFindingEvent).values({ orgId: ctx.orgId, findingId: row.id, fromStatus: row.status, toStatus: status, note: String(formData.get("note") ?? "") || null });
     }
   });
-  revalidatePath("/insights");
-  revalidatePath("/");
-  const back = String(formData.get("back") ?? "");
-  redirect(/^\/insights(\?[\w=&%.-]*)?(#[\w%|.-]*)?$/.test(back) ? back : "/insights");
+  revalidatePath("/", "layout");
+  redirect(backOf(formData));
+}
+
+/**
+ * What was done about one finding, in one form: the renewal stage of a lease, a note, who deals
+ * with it and the day to look again. The note also goes into the tenant's history. With a later
+ * day, the finding leaves the list and comes back by itself on that day.
+ */
+export async function saveDecisionAction(formData: FormData) {
+  const ctx = await requireCtx();
+  assertWrite(ctx);
+  const [target] = targetsOf(formData);
+  if (!target) throw new Error("Invalid request");
+  const stage = RENEWAL_STAGES.find((s) => s === formData.get("stage"));
+  const note = String(formData.get("note") ?? "").trim().slice(0, 2000) || null;
+  const day = String(formData.get("followUpOn") ?? "");
+  const followUpOn = /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
+  const owner = String(formData.get("ownerId") ?? "");
+  await inOrg(ctx, async (tx) => {
+    const { ds, rows } = await rowsFor(tx, ctx, [target]);
+    const row = rows[0];
+    if (!row) return;
+    const [member] = UUID.test(owner) ? await tx.select({ id: schema.membership.userId }).from(schema.membership).where(and(eq(schema.membership.userId, owner), isNull(schema.membership.deletedAt))) : [];
+    if (target[1] === "lease" && stage) await writeRenewalStage(tx, ctx.orgId, target[2], stage);
+    const status = row.status === "dismissed" ? "dismissed" : "acknowledged";
+    await tx.update(schema.insightFinding).set({ status, note, followUpOn, ownerId: member?.id ?? null }).where(eq(schema.insightFinding.id, row.id));
+    await tx.insert(schema.insightFindingEvent).values({ orgId: ctx.orgId, findingId: row.id, fromStatus: row.status, toStatus: status, note: [note, followUpOn && `follow up ${followUpOn}`].filter(Boolean).join("; ") || null });
+    const tenantId = target[1] === "tenant" ? target[2] : target[1] === "lease" ? ds.leases.find((l) => l.leaseId === target[2])?.tenantId : null;
+    if (note && note !== row.note && tenantId) await tx.insert(schema.tenantNote).values({ orgId: ctx.orgId, tenantId, body: note, notedOn: today() });
+  });
+  revalidatePath("/", "layout");
+  redirect(withParam(backOf(formData), "decided", followUpOn && followUpOn > today() ? followUpOn : "1"));
 }
 
 /** Saves one rule's switch and thresholds for this organization. Out-of-range values fall back to the default. */

@@ -930,13 +930,18 @@ export function leasePlanItem(o: LeaseOutlook, s: RiskSettings, asOf: string, cu
       break;
     case "heads_of_terms":
     case "negotiating":
-    case "contacted":
-      status = "on_track"; severity = "good";
-      situation = T(`${what.en} Renewal talks are under way.`, `${what.ro} Discuțiile de reînnoire sunt în curs.`);
+    case "contacted": {
+      // Three months before the end, talks without a signature are work for now, not "on track".
+      const close = o.monthsTo <= 3;
+      status = close ? "now" : "on_track"; severity = close ? "na" : "good";
+      situation = o.stage === "contacted"
+        ? T(`${what.en} The tenant has been contacted, no terms yet.`, `${what.ro} Chiriașul a fost contactat, fără condiții încă.`)
+        : T(`${what.en} Renewal talks are under way, nothing signed yet.`, `${what.ro} Discuțiile de reînnoire sunt în curs, nimic semnat încă.`);
       next = o.stage === "heads_of_terms"
         ? T("Terms are agreed: sign before the end date.", "Condițiile sunt agreate: semnează înainte de data de expirare.")
-        : T(`Keep going. Expected cost if the tenant still leaves: ${costT.en}.`, `Continuă. Costul așteptat dacă chiriașul totuși pleacă: ${costT.ro}.`);
+        : T(`${close ? "Agree terms and sign before the end date." : "Keep going."} If the tenant leaves, expect ${ifLeave.en} in lost rent and letting costs.`, `${close ? "Stabilește condițiile și semnează înainte de data de expirare." : "Continuă."} Dacă chiriașul pleacă, așteaptă-te la ${ifLeave.ro} chirie pierdută și costuri de reînchiriere.`);
       break;
+    }
     case "lost":
       status = "decision"; severity = "warn";
       situation = T(`${what.en} The tenant has said it is leaving.`, `${what.ro} Chiriașul a anunțat că pleacă.`);

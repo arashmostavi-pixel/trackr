@@ -5,6 +5,7 @@ import { date, money, monthLabel, num, pct } from "@/lib/format";
 import { type Key, type Locale, tr } from "@/lib/i18n";
 import { Chart } from "./chart";
 import { Kpi } from "./kpi";
+import { leaseNumber } from "@/lib/leasing";
 
 export interface PropertyViewProps {
   ds: Dataset;
@@ -24,6 +25,7 @@ export interface PropertyViewProps {
   unitTools?: React.ReactNode;
 }
 
+const isLand = (t: string) => t === "development" || t === "land";
 const STATUSES: UnitView["status"][] = ["let", "expiring", "under_rented", "arrears", "vacant"];
 
 export function PropertyView({ ds, prevDs, propertyId, portfolio, compareLabel, locale, unitHref, selectedUnit, highlight, maskTenants, showBenchmark = true, unitTools }: PropertyViewProps) {
@@ -33,7 +35,9 @@ export function PropertyView({ ds, prevDs, propertyId, portfolio, compareLabel, 
   const ids = new Set([propertyId]);
   const property = ds.properties.find((p) => p.id === propertyId)!;
   const k = computeKpis(ds, ids);
-  const p = prevDs?.properties.some((x) => x.id === propertyId) ? computeKpis(prevDs, ids) : null;
+  const before = prevDs?.properties.some((x) => x.id === propertyId) ? computeKpis(prevDs, ids) : null;
+  // A building added since then has no history: comparing with an empty or half-filled record would invent a change.
+  const p = before && (isLand(property.type) || (before.lettableGla >= k.lettableGla * 0.9 && before.passingRent > 0)) ? before : null;
   const units = unitViews(ds, ids);
   const pnl = pnlSeries(ds, ids);
   const covenants = covenantViews(ds, ids);
@@ -115,7 +119,7 @@ export function PropertyView({ ds, prevDs, propertyId, portfolio, compareLabel, 
                   <div className="flab">{f.label}</div>
                   <div className="units">
                     {f.units.map((u) => {
-                      const title = `${u.code} · ${num(u.gla, locale)} mp · ${u.lease ? `${tenant(u.lease.tenantName)} · ${money(u.lease.passingRent, cur, locale, { compact: false })}${t("label.perMonth")} · ${date(u.lease.end, locale)}` : t("status.vacant")}`;
+                      const title = `${u.code} · ${num(u.gla, locale)} ${locale === "ro" ? "mp" : "sqm"} · ${u.lease ? `${tenant(u.lease.tenantName)} · ${money(u.lease.passingRent, cur, locale, { compact: false })}${t("label.perMonth")} · ${date(u.lease.end, locale)}` : t("status.vacant")}`;
                       const inner = (
                         <>
                           <b>{u.code}</b>
@@ -157,7 +161,7 @@ export function PropertyView({ ds, prevDs, propertyId, portfolio, compareLabel, 
                       <td>{unitHref && !maskTenants ? <TenantLink id={sel.lease.tenantId} name={sel.lease.tenantName} /> : tenant(sel.lease.tenantName)}</td>
                       <td className="muted">{t("property.lease")}</td>
                       <td>
-                        {sel.lease.reference ?? "–"} · {sel.lease.leaseType}
+                        {[leaseNumber(sel.lease.reference), sel.lease.leaseType === "residential" ? (locale === "ro" ? "rezidențial" : "residential") : locale === "ro" ? "comercial" : "commercial"].filter(Boolean).join(", ")}
                       </td>
                     </tr>
                     <tr>

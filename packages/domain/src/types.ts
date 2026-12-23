@@ -172,6 +172,8 @@ export interface CapexRow {
 }
 
 export interface Dataset {
+  /** The organization's risk targets and lead times; the defaults when none were set. */
+  riskSettings?: import("./risk-settings").RiskSettings;
   asOf: string;
   currency: string;
   /**

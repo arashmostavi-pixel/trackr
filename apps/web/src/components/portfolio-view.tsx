@@ -22,13 +22,21 @@ export interface PortfolioViewProps {
   maskTenants?: boolean;
   insightsHref?: string | null;
   /** The briefing, the to-do list and the data checks; left out of shared views. */
+  /** Carried into every link, so a figure opens on the date it was read at. */
+  asOf?: string | null;
   brief?: { when: string; groups: FindingGroup[]; checks?: { list: DataCheck[]; clean: number; total: number } };
+  /** "home" ends after the properties and heatmaps; "figures" is everything below them; "full" is both, for shared views. */
+  part?: "home" | "figures" | "full";
+  /** What changed since the last visit, shown under the headline figures. */
+  changes?: React.ReactNode;
+  /** Expected 12-month cash with renewals, to set beside the contracted figure. */
+  expectedCash?: number | null;
   /** The two heatmaps; left out of shared views. */
   risk?: RiskRow[];
   expiries?: ExpiryRow[];
 }
 
-export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel, locale, propertyHref, maskTenants, insightsHref, brief, risk, expiries }: PortfolioViewProps) {
+export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel, locale, propertyHref, maskTenants, insightsHref, brief, risk, expiries, part = "full", changes, expectedCash, asOf }: PortfolioViewProps) {
   const t = tr(locale);
   const cur = dash.currency;
   const k = dash.portfolio;
@@ -56,13 +64,16 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
   );
 
 
-  const headline = headlineItems({ dash, prev, locale, tracksPayments, links: !!propertyHref });
+  const headline = headlineItems({ dash, prev, locale, tracksPayments, links: !!propertyHref, asOf });
 
   if (dash.properties.length === 0) return <div className="notice">{t("overview.empty")}</div>;
 
   return (
     <>
+      {part !== "figures" && (
+        <>
       <Headline items={headline} compareLabel={compareLabel} />
+      {changes}
       {brief && (
         <div className="overview-top">
           <Briefing
@@ -88,22 +99,98 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
           }}
         />
       </section>
-      <nav className="tabs noprint" aria-label={locale === "ro" ? "Secțiunile paginii" : "Sections of this page"}>
-        {risk && risk.length > 0 && <a href="#risk">{locale === "ro" ? "Riscuri" : "Risk"}</a>}
-        <a href="#value">{t("overview.value")}</a>
-        <a href="#leasing">{t("overview.occupancy")}</a>
-        <a href="#collections">{t("overview.collection")}</a>
-        <a href="#costs">{t("overview.costs")}</a>
-        <a href="#covenants">{t("overview.debt")}</a>
-        <a href="#properties">{t("overview.properties")}</a>
-      </nav>
-
+      <h2 id="properties">{t("overview.properties")}</h2>
+      <section className="card">
+        <div className="scroll">
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>{t("col.property")}</th>
+                <th>{t("col.type")}</th>
+                <th className="num">{t("col.value")}</th>
+                <th className="num">{t("col.occupancy")}</th>
+                <th className="num">{t("col.passingRent")}</th>
+                <th className="num">{t("col.noi")}</th>
+                <th className="num">{t("col.netYield")}</th>
+                <th className="num">{t("col.wault")}</th>
+                <th className="num">{t("col.arrears")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {dash.properties.map((x) => (
+                <tr key={x.id}>
+                  <td>
+                    {propertyHref ? (
+                      <Link className="link" href={propertyHref(x.id)}>
+                        {x.name}
+                      </Link>
+                    ) : (
+                      x.name
+                    )}
+                  </td>
+                  <td className="muted">{typeLabel(locale, x.type)}</td>
+                  <td className="num">{money(x.kpis.gav, cur, locale)}</td>
+                  <td className="num">{pct(x.kpis.occPhysical, locale)}</td>
+                  <td className="num">{money(x.kpis.passingRent || null, cur, locale)}</td>
+                  <td className="num">{money(x.kpis.noiTtm || null, cur, locale)}</td>
+                  <td className="num">{pct(x.kpis.netYield, locale, 2)}</td>
+                  <td className="num">{x.kpis.waultExpiry == null ? "–" : num(x.kpis.waultExpiry, locale, 1)}</td>
+                  {(() => {
+                    const lvl = risk?.find((r) => r.id === x.id)?.cells.find((c) => c.key === "arrears")?.level;
+                    return (
+                      <td className={`num ${lvl === "bad" ? "neg" : ""}`}>
+                        {money(x.kpis.arrears.total || null, cur, locale, { compact: false })}
+                        {lvl === "bad" && <span className="urgent">{locale === "ro" ? "ridicat" : "high"}</span>}
+                      </td>
+                    );
+                  })()}
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td>{t("label.portfolio")}</td>
+                <td />
+                <td className="num">{money(k.gav, cur, locale)}</td>
+                <td className="num">{pct(k.occPhysical, locale)}</td>
+                <td className="num">{money(k.passingRent, cur, locale)}</td>
+                <td className="num">{money(k.noiTtm, cur, locale)}</td>
+                <td className="num">{pct(k.netYield, locale, 2)}</td>
+                <td className="num">{k.waultExpiry == null ? "–" : num(k.waultExpiry, locale, 1)}</td>
+                <td className="num">{money(k.arrears.total, cur, locale, { compact: false })}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
       {risk && risk.length > 0 && (
         <>
           <h2 id="risk">{locale === "ro" ? "Riscuri pe proprietăți" : "Risk by property"}</h2>
           <RiskHeatmap rows={risk} locale={locale} propertyHref={propertyHref} />
         </>
       )}
+
+      {expiries && expiries.length > 0 && (
+        <div style={{ marginTop: 12 }} id="expiries">
+          <h3 className="sub-h">{locale === "ro" ? "Expirări pe proprietăți și ani" : "Lease endings by property and year"}</h3>
+          <ExpiryHeatmap rows={expiries} locale={locale} currency={cur} propertyHref={propertyHref} />
+        </div>
+      )}
+
+          {part === "home" && <p className="more-figures"><Link className="btn" href={`/analysis/figures${asOf ? `?asOf=${asOf}` : ""}`}>{locale === "ro" ? "Toate cifrele: randamente, costuri, încasări, credite, numerar" : "All figures: yields, costs, collections, loans, cash"}</Link></p>}
+        </>
+      )}
+      {part !== "home" && (
+        <>
+      <nav className="tabs noprint" aria-label={locale === "ro" ? "Secțiunile paginii" : "Sections of this page"}>
+        <a href="#value">{t("overview.value")}</a>
+        <a href="#leasing">{t("overview.occupancy")}</a>
+        <a href="#collections">{t("overview.collection")}</a>
+        <a href="#costs">{t("overview.costs")}</a>
+        <a href="#covenants">{t("overview.debt")}</a>
+        <a href="#cash">{t("overview.cashflow")}</a>
+        {part === "full" && <a href="#properties">{t("overview.properties")}</a>}
+      </nav>
 
       <h2 id="value">{t("overview.value")}</h2>
       <div className="kpis">
@@ -140,13 +227,6 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
           />
         </section>
       </div>
-      {expiries && expiries.length > 0 && (
-        <div style={{ marginTop: 12 }} id="expiries">
-          <h3 className="sub-h">{locale === "ro" ? "Expirări pe proprietăți și ani" : "Lease endings by property and year"}</h3>
-          <ExpiryHeatmap rows={expiries} locale={locale} currency={cur} propertyHref={propertyHref} />
-        </div>
-      )}
-
       <h2 id="collections">{t("overview.collection")}</h2>
       {!tracksPayments && <div className="notice warn">{t("overview.noPayments")}</div>}
       <div className="grid g3">
@@ -288,14 +368,15 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
         </>
       )}
 
-      <h2>
+      <h2 id="cash">
         {t("overview.cashflow")} <Tip text={METRIC.forwardCashFlow!.definition[locale]} />
       </h2>
       <section className="card">
         <header>
           <span className="sub">{t("overview.cashflow.sub")}</span>
           <span className="sub">
-            {t("label.net")}: <b style={{ color: "var(--ink)" }}>{money(cfTotal.net, cur, locale)}</b>
+            {locale === "ro" ? "Doar chirii contractate" : "Contracted rent only"}: <b style={{ color: "var(--ink)" }}>{money(cfTotal.net, cur, locale)}</b>
+            {expectedCash != null && <>. {locale === "ro" ? "Cu reînnoirile așteptate" : "With expected renewals"}: <Link className="link" href="/analysis/liquidity">{money(expectedCash, cur, locale)}</Link></>}
           </span>
         </header>
         <Chart
@@ -348,70 +429,8 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
         </div>
       </section>
 
-      <h2 id="properties">{t("overview.properties")}</h2>
-      <section className="card">
-        <div className="scroll">
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th>{t("col.property")}</th>
-                <th>{t("col.type")}</th>
-                <th className="num">{t("col.value")}</th>
-                <th className="num">{t("col.occupancy")}</th>
-                <th className="num">{t("col.passingRent")}</th>
-                <th className="num">{t("col.noi")}</th>
-                <th className="num">{t("col.netYield")}</th>
-                <th className="num">{t("col.wault")}</th>
-                <th className="num">{t("col.arrears")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {dash.properties.map((x) => (
-                <tr key={x.id}>
-                  <td>
-                    {propertyHref ? (
-                      <Link className="link" href={propertyHref(x.id)}>
-                        {x.name}
-                      </Link>
-                    ) : (
-                      x.name
-                    )}
-                  </td>
-                  <td className="muted">{typeLabel(locale, x.type)}</td>
-                  <td className="num">{money(x.kpis.gav, cur, locale)}</td>
-                  <td className="num">{pct(x.kpis.occPhysical, locale)}</td>
-                  <td className="num">{money(x.kpis.passingRent || null, cur, locale)}</td>
-                  <td className="num">{money(x.kpis.noiTtm || null, cur, locale)}</td>
-                  <td className="num">{pct(x.kpis.netYield, locale, 2)}</td>
-                  <td className="num">{x.kpis.waultExpiry == null ? "–" : num(x.kpis.waultExpiry, locale, 1)}</td>
-                  {(() => {
-                    const lvl = risk?.find((r) => r.id === x.id)?.cells.find((c) => c.key === "arrears")?.level;
-                    return (
-                      <td className={`num ${lvl === "bad" ? "neg" : ""}`}>
-                        {money(x.kpis.arrears.total || null, cur, locale, { compact: false })}
-                        {lvl === "bad" && <span className="urgent">{locale === "ro" ? "ridicat" : "high"}</span>}
-                      </td>
-                    );
-                  })()}
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td>{t("label.portfolio")}</td>
-                <td />
-                <td className="num">{money(k.gav, cur, locale)}</td>
-                <td className="num">{pct(k.occPhysical, locale)}</td>
-                <td className="num">{money(k.passingRent, cur, locale)}</td>
-                <td className="num">{money(k.noiTtm, cur, locale)}</td>
-                <td className="num">{pct(k.netYield, locale, 2)}</td>
-                <td className="num">{k.waultExpiry == null ? "–" : num(k.waultExpiry, locale, 1)}</td>
-                <td className="num">{money(k.arrears.total, cur, locale, { compact: false })}</td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      </section>
+        </>
+      )}
     </>
   );
 }

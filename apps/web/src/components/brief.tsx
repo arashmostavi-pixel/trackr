@@ -1,7 +1,7 @@
 import { type DataCheck, type Finding, type FindingGroup, RULES, type Urgency } from "@trackr/domain";
 import Link from "next/link";
 import { checkAction, checkHref, checkText } from "@/lib/data-checks";
-import { describeFinding, findingHref } from "@/lib/findings";
+import { describeFinding } from "@/lib/findings";
 import { money } from "@/lib/format";
 import type { Locale } from "@/lib/i18n";
 import type { Sentence } from "@/lib/story";
@@ -116,11 +116,11 @@ function subjects(list: Finding[], locale: Locale, mask?: boolean) {
 export function groupTitle(g: FindingGroup, locale: Locale) {
   const rule = RULES.find((r) => r.key === g.ruleKey);
   const n = g.findings.length;
-  return `${rule?.title[locale] ?? g.ruleKey}${n > 1 ? ` · ${n}` : ""}`;
+  return `${rule?.title[locale] ?? g.ruleKey}${n > 1 ? ` (${n})` : ""}`;
 }
 
 export function groupHref(g: FindingGroup) {
-  return g.findings.length === 1 ? findingHref(g.findings[0]!) : `/insights#g-${encodeURIComponent(g.key)}`;
+  return `/insights#g-${encodeURIComponent(g.key)}`;
 }
 
 /** The short to-do list: the most urgent groups, each one decision. */
@@ -148,7 +148,7 @@ export function TodoList({ groups, total, locale, currency, propertyName, href, 
               </span>
               <span className="todo-d">{(g.findings.length === 1 ? describeFinding(f, locale, currency) : `${g.reason[locale]}.`).replace(/\.\.$/, ".")}</span>
               <span className="todo-v">
-                {g.impactPerYear != null ? <><Fig text={money(g.impactPerYear, currency, locale)} /><small>{f.ruleKey === "payment_worsening" ? (ro ? "restant" : "owed") : ro ? "/ an" : "a year"}</small></> : null}
+                {g.impactPerYear != null ? <><Fig text={money(g.impactPerYear, currency, locale)} /><small>{g.impactKind === "owed" ? (ro ? "restant" : "owed") : g.impactKind === "at_stake" ? (ro ? "în joc" : "at stake") : ro ? "pe an" : "a year"}</small></> : null}
               </span>
             </>
           );

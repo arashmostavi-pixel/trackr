@@ -266,10 +266,12 @@ export function riskFactors(ds: Dataset, scope?: Set<string>, settings: RiskSett
     valueByType: share(props.filter((p) => p.value).map((p) => ({ key: p.type, label: p.type, amount: p.value! }))),
     valueByCity: share(props.filter((p) => p.value).map((p) => ({ key: p.city ?? "–", label: p.city ?? "–", amount: p.value! }))),
     debtByLender: share(loans.map((l) => ({ key: l.lender, label: l.lender, amount: loanBalance(l, ds.asOf) }))),
-    debtByRate: share(loans.map((l) => {
+    // A partly hedged loan counts in both rows, each with its own part of the balance.
+    debtByRate: share(loans.flatMap((l) => {
       const bal = loanBalance(l, ds.asOf);
+      if (l.rateType !== "floating") return [{ key: "fixed", label: "", amount: bal }];
       const open = unhedgedBalance(l, ds.asOf);
-      return { key: l.rateType === "floating" ? (open > bal * 0.5 ? "floating" : "hedged") : "fixed", label: "", amount: bal };
+      return [{ key: "hedged", label: "", amount: bal - open }, { key: "floating", label: "", amount: open }].filter((x) => x.amount > 0);
     })),
     debtByCurrency: share(loans.map((l) => ({ key: l.currency ?? ds.currency, label: l.currency ?? ds.currency, amount: loanBalance(l, ds.asOf) }))),
   };
@@ -679,6 +681,9 @@ export function portfolioOptimization(ds: Dataset, scope?: Set<string>, settings
     const t = m.sum([...g.values()]);
     return t > 0 ? Math.max(...g.values()) / t : null;
   };
+  // LTV and interest cover are measured on the buildings that secure loans, here as everywhere else.
+  const securedIds = new Set(loansIn(ds, ids).flatMap((l) => l.propertyIds));
+  const secured = base.properties.filter((p) => securedIds.has(p.id));
   const sales = reviews.map((r) => {
     const rest = base.properties.filter((p) => p.id !== r.id);
     const value = m.sum(rest.map((p) => p.base.value));
@@ -688,7 +693,7 @@ export function portfolioOptimization(ds: Dataset, scope?: Set<string>, settings
     const interestAfter = base.base.interest - (interestBy.get(r.id) ?? 0);
     return {
       id: r.id, name: r.name, proceeds: r.value * (1 - saleCost), debtRepaid: repaid, cashFree: r.value * (1 - saleCost) - repaid,
-      after: { value, noi, debt: debtAfter, ltv: debtAfter > 0 ? m.ltv(debtAfter, value) : null, icr: debtAfter > 0 ? m.icr(noi, Math.max(0, interestAfter)) : null, topTenant: top(leases.filter((l) => l.propertyId !== r.id)) },
+      after: { value, noi, debt: debtAfter, ltv: debtAfter > 0 ? m.ltv(debtAfter, m.sum(secured.filter((p) => p.id !== r.id).map((p) => p.base.value))) : null, icr: debtAfter > 0 ? m.icr(m.sum(secured.filter((p) => p.id !== r.id).map((p) => p.base.noi)), Math.max(0, interestAfter)) : null, topTenant: top(leases.filter((l) => l.propertyId !== r.id)) },
     };
   });
 
@@ -721,7 +726,7 @@ export function portfolioOptimization(ds: Dataset, scope?: Set<string>, settings
   const debtAfter = base.base.debt - paid;
   const repayment = {
     cash: opts.repayCash ?? 0, steps: repay, unused: cash, interestSaved: saved,
-    after: { debt: debtAfter, ltv: debtAfter > 0 ? m.ltv(debtAfter, base.base.value) : null, icr: debtAfter > 0 ? m.icr(base.base.noi, Math.max(0, base.base.interest - saved)) : null },
+    after: { debt: debtAfter, ltv: debtAfter > 0 ? m.ltv(debtAfter, m.sum(secured.map((p) => p.base.value))) : null, icr: debtAfter > 0 ? m.icr(m.sum(secured.map((p) => p.base.noi)), Math.max(0, base.base.interest - saved)) : null },
   };
 
   // Value each improvement adds, capitalised at the property's yield.
@@ -758,5 +763,6 @@ export function portfolioOptimization(ds: Dataset, scope?: Set<string>, settings
     }
   }
   opportunities.sort((a, b) => (b.valueUplift ?? b.yearly) - (a.valueUplift ?? a.yearly));
-  return { costOfDebt, medianYield: median, reviews, sales, repayment, opportunities, medianCostRatio: medianRatio };
+  const today = { value: base.base.value, debt: base.base.debt, ltv: base.base.ltv, icr: base.base.icr, topTenant: top(leases) };
+  return { today, costOfDebt, medianYield: median, reviews, sales, repayment, opportunities, medianCostRatio: medianRatio };
 }

@@ -1,5 +1,7 @@
 import { sql } from "drizzle-orm";
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { hideSetupAction } from "@/lib/actions";
 import { type Ctx, inOrg } from "@/lib/context";
 import { sayer } from "@/lib/i18n";
 
@@ -26,6 +28,7 @@ export async function GettingStarted({ ctx }: { ctx: Ctx }) {
     { done: c.members > 1, what: say("Invite a colleague", "Invită un coleg"), href: "/settings", cta: say("Invite", "Invită") },
   ];
   if (steps.every((s) => s.done)) return null;
+  if ((await cookies()).get("trackr_setup")?.value === `hidden-${ctx.orgId.slice(0, 8)}`) return null;
   const left = steps.filter((s) => !s.done).length;
   return (
     <details className="card setup noprint" style={{ margin: "0 0 14px" }} open={steps.every((s) => !s.done)}>
@@ -38,6 +41,7 @@ export async function GettingStarted({ ctx }: { ctx: Ctx }) {
           </li>
         ))}
       </ol>
+      {steps[0]!.done && <form action={hideSetupAction}><button className="btn sm" type="submit">{say("Hide this list", "Ascunde lista")}</button></form>}
     </details>
   );
 }

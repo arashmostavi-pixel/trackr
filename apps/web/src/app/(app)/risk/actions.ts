@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { DEFAULT_RISK_SETTINGS, LEASING_GROUPS, mergeRiskSettings, RISK_TAB_INDICATORS } from "@trackr/domain";
 import { and, isNull } from "drizzle-orm";
 import { assertAdmin, assertWrite, inOrg, requireCtx } from "@/lib/context";
+import { RENEWAL_STAGES, writeRenewalStage } from "@/lib/leasing";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -78,7 +79,6 @@ export async function saveTenantGradeAction(formData: FormData) {
   redirect(`${/^\/risk\/[0-9a-f-]{36}$/i.test(back) ? back : "/risk"}?graded=1#tenants`);
 }
 
-const STAGES = ["none", "contacted", "negotiating", "heads_of_terms", "signed", "lost"] as const;
 const safeBack = (b: string) => (/^\/risk(\/[0-9a-f-]{36}){0,2}$/i.test(b) ? b : "/risk");
 
 /** Records where a lease renewal stands. The Risks tab uses it for the chance the tenant stays and for the action plan. */
@@ -87,13 +87,9 @@ export async function saveRenewalStageAction(formData: FormData) {
   assertWrite(ctx);
   const leaseId = str(formData, "leaseId");
   if (!UUID.test(leaseId)) throw new Error("Unknown lease");
-  const stage = STAGES.find((x) => x === str(formData, "stage")) ?? "none";
+  const stage = RENEWAL_STAGES.find((x) => x === str(formData, "stage")) ?? "none";
   const back = safeBack(str(formData, "back"));
-  await inOrg(ctx, async (tx) => {
-    const [hit] = await tx.select().from(schema.leasingActivity).where(and(eq(schema.leasingActivity.leaseId, leaseId), eq(schema.leasingActivity.kind, "renewal"), isNull(schema.leasingActivity.deletedAt)));
-    if (hit) await tx.update(schema.leasingActivity).set({ stage, updatedOn: today() }).where(eq(schema.leasingActivity.id, hit.id));
-    else await tx.insert(schema.leasingActivity).values({ orgId: ctx.orgId, leaseId, kind: "renewal", stage, updatedOn: today() });
-  });
+  await inOrg(ctx, (tx) => writeRenewalStage(tx, ctx.orgId, leaseId, stage));
   revalidatePath("/", "layout");
   redirect(`${back}?stage=1#plan`);
 }

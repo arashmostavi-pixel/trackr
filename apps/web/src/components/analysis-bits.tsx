@@ -13,7 +13,7 @@ export function Delta({ v, kind, locale, currency, better = "up" }: { v: number 
   const sign = v > 0 ? "+" : "−";
   const a = Math.abs(v);
   const nf = new Intl.NumberFormat(locale === "ro" ? "ro-RO" : "en-GB", { maximumFractionDigits: 1, minimumFractionDigits: kind === "pts" ? 1 : 0 });
-  const text = kind === "money" ? money(a, currency ?? "EUR", locale) : kind === "pct" ? pct(a, locale, 1) : kind === "pts" ? `${nf.format(a * 100)} pt` : kind === "count" ? nf.format(a) : ratio(a, locale);
+  const text = kind === "money" ? money(a, currency ?? "EUR", locale) : kind === "pct" ? pct(a, locale, 1) : kind === "pts" ? `${nf.format(a * 100)} ${locale === "ro" ? "pp" : "pts"}` : kind === "count" ? nf.format(a) : ratio(a, locale);
   return <span className={good ? "pos" : "neg"}>{sign}{text}</span>;
 }
 
@@ -23,10 +23,10 @@ export function shockText(s: Shock, locale: Locale) {
   const p = (v: number) => `${v > 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(Math.abs(v * 100) % 1 ? 1 : 0)}`;
   const parts: string[] = [];
   if (s.rent) parts.push(say(`rents ${p(s.rent)}%`, `chirii ${p(s.rent)}%`));
-  if (s.vacancy) parts.push(say(`empty space +${(s.vacancy * 100).toFixed(0)} pt`, `spațiu liber +${(s.vacancy * 100).toFixed(0)} pt`));
-  if (s.yieldShift) parts.push(say(`yields ${p(s.yieldShift)} pt`, `randamente ${p(s.yieldShift)} pt`));
+  if (s.vacancy) parts.push(say(`empty space +${(s.vacancy * 100).toFixed(0)} pts`, `spațiu liber +${(s.vacancy * 100).toFixed(0)} pp`));
+  if (s.yieldShift) parts.push(say(`yields ${p(s.yieldShift)} pts`, `randamente ${p(s.yieldShift)} pp`));
   if (s.value) parts.push(say(`values ${p(s.value)}%`, `valori ${p(s.value)}%`));
-  if (s.rate) parts.push(say(`rates ${p(s.rate)} pt`, `dobânzi ${p(s.rate)} pt`));
+  if (s.rate) parts.push(say(`rates ${p(s.rate)} pts`, `dobânzi ${p(s.rate)} pp`));
   if (s.costs) parts.push(say(`costs ${p(s.costs)}%`, `costuri ${p(s.costs)}%`));
   if (s.fx) parts.push(say(`other currency ${p(s.fx)}%`, `cealaltă monedă ${p(s.fx)}%`));
   if (s.topTenants) parts.push(say(`${s.topTenants} largest tenant${s.topTenants > 1 ? "s" : ""} leave`, `pleacă ${s.topTenants} cei mai mari chiriași`));

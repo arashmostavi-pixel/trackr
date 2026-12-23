@@ -302,7 +302,7 @@ export async function setAside(tx: Tx, orgId: string, txId: string, always: bool
 export async function invoicePaid(tx: Tx, invoiceIds: string[]): Promise<Map<string, number>> {
   if (!invoiceIds.length) return new Map();
   const r = await tx.execute<{ id: string; share: number }>(sql`
-    select i.id, (coalesce(sum(least(pa.paid, c.net_amount + c.vat_amount)), 0) / nullif(sum(c.net_amount + c.vat_amount), 0))::float8 as share
+    select i.id, (coalesce(sum(least(coalesce(pa.paid, 0), c.net_amount + c.vat_amount)), 0) / nullif(sum(c.net_amount + c.vat_amount), 0))::float8 as share
     from einvoice i cross join lateral unnest(i.charge_ids) as x(charge_id) join charge c on c.id = x.charge_id
     left join (select charge_id, sum(amount) as paid from payment_allocation where deleted_at is null group by charge_id) pa on pa.charge_id = c.id
     where i.id = any(${`{${invoiceIds.join(",")}}`}::uuid[]) and i.kind = 'invoice' group by i.id`);

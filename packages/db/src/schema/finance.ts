@@ -76,7 +76,10 @@ export const charge = pgTable(
     type: chargeType("type").notNull(),
     periodFrom: date("period_from").notNull(),
     periodTo: date("period_to").notNull(),
+    /** The day it must be paid. Once the charge is on an invoice, the invoice's due date. */
     dueDate: date("due_date").notNull(),
+    /** The due date under the lease, kept while an invoice sets another one. */
+    leaseDueDate: date("lease_due_date"),
     netAmount: money("net_amount").notNull(),
     vatAmount: money("vat_amount").notNull().default("0"),
     currency: text("currency").notNull().default("EUR"),

@@ -83,7 +83,7 @@ export default async function PropertyRiskPage({ params, searchParams }: { param
         <div className="card">
           <dl className="facts">
             <div><dt>{say("Energy class", "Clasa energetică")}</dt><dd>{r?.epc ? <span className={`badge ${r.epc === "F" || r.epc === "G" ? "bad" : r.epc === "E" ? "warn" : ""}`}>{r.epc}</span> : <span className="muted">{say("Not recorded", "Neînregistrat")}</span>}</dd></div>
-            <div><dt>{say("Energy use", "Consum de energie")}</dt><dd>{r?.energyKwhSqmYear == null ? "–" : `${num(r.energyKwhSqmYear, L, 0)} kWh/m²/${say("year", "an")}`}</dd></div>
+            <div><dt>{say("Energy use", "Consum de energie")}</dt><dd>{r?.energyKwhSqmYear == null ? "–" : `${num(r.energyKwhSqmYear, L, 0)} kWh/${L === "ro" ? "mp" : "sqm"}/${say("year", "an")}`}</dd></div>
             <div><dt>{say("Seismic class", "Clasa de risc seismic")}</dt><dd>{r?.seismic ? <span className={`badge ${r.seismic === "RsI" ? "bad" : r.seismic === "RsII" ? "warn" : ""}`}>{seismicLabel(r.seismic, L)}</span> : <span className="muted">{say("Not recorded", "Neînregistrat")}</span>}</dd></div>
             <div><dt>{say("Year built", "Anul construcției")}</dt><dd>{property.yearBuilt ?? "–"}{property.yearBuilt != null && property.yearBuilt < 1978 && (r?.seismic == null || r.seismic === "not_assessed") && <span className="urgent warn">{say("needs a survey", "necesită expertiză")}</span>}</dd></div>
             <div><dt>{say("Flood zone", "Zonă inundabilă")}</dt><dd>{tri(r?.floodZone, say("Yes", "Da"), say("No", "Nu"))}</dd></div>
@@ -234,7 +234,7 @@ export default async function PropertyRiskPage({ params, searchParams }: { param
                     <tr key={u.unitId}>
                       <td><Link className="link" href={`/risk/${id}/${u.unitId}`}><b>{u.code}</b></Link><div className="muted small">{u.floor}</div></td>
                       <td>{u.lease ? <><TenantLink id={u.lease.tenantId} name={u.lease.tenantName} />{u.lease.creditGrade != null && <div className="muted small">{gradeLabel(u.lease.creditGrade, L)}</div>}</> : <span className="badge vacant">{say("Empty", "Liber")}</span>}</td>
-                      <td className="num">{num(u.gla, L, 0)} m²</td>
+                      <td className="num">{num(u.gla, L, 0)} {L === "ro" ? "mp" : "sqm"}</td>
                       <td className="num">{u.ervGapPct == null ? "–" : `${u.ervGapPct > 0 ? "+" : ""}${pct(u.ervGapPct, L, 0)}`}</td>
                       <td className="nowrap">{u.eventDate ? <>{date(u.eventDate, L)}<div className="muted small">{u.event === "break" ? say("tenant break", "reziliere chiriaș") : say("lease end", "expirare")}</div></> : "–"}</td>
                       <td className="num">{u.outlook && u.outlook.monthsTo <= 24 ? pct(u.outlook.chance, L, 0) : "–"}</td>

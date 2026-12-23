@@ -1,11 +1,11 @@
 import { schema } from "@trackr/db";
 import { today } from "@trackr/domain";
-import { isNull } from "drizzle-orm";
+import { isNull, sql } from "drizzle-orm";
 import { inOrg, requireCtx } from "@/lib/context";
 import { getDataset } from "@/lib/data";
 import { typeLabel } from "@/lib/i18n";
 
-export interface SearchItem { kind: "property" | "tenant" | "loan" | "account" | "project"; label: string; sub: string; href: string }
+export interface SearchItem { kind: "property" | "tenant" | "loan" | "account" | "project" | "unit" | "invoice"; label: string; sub: string; href: string }
 
 /**
  * Everything the signed-in person can jump to, for the search box. Plain text matching happens in
@@ -25,11 +25,15 @@ export async function GET() {
     tenantProps.set(l.tenantId, t);
   }
   for (const [id, t] of tenantProps) items.push({ kind: "tenant", label: t.name, sub: [...t.props].filter(Boolean).join(", "), href: `/tenants/${id}` });
+  const letTo = new Map(ds.leases.map((l) => [l.unitId, l.tenantName]));
+  for (const u of ds.units) items.push({ kind: "unit", label: `${u.code}`, sub: `${propName.get(u.propertyId) ?? ""}, ${letTo.get(u.id) ?? (u.lettable ? (ro ? "liber" : "empty") : ro ? "nu se închiriază" : "not let")}`, href: `/properties/${u.propertyId}?unit=${u.id}#unit` });
   const more = await inOrg(ctx, async (tx) => ({
     loans: await tx.select({ id: schema.loan.id, name: schema.loan.name, lender: schema.loan.lender }).from(schema.loan).where(isNull(schema.loan.deletedAt)),
     accounts: await tx.select({ id: schema.bankAccount.id, name: schema.bankAccount.name, iban: schema.bankAccount.iban, bank: schema.bankAccount.bank }).from(schema.bankAccount).where(isNull(schema.bankAccount.deletedAt)),
+    invoices: ctx.canWrite ? (await tx.execute<{ id: string; number: string; tenant: string; [k: string]: unknown }>(sql`select i.id, i.number, t.name as tenant from einvoice i join tenant t on t.id = i.tenant_id where i.number is not null and i.deleted_at is null order by i.issue_date desc limit 2000`)).rows : [],
     projects: await tx.select({ id: schema.developmentProject.id, name: schema.developmentProject.name }).from(schema.developmentProject).where(isNull(schema.developmentProject.deletedAt)),
   }));
+  for (const i of more.invoices) items.push({ kind: "invoice", label: i.number, sub: i.tenant, href: `/efactura/invoices/${i.id}` });
   for (const l of more.loans) items.push({ kind: "loan", label: l.name, sub: l.lender, href: `/debt/${l.id}` });
   for (const a of more.accounts) items.push({ kind: "account", label: a.name || a.iban, sub: [a.bank, a.name ? a.iban : null].filter(Boolean).join(", "), href: `/bank/${a.id}` });
   for (const p of more.projects) items.push({ kind: "project", label: p.name, sub: ro ? "Proiect de dezvoltare" : "Development project", href: `/development/${p.id}` });

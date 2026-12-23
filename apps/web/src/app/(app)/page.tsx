@@ -1,4 +1,4 @@
-import { dataChecks, dataCompleteness, expiryMatrix, riskMatrix } from "@trackr/domain";
+import { dataChecks, dataCompleteness, expiryMatrix, riskMatrix, today } from "@trackr/domain";
 import { GettingStarted } from "@/components/getting-started";
 import { PeriodBar } from "@/components/period-bar";
 import { PortfolioView } from "@/components/portfolio-view";
@@ -7,6 +7,10 @@ import { getDashboard, getDataset, getRuleConfigs } from "@/lib/data";
 import { date } from "@/lib/format";
 import { tr } from "@/lib/i18n";
 import { loadTodo } from "@/lib/todo";
+import { VisitMark } from "@/components/visit-mark";
+import { changesSince } from "@/lib/changes";
+import { sayer } from "@/lib/i18n";
+import Link from "next/link";
 
 export default async function OverviewPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const ctx = await requireCtx();
@@ -20,6 +24,9 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   ]);
   const { groups } = await loadTodo(ctx, ds, dash, configs);
   const checks = dataChecks(ds);
+  const isToday = period.asOf === today();
+  const ch = isToday && ds.properties.length > 0 ? await changesSince(ctx) : null;
+  const say = sayer(ctx.locale);
   const qs = `asOf=${period.asOf}&compare=${period.compare}`;
 
   return (
@@ -33,7 +40,16 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         {ctx.orgName} · {t("period.asOf")} {date(period.asOf, ctx.locale)}
       </div>
       <GettingStarted ctx={ctx} />
+      <VisitMark />
       <PortfolioView
+        part="home"
+        asOf={isToday ? null : period.asOf}
+        changes={ch && ch.list.length > 0 ? (
+          <section className="changes" aria-label={say("What changed", "Ce s-a schimbat")}>
+            <h2>{ch.first ? say("In the last 7 days", "În ultimele 7 zile") : say(`Since your last visit, ${ch.since}`, `De la ultima vizită, ${ch.since}`)}</h2>
+            <ul>{ch.list.map((c) => <li key={c.key} className={c.tone}><Link href={c.href}>{c.text}</Link></li>)}</ul>
+          </section>
+        ) : null}
         dash={dash}
         tracksPayments={ds.tracksPayments}
         prev={prev}

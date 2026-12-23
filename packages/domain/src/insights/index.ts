@@ -6,6 +6,7 @@ import { longVacant } from "./rules/long-vacant";
 import { paymentWorsening } from "./rules/payment-worsening";
 import { opexAbovePeers, serviceChargeUnderRecovered, yieldBelowPortfolio } from "./rules/property-benchmarks";
 import { underRented } from "./rules/under-rented";
+import { PLAN_RULES } from "./rules/from-plan";
 import type { Finding, Rule } from "./types";
 
 export type { Finding, ImpactClass, ParamSpec, Rule } from "./types";
@@ -22,6 +23,7 @@ export const RULES: Rule<any>[] = [
   opexAbovePeers,
   serviceChargeUnderRecovered,
   covenantHeadroom,
+  ...PLAN_RULES,
 ];
 
 export interface RuleConfig {
@@ -51,7 +53,9 @@ export function runInsights(ds: Dataset, configs: RuleConfig[] = [], dashboard?:
     if (cfg && !cfg.enabled) continue;
     findings.push(...rule.evaluate({ ds, units, dashboard: dash, covenants, params: resolveParams(rule, cfg?.params) }));
   }
-  return rankFindings(findings);
+  // A tenant already listed for unpaid months is not listed again for the age of the same debt.
+  const owing = new Set(findings.filter((f) => f.ruleKey === "payment_worsening").map((f) => f.entityId));
+  return rankFindings(findings.filter((f) => f.ruleKey !== "old_debt" || !owing.has(f.entityId)));
 }
 
 export function rankFindings(findings: Finding[]): Finding[] {

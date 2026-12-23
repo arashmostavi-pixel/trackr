@@ -33,6 +33,11 @@ export function date(v: string | null | undefined, locale: Locale) {
   return new Intl.DateTimeFormat(tag(locale), { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${v.slice(0, 10)}T00:00:00Z`));
 }
 
+/** "December 2026": for a page about one month, where "Dec 26" could be read as a day. */
+export function monthName(v: string, locale: Locale) {
+  return new Intl.DateTimeFormat(tag(locale), { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${v.slice(0, 7)}-01T00:00:00Z`));
+}
+
 export function monthLabel(v: string, locale: Locale) {
   return new Intl.DateTimeFormat(tag(locale), { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(`${v.slice(0, 7)}-01T00:00:00Z`));
 }
@@ -55,7 +60,7 @@ export function delta(cur: number | null, prev: number | null, format: MetricFor
   const d = cur - prev;
   const sign = Math.abs(d) < 1e-9 ? 0 : d > 0 ? 1 : -1;
   const plus = d > 0 ? "+" : "";
-  if (format === "pct") return { text: `${plus}${num(d * 100, locale, 1)} pp`, sign };
+  if (format === "pct") return { text: `${plus}${num(d * 100, locale, 1)} ${locale === "ro" ? "pp" : "pts"}`, sign };
   if (format === "years" || format === "ratio") return { text: `${plus}${num(d, locale, 2)}`, sign };
   if (format === "days") return { text: `${plus}${num(d, locale, 0)}`, sign };
   if (prev === 0) return null;

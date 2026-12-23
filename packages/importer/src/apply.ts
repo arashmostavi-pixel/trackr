@@ -279,49 +279,70 @@ async function leaseExtras(sp: Tx, orgId: string, leaseId: string, tenantId: str
 }
 
 /**
- * Creates the expected rent and service-charge charges for one month, for every lease
- * in force on its first day. Idempotent: a charge that exists is left alone.
- * VAT: the lease's own rate, else 0 for residential and the organization default for commercial.
+ * What the leases say should be charged for one month: rent and fixed service charge per let unit.
+ * A lease that starts or ends inside the month is charged for its days only.
  */
-export async function ensureCharges(tx: Tx, orgId: string, month: string): Promise<number> {
-  const first = `${month.slice(0, 7)}-01`;
-  const r = await tx.execute(sql`
+const wantedCharges = (first: string) => sql`
     with active as (
       select l.id as lease_id, lu.unit_id, l.contract_currency as ccy, l.payment_terms_days as terms,
              coalesce(l.vat_pct, case when l.type = 'residential' then 0 else (select o.commercial_vat_pct from organization o limit 1) end) as vat,
              lu.area_sqm / nullif(sum(lu.area_sqm) over (partition by lu.lease_version_id), 0) as share,
+             greatest(${first}::date, lu.from_date) as d_from,
+             least((${first}::date + interval '1 month' - interval '1 day')::date, greatest(l.end_date, lu.to_date)) as d_to,
              (select rs.amount_per_month from rent_step rs
-               where rs.lease_version_id = lu.lease_version_id and rs.from_date <= ${first}::date
-                 and (rs.to_date is null or rs.to_date >= ${first}::date) and rs.deleted_at is null
+               where rs.lease_version_id = lu.lease_version_id and rs.from_date <= greatest(${first}::date, lu.from_date)
+                 and (rs.to_date is null or rs.to_date >= greatest(${first}::date, lu.from_date)) and rs.deleted_at is null
                order by rs.from_date desc limit 1) as rent,
              (select sct.amount_per_month from service_charge_term sct
                where sct.lease_version_id = lu.lease_version_id and sct.method = 'fixed' and sct.deleted_at is null limit 1) as sc
       from lease_unit lu
       join lease_version v on v.id = lu.lease_version_id
       join lease l on l.id = v.lease_id
-      where lu.from_date <= ${first}::date and lu.to_date >= ${first}::date
+      where lu.from_date <= (${first}::date + interval '1 month' - interval '1 day')::date and lu.to_date >= ${first}::date
         and lu.deleted_at is null and l.deleted_at is null and l.status = 'active'
+        -- terms changed inside the month: the month stays on the terms it started with
+        and (lu.from_date <= ${first}::date or not exists (
+          select 1 from lease_unit x join lease_version xv on xv.id = x.lease_version_id
+          where xv.lease_id = l.id and x.unit_id = lu.unit_id and x.deleted_at is null and x.from_date < lu.from_date and x.to_date >= ${first}::date))
+    ), part as (
+      select *, (d_to - d_from + 1)::numeric / extract(day from (${first}::date + interval '1 month' - interval '1 day'))::numeric as days from active
     ), wanted as (
-      select lease_id, unit_id, ccy, terms, vat, 'rent'::charge_type as type, round(rent * share, 2) as amount from active where rent > 0
+      select lease_id, unit_id, ccy, terms, vat, d_from, d_to, 'rent'::charge_type as type, round(rent * share * days, 2) as amount from part where rent > 0
       union all
-      select lease_id, unit_id, ccy, terms, vat, 'service_charge'::charge_type, round(sc * share, 2) from active where sc > 0
-    )
+      select lease_id, unit_id, ccy, terms, vat, d_from, d_to, 'service_charge'::charge_type, round(sc * share * days, 2) from part where sc > 0
+    ), missing as (
+      select * from wanted w
+      where amount > 0 and not exists (
+        select 1 from charge c
+        where c.lease_id = w.lease_id and c.type = w.type and date_trunc('month', c.period_from) = ${first}::date
+          and (c.unit_id = w.unit_id or c.unit_id is null) and c.deleted_at is null)
+    )`;
+
+/** Charges the leases call for in a month that do not exist yet, without writing anything. */
+export async function missingCharges(tx: Tx, month: string): Promise<{ charges: number; leases: number; totals: { currency: string; amount: number }[] }> {
+  const r = await tx.execute<{ currency: string; n: number; leases: number; amount: number }>(sql`${wantedCharges(`${month.slice(0, 7)}-01`)}
+    select ccy as currency, count(*)::int as n, count(distinct lease_id)::int as leases, sum(amount + round(amount * vat / 100, 2))::float8 as amount from missing group by ccy order by ccy`);
+  return { charges: r.rows.reduce((a, x) => a + x.n, 0), leases: r.rows.reduce((a, x) => a + x.leases, 0), totals: r.rows.map((x) => ({ currency: x.currency, amount: x.amount })) };
+}
+
+/**
+ * Creates the expected rent and service charges of a month for every active lease that has none
+ * yet. Existing charges are never changed, so it is safe to run any number of times.
+ */
+export async function ensureCharges(tx: Tx, orgId: string, month: string): Promise<number> {
+  const first = `${month.slice(0, 7)}-01`;
+  const r = await tx.execute(sql`${wantedCharges(first)}
     insert into charge (org_id, source, external_id, lease_id, unit_id, type, period_from, period_to, due_date, net_amount, vat_amount, currency)
     select ${orgId}::uuid, 'api', 'auto:' || lease_id || ':' || unit_id || ':' || ${month.slice(0, 7)} || ':' || type,
-           lease_id, unit_id, type, ${first}::date, (${first}::date + interval '1 month' - interval '1 day')::date,
-           ${first}::date + least(terms, 27), amount, round(amount * vat / 100, 2), ccy
-    from wanted w
-    where not exists (
-      select 1 from charge c
-      where c.lease_id = w.lease_id and c.type = w.type and c.period_from = ${first}::date
-        and (c.unit_id = w.unit_id or c.unit_id is null) and c.deleted_at is null)
+           lease_id, unit_id, type, d_from, d_to, d_from + least(terms, 27), amount, round(amount * vat / 100, 2), ccy
+    from missing
     on conflict on constraint charge_source_external_uq do nothing`);
   // Charges generated earlier for this month that nobody has paid yet follow a VAT change.
   await tx.execute(sql`
     update charge c
     set vat_amount = round(c.net_amount * coalesce(l.vat_pct, case when l.type = 'residential' then 0 else (select o.commercial_vat_pct from organization o limit 1) end) / 100, 2)
     from lease l
-    where l.id = c.lease_id and c.source = 'api' and c.external_id like 'auto:%' and c.period_from = ${first}::date
+    where l.id = c.lease_id and c.source = 'api' and c.external_id like 'auto:%' and date_trunc('month', c.period_from) = ${first}::date and c.lease_due_date is null
       and c.deleted_at is null
       and not exists (select 1 from payment_allocation a where a.charge_id = c.id and a.deleted_at is null)`);
   return r.rowCount ?? 0;

@@ -194,12 +194,17 @@ async function main() {
     step("the demo user signs in");
 
     console.log("portfolio overview");
-    assert.ok((await page.locator(".kpi").count()) >= 18, "KPI tiles");
+    await page.waitForFunction(() => document.querySelectorAll(".card svg").length >= 1, null, { timeout: 20_000 }).catch(() => {});
+    assert.ok((await page.locator(".card svg").count()) >= 1, "the income chart");
+    assert.equal(await page.locator(".kpi").count(), 0, "the overview stops at the headline figures");
+    await page.goto(`${BASE}/analysis/figures`);
+    assert.ok((await page.locator(".kpi").count()) >= 15, "KPI tiles");
     assert.equal(await page.locator(".kpi .val", { hasText: "NaN" }).count(), 0, "no NaN");
-    await page.waitForFunction(() => document.querySelectorAll(".card svg").length >= 4, null, { timeout: 20_000 }).catch(() => {});
-    assert.ok((await page.locator(".card svg").count()) >= 4, "charts rendered");
+    await page.waitForFunction(() => document.querySelectorAll(".card svg").length >= 3, null, { timeout: 20_000 }).catch(() => {});
+    assert.ok((await page.locator(".card svg").count()) >= 3, "charts rendered");
     const tip = await page.locator(".kpi .tip").first().getAttribute("data-tip");
     assert.ok(tip && tip.length > 30, "metric definition tooltip");
+    await page.goto(`${BASE}/`);
     assert.ok((await page.locator(".todo li").count()) >= 3, "to-do list");
     assert.ok((await page.locator(".brief-text dd").count()) >= 4, "briefing sentences");
     assert.ok((await page.locator(".headline .hl").count()) >= 5, "headline figures");
@@ -208,7 +213,7 @@ async function main() {
     await page.selectOption("#compare", "qoq");
     // a full page load (a GET form): wait for it from before the click
     await Promise.all([page.waitForURL(/compare=qoq/), page.click('form.titleblock button[type="submit"]')]);
-    assert.ok((await page.locator(".kpi .chip").count()) > 5, "comparison chips");
+    assert.ok((await page.locator(".hl .chip").count()) > 3, "comparison chips");
     step("the period comparison switches to quarter on quarter");
     const [download] = await Promise.all([page.waitForEvent("download"), page.click("a.btn:has-text('Excel')")]);
     assert.match(download.suggestedFilename(), /^nerva-portfolio-.*\.xlsx$/);
@@ -275,6 +280,11 @@ async function main() {
     await page.keyboard.press("Enter");
     await page.waitForURL(/\/properties\/[0-9a-f-]{36}/);
     step("Ctrl+K search finds a property and opens it");
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("liquidity");
+    await page.waitForSelector("#search-results li.on .sr-label:has-text('Liquidity')");
+    await page.keyboard.press("Escape");
+    step("search also finds pages inside Analysis");
     await page.goto(`${BASE}/properties`);
     await page.fill(".filters input[type=text]", "militari");
     assert.equal(await page.locator("a.prop-cell").count(), 1, "the filter narrows the list");
@@ -345,7 +355,7 @@ async function main() {
       else assert.match(notice, /0 new, 0 updated, 4 unchanged; 1 vacant units\./);
     }
     step("a rent roll imports, and importing it again changes nothing");
-    await page.click(".notice.ok a.link");
+    await page.locator(".notice.ok a.link").last().click();
     await page.waitForSelector(".stack .u");
     assert.equal(await page.locator(".stack .u").count(), 5);
     assert.equal(await page.locator(".stack .u.vacant").count(), 1);
@@ -408,15 +418,72 @@ async function main() {
     step("a record can be created, edited and deleted by hand");
 
     console.log("collections");
+    const later0 = new Date(Date.now() + 9 * 86_400_000).toISOString().slice(0, 10);
     await page.goto(`${BASE}/collections`);
-    const unpaid = Number((await page.locator(".kpi .val").first().innerText()).replace(/\D/g, ""));
-    assert.ok(unpaid > 3, "unpaid charges listed");
-    await page.locator('input[name="chargeId"]').nth(0).check();
-    await page.locator('input[name="chargeId"]').nth(1).check();
-    await page.click("button:has-text('Record ticked charges as paid')");
-    await page.waitForSelector("text=2 charges recorded as paid");
-    assert.equal(Number((await page.locator(".kpi .val").first().innerText()).replace(/\D/g, "")), unpaid - 2);
+    assert.ok((await page.locator(".debtor").count()) > 3, "late tenants listed");
+    const debtor = page.locator(".debtor").nth(1);
+    const debtorId = (await debtor.getAttribute("id"))!;
+    await debtor.locator("summary").click();
+    const boxes = await debtor.locator('input[name="chargeId"]').count();
+    assert.ok(boxes >= 2, "the tenant's unpaid charges");
+    await debtor.locator('input[name="amount"]').fill("abc");
+    await debtor.locator('input[name="reference"]').fill("OP 77");
+    await debtor.locator("button:has-text('Record amount')").click();
+    await page.waitForURL(/error=/);
+    await page.waitForFunction((id) => (document.querySelector(`#${id} input[name="reference"]`) as HTMLInputElement | null)?.value === "OP 77", debtorId, { timeout: 5000 });
+    assert.ok(await page.locator(".bk-toast.bad, .notice.err").first().isVisible(), "the reason is visible");
+    step("a refused form keeps what was typed and says why where it can be seen");
+    await page.locator(`#${debtorId} input[name="amount"]`).fill("100,50");
+    await page.locator(`#${debtorId} button:has-text('Record amount')`).click();
+    await page.waitForURL(/received=/);
+    await page.waitForSelector("text=100.50 EUR recorded");
+    await page.goto(`${BASE}/collections`);
+    const again = page.locator(`#${debtorId}`);
+    await again.locator("summary").click();
+    assert.equal(await again.locator('input[name="chargeId"]').count(), boxes, "a part payment leaves the charge open");
+    await again.locator('input[name="promisedOn"]').fill(later0);
+    await again.locator('form:has(input[name="promisedOn"]) input[name="note"]').fill("E2E promise");
+    await again.locator('form:has(input[name="promisedOn"]) button:has-text("Save")').click();
+    await page.waitForURL(/promise=1/);
+    assert.match(await page.locator(`#${debtorId} summary`).innerText(), /Promised for/, "the promise shows on the line");
+    await page.locator(`#${debtorId} input[name="chargeId"]`).nth(0).check();
+    await page.locator(`#${debtorId} button:has-text('Record ticked as paid')`).click();
+    await page.waitForSelector("text=1 charge recorded as paid");
     step("charges can be recorded as paid");
+
+    console.log("costs and month-end");
+    await page.goto(`${BASE}/costs/new`);
+    await page.selectOption('select[name="propertyId"]', { index: 1 });
+    await page.selectOption('select[name="costLine"]', "maintenance");
+    await page.fill('input[name="supplier"]', "Lift E2E SRL");
+    await page.fill('input[name="net"]', "1.250,50");
+    await page.fill('input[name="invoiceNo"]', "E2E-9");
+    const bill = join(tmpdir(), `e2e-bill-${Date.now()}.pdf`);
+    writeFileSync(bill, "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
+    await page.setInputFiles('input[name="file"]', bill);
+    await page.click('button:has-text("Record cost")');
+    await page.waitForURL(/\/costs\?saved=1/);
+    const costRow = page.locator("tr:has-text('Lift E2E SRL')");
+    assert.match(await costRow.innerText(), /1,250\.50/);
+    assert.match(await costRow.innerText(), /file attached/);
+    await page.goto(`${BASE}/costs/new`);
+    await page.selectOption('select[name="propertyId"]', { index: 1 });
+    await page.selectOption('select[name="costLine"]', "maintenance");
+    await page.fill('input[name="supplier"]', "lift e2e srl");
+    await page.fill('input[name="net"]', "1250");
+    await page.fill('input[name="invoiceNo"]', "E2E-9");
+    await page.click('button:has-text("Record cost")');
+    await page.waitForSelector("text=already recorded");
+    step("a cost is recorded with its invoice; the same invoice typed twice is caught");
+    const nextMonth = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 1)).toISOString().slice(0, 7);
+    await page.goto(`${BASE}/efactura?month=${nextMonth}`);
+    await page.waitForSelector("text=There are no charges for");
+    await page.click("button:has-text('Prepare charges for')");
+    await page.waitForSelector("text=/\\d+ charges prepared/");
+    assert.equal(await page.locator("button:has-text('Prepare charges for')").count(), 0, "no lease is left without charges");
+    await page.goto(`${BASE}/month-end`);
+    assert.equal(await page.locator(".month-steps li").count(), 6, "six steps");
+    step("a month without charges says so and prepares them; the month-end page lists the steps");
 
     console.log("theme");
     await page.goto(`${BASE}/`);
@@ -471,21 +538,30 @@ async function main() {
     await page.goto(`${BASE}/risk`);
     assert.equal(await page.locator(".risk-fam").count(), 6, "six risk families");
     assert.ok((await page.locator(".risk-heat tbody tr").count()) >= 5, "properties side by side");
-    assert.ok((await page.locator("#plan .plan-item").count()) >= 1, "an action plan");
+    assert.ok((await page.locator("a:has-text('risks to decide on')").count()) === 1, "risks point to the one list of decisions");
     assert.equal(await page.locator(".risk-fam .badge:has-text('Act now')").count(), 0, "no alarm words on targets");
     assert.ok((await page.locator("#refinancing table.tbl").first().locator("tbody tr").count()) >= 2, "each loan in the refinancing table");
-    step("the Risks tab shows six families, the property heatmap, an action plan and the refinancing table");
-    await page.locator("#plan details").evaluateAll((els) => els.forEach((d) => ((d as HTMLDetailsElement).open = true)));
-    assert.ok((await page.locator("#plan .stage-form").count()) >= 1, "a lease to renew in the plan");
-    const stageForm = page.locator("#plan .stage-form").first();
-    const leaseId = await stageForm.locator('input[name="leaseId"]').inputValue();
-    const nextStage = (await stageForm.locator("select").inputValue()) === "negotiating" ? "contacted" : "negotiating";
-    await stageForm.locator("select").selectOption(nextStage);
-    await stageForm.locator('button:has-text("Save")').click();
-    await page.waitForURL(/stage=1/);
-    await page.locator("#plan details").evaluateAll((els) => els.forEach((d) => ((d as HTMLDetailsElement).open = true)));
-    assert.equal(await page.locator(`#plan .stage-form:has(input[value="${leaseId}"]) select`).inputValue(), nextStage, "the stage is kept");
-    step("a renewal stage is recorded from the action plan");
+    step("the Risks tab shows six families, the property heatmap and the refinancing table");
+    // One list: record the stage, a note and a day to come back, without leaving it.
+    await page.goto(`${BASE}/insights`);
+    const lease = page.locator('.g-items li:has(select[name="stage"])').first();
+    const leaseKey = (await lease.locator('.gi-act input[name="entity"]').inputValue());
+    const count0 = await page.locator(".band-sec .g-items li").count();
+    await lease.locator(".gi-act > summary").click();
+    await lease.locator('select[name="stage"]').selectOption("contacted");
+    await lease.locator('input[name="note"]').fill("E2E: called, wants two more years");
+    const later = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
+    await lease.locator('input[name="followUpOn"]').fill(later);
+    await lease.locator('button:has-text("Save")').click();
+    await page.waitForURL(/decided=/);
+    await page.waitForSelector("h2:has-text('Waiting for a date')");
+    const waiting = page.locator(`.g-items li:has(input[value="${leaseKey}"])`);
+    assert.equal(await waiting.count(), 1, "the item is listed once");
+    assert.match(await waiting.innerText(), /Back on .*[\s\S]*contacted[\s\S]*E2E: called/, "stage, note and date are shown");
+    assert.equal(await page.locator(".band-sec .g-items li").count(), count0, "nothing is lost from the list");
+    await waiting.locator("button:has-text('Bring back now')").click();
+    await page.waitForFunction(() => !document.body.innerText.includes("Waiting for a date"));
+    step("a decision is recorded in place: renewal stage, note, a day to look again");
     const xlsx = await page.request.get(`${BASE}/api/export/risk`);
     assert.equal(xlsx.status(), 200);
     assert.match(xlsx.headers()["content-type"] ?? "", /spreadsheetml/);
@@ -539,7 +615,8 @@ async function main() {
 
     console.log("tenants");
     await page.goto(`${BASE}/collections`);
-    const owing = page.locator("tbody td a[href^='/tenants/']").first();
+    await page.locator(".debtor summary").first().click();
+    const owing = page.locator(".debtor[open] a:has-text('Tenant page')").first();
     assert.ok((await owing.count()) === 1, "tenant names in Collections link to their page");
     await owing.click();
     await page.waitForURL(/\/tenants\/[0-9a-f-]{36}$/);
@@ -655,7 +732,7 @@ async function main() {
 
     console.log("e-factura");
     await page.goto(`${BASE}/efactura`);
-    await page.waitForSelector("h1:has-text('e-Factura')");
+    await page.waitForSelector("h1:has-text('Invoices')");
     await page.goto(`${BASE}/efactura/setup`);
     if (fakeAnaf) {
       await page.locator("button:has-text('Fill in from ANAF')").first().click();
@@ -771,7 +848,7 @@ async function main() {
     await page.click('button:has-text("Apply import")');
     await page.waitForURL(/done=1/);
     assert.match(await page.locator(".notice.ok").innerText(), /3 new/);
-    await page.click(".notice.ok a.link");
+    await page.locator(".notice.ok a.link").last().click();
     await page.waitForURL(new RegExp(accountUrl));
     await page.screenshot({ path: join(SHOTS, "bank.png"), fullPage: true });
     assert.equal(await page.locator(`.bk-group.ready li:has-text('${stamp}')`).count(), 2, "both receipts matched with confidence");
@@ -1013,7 +1090,7 @@ async function main() {
     const shareUrl = (await page.locator(".notice.ok pre").innerText()).trim();
     const tenantName = await (async () => {
       const p2 = settled(await ctx.newPage());
-      await p2.goto(`${BASE}/`);
+      await p2.goto(`${BASE}/analysis/figures`);
       const name = await p2.locator(".barlist .name").first().innerText();
       await p2.close();
       return name;

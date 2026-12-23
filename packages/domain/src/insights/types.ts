@@ -6,7 +6,7 @@ export type ImpactClass = "opportunity" | "risk";
 export interface Finding {
   ruleKey: string;
   ruleVersion: number;
-  entityType: "lease" | "unit" | "tenant" | "property" | "loan_covenant";
+  entityType: "lease" | "unit" | "tenant" | "property" | "loan_covenant" | "loan";
   entityId: string;
   propertyId: string | null;
   /** Annual figure in the reporting currency; null when the cost is not an annual income figure. */

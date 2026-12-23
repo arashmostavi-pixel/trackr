@@ -158,3 +158,13 @@ describe("optimisation", () => {
     expect(v.valueUplift).toBeCloseTo(4_000_000, 4);
   });
 });
+
+describe("selling a property", () => {
+  it("measures LTV on the buildings that secure loans, the same as everywhere else", () => {
+    const ds = dataset();
+    const o = portfolioOptimization(ds);
+    expect(o.today.ltv).toBeCloseTo(runScenario(ds, undefined, NO_SHOCK).base.ltv!, 10);
+    const secured = new Set(ds.loans.flatMap((l) => l.propertyIds));
+    for (const s of o.sales) if (!secured.has(s.id)) expect(s.after.ltv).toBeCloseTo(o.today.ltv!, 10);
+  });
+});

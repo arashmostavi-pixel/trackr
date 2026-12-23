@@ -77,6 +77,17 @@ export async function invoiceableCharges(tx: Tx, month: string): Promise<Invoice
   }));
 }
 
+/**
+ * An invoice says when its charges must be paid, so a tenant is late only against the date on the
+ * paper they received. `due` null puts back the date from the lease (a dropped draft, a storno).
+ */
+export async function chargesFollowInvoice(tx: Tx, chargeIds: string[], due: string | null): Promise<void> {
+  if (!chargeIds.length) return;
+  const ids = sql`any(${`{${chargeIds.join(",")}}`}::uuid[])`;
+  if (due) await tx.execute(sql`update charge set lease_due_date = coalesce(lease_due_date, due_date), due_date = ${due}::date where id = ${ids}`);
+  else await tx.execute(sql`update charge set due_date = lease_due_date, lease_due_date = null where id = ${ids} and lease_due_date is not null`);
+}
+
 export interface PrepareResult { created: number; charges: number; skipped: { lease: string; tenant: string; why: { en: string; ro: string } }[] }
 
 /** One draft per lease for the month. Amounts in the lease's invoice currency at the BNR rate of the issue date. */
@@ -111,6 +122,7 @@ export async function prepareDrafts(tx: Tx, orgId: string, userId: string | null
       net: t.lines.toFixed(2), vat: t.vat.toFixed(2), total: t.total.toFixed(2), lines: built.lines, notes: built.rateNote ? [built.rateNote] : [],
       exemptionReason: built.exemptionReason, chargeIds: list.map((c) => c.id), b2c: tenant?.kind === "natural_person", status: "draft",
     });
+    await chargesFollowInvoice(tx, list.map((c) => c.id), dueDate);
     out.created += 1;
     out.charges += list.length;
   }
@@ -218,6 +230,10 @@ export async function issueInvoice(tx: Tx, orgId: string, id: string, issueDate?
   const xml = buildUbl({ ...doc.inv, number, issueDate: date, payment: doc.inv.payment ? { ...doc.inv.payment, reference: number } : null });
   const xmlBlobId = await blob(tx, orgId, xml);
   await tx.update(schema.einvoice).set({ number, issueDate: date, status: "issued", deadline: efacturaDeadline(date), xmlBlobId, anafErrors: [] }).where(eq(schema.einvoice.id, id));
+  if (doc.row.kind === "storno" && doc.row.correctsId) {
+    const [orig] = await tx.select({ chargeIds: schema.einvoice.chargeIds }).from(schema.einvoice).where(eq(schema.einvoice.id, doc.row.correctsId));
+    await chargesFollowInvoice(tx, orig?.chargeIds ?? [], null);
+  } else if (doc.row.dueDate) await chargesFollowInvoice(tx, doc.row.chargeIds, doc.row.dueDate);
   return { ok: true, number };
 }
 

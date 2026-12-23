@@ -85,7 +85,7 @@ export async function UnitTools({ ctx, propertyId, unitId, open = false }: { ctx
           </form>
         ) : (
           <form action={letUnitAction} className="card" style={box}>
-            <header><h3>{say("Let this unit", "Închiriază spațiul")}</h3>{total != null && <span className="sub">{num(total, ctx.locale, 1)} mp</span>}</header>
+            <header><h3>{say("Let this unit", "Închiriază spațiul")}</h3>{total != null && <span className="sub">{num(total, ctx.locale, 1)} {say("sqm", "mp")}</span>}</header>
             {ids}
             <datalist id="tenant-names">{tenants.map((t) => <option key={t} value={t} />)}</datalist>
             <div className="form-grid" style={two}>
@@ -98,13 +98,22 @@ export async function UnitTools({ ctx, propertyId, unitId, open = false }: { ctx
               <Field label={say("Starts", "Început")}><input type="date" name="start" defaultValue={letFrom} /></Field>
               <Field label={say("Ends", "Sfârșit")}><input type="date" name="end" required /></Field>
             </div>
+            <details className="more">
+              <summary>{say("Deposit, break option, rent-free months", "Garanție, opțiune de reziliere, luni gratuite")}</summary>
+              <div className="form-grid" style={two}>
+                <Field label={say("Deposit or guarantee", "Garanție")}><input type="text" name="deposit" inputMode="decimal" /></Field>
+                <Field label={say("Held as", "Sub formă de")}><select name="depositKind" defaultValue="cash_deposit"><option value="cash_deposit">{say("Cash deposit", "Depozit în bani")}</option><option value="bank_guarantee">{say("Bank guarantee", "Scrisoare de garanție bancară")}</option><option value="parent_guarantee">{say("Parent company guarantee", "Garanția companiei-mamă")}</option></select></Field>
+                <Field label={say("Tenant can break on", "Chiriașul poate rezilia la")}><input type="date" name="breakOn" /></Field>
+                <Field label={say("Rent-free months at the start", "Luni gratuite la început")}><input type="number" name="freeMonths" min={0} max={36} /></Field>
+              </div>
+            </details>
             <label className="bar" style={{ marginBottom: 10 }}><input type="checkbox" name="person" /> {say("The tenant is a private person", "Chiriașul este persoană fizică")}</label>
             {total == null ? <p className="notice warn">{say("Enter the unit's area first.", "Introdu întâi suprafața spațiului.")}</p> : <button className="btn primary" type="submit">{say("Let unit", "Închiriază")}</button>}
           </form>
         )}
 
         <form action={splitUnitAction} className="card" style={box}>
-          <header><h3>{say("Split this unit", "Împarte spațiul")}</h3>{total != null && <span className="sub">{say("now", "acum")} {num(total, ctx.locale, 1)} mp</span>}</header>
+          <header><h3>{say("Split this unit", "Împarte spațiul")}</h3>{total != null && <span className="sub">{say("now", "acum")} {num(total, ctx.locale, 1)} {say("sqm", "mp")}</span>}</header>
           {ids}
           <p className="muted small" style={{ marginTop: 0 }}>
             {lease

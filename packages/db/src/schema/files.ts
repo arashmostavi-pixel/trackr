@@ -18,9 +18,9 @@ export const attachment = pgTable(
   "attachment",
   {
     ...orgCols(),
-    entityType: text("entity_type").$type<"loan" | "property" | "lease" | "bank_account" | "sale">().notNull(),
+    entityType: text("entity_type").$type<"loan" | "property" | "lease" | "bank_account" | "sale" | "expense">().notNull(),
     entityId: uuid("entity_id").notNull(),
-    kind: text("kind").$type<"contract" | "amendment" | "schedule" | "statement" | "photo" | "other">().notNull().default("other"),
+    kind: text("kind").$type<"contract" | "amendment" | "schedule" | "statement" | "photo" | "invoice" | "other">().notNull().default("other"),
     fileName: text("file_name").notNull(),
     contentType: text("content_type").notNull(),
     sizeBytes: integer("size_bytes").notNull(),

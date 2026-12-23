@@ -1,7 +1,7 @@
 import { liquidityForecast } from "@trackr/domain";
 import { AnalysisHead } from "@/components/analysis-head";
 import { Chart } from "@/components/chart";
-import { liquiditySettings, loadAnalysis, pctParam } from "@/lib/analysis";
+import { bankCash, liquiditySettings, loadAnalysis, pctParam } from "@/lib/analysis";
 import { requireCtx } from "@/lib/context";
 import { date, money, monthLabel, num, pct } from "@/lib/format";
 import { sayer } from "@/lib/i18n";
@@ -14,7 +14,11 @@ export default async function LiquidityPage({ searchParams }: { searchParams: Pr
   const L = ctx.locale;
   const say = sayer(L);
   const { ds, property, scope, settings } = await loadAnalysis(ctx, sp);
-  const ls = await liquiditySettings(ctx);
+  const stored = await liquiditySettings(ctx);
+  const bank = await bankCash(ctx);
+  // Until someone types an amount, the forecast starts from what the bank accounts show.
+  const fromBank = !stored.openingOn && !stored.openingCash && bank.accounts > 0;
+  const ls = fromBank ? { ...stored, openingCash: bank.cash } : stored;
   const months = [12, 24, 36].includes(Number(sp.months)) ? Number(sp.months) : 24;
   const refinance = sp.refi !== "no";
   const collectionStress = pctParam(sp, "cs", 0, 100);
@@ -29,8 +33,8 @@ export default async function LiquidityPage({ searchParams }: { searchParams: Pr
       <AnalysisHead tab="liquidity" locale={L} title={say("Liquidity forecast", "Prognoza de lichiditate")} properties={ds.properties} propertyId={property?.id ?? null}
         keep={{ months: String(months), refi: refinance ? "yes" : "no" }}
         lede={say(
-          `Cash for the next ${months} months, starting from ${money(ls.openingCash, cur, L, { compact: false })}${ls.openingOn ? ` (entered ${date(ls.openingOn, L)})` : ""}. ${r.firstBelowMinimum ? `Cash falls below your minimum in ${monthLabel(r.firstBelowMinimum, L)}.` : "Cash stays above your minimum."} Lowest point: ${money(low.cash, cur, L)} in ${monthLabel(low.month, L)}.`,
-          `Numerarul pentru următoarele ${months} luni, pornind de la ${money(ls.openingCash, cur, L, { compact: false })}${ls.openingOn ? ` (introdus ${date(ls.openingOn, L)})` : ""}. ${r.firstBelowMinimum ? `Numerarul scade sub minimul tău în ${monthLabel(r.firstBelowMinimum, L)}.` : "Numerarul rămâne peste minimul tău."} Cel mai jos: ${money(low.cash, cur, L)} în ${monthLabel(low.month, L)}.`,
+          `Cash for the next ${months} months, starting from ${money(ls.openingCash, cur, L, { compact: false })}${fromBank ? ` in ${bank.accounts} bank account${bank.accounts === 1 ? "" : "s"}${bank.on ? ` (${date(bank.on, L)})` : ""}` : ls.openingOn ? ` (entered ${date(ls.openingOn, L)})` : ""}. ${r.firstBelowMinimum ? `Cash falls below your minimum in ${monthLabel(r.firstBelowMinimum, L)}.` : "Cash stays above your minimum."} Lowest point: ${money(low.cash, cur, L)} in ${monthLabel(low.month, L)}.`,
+          `Numerarul pentru următoarele ${months} luni, pornind de la ${money(ls.openingCash, cur, L, { compact: false })}${fromBank ? ` din ${bank.accounts} ${bank.accounts === 1 ? "cont bancar" : "conturi bancare"}${bank.on ? ` (${date(bank.on, L)})` : ""}` : ls.openingOn ? ` (introdus ${date(ls.openingOn, L)})` : ""}. ${r.firstBelowMinimum ? `Numerarul scade sub minimul tău în ${monthLabel(r.firstBelowMinimum, L)}.` : "Numerarul rămâne peste minimul tău."} Cel mai jos: ${money(low.cash, cur, L)} în ${monthLabel(low.month, L)}.`,
         )} />
       <div className="grid g2" style={{ marginBottom: 16 }}>
         <form action={saveLiquidityAction} className="card">
@@ -38,7 +42,7 @@ export default async function LiquidityPage({ searchParams }: { searchParams: Pr
           <input type="hidden" name="back" value={self} />
           <fieldset disabled={!ctx.canWrite} style={{ border: 0, padding: 0, margin: 0 }}>
             <div className="form-grid">
-              <label className="field"><span>{say(`Cash in the bank today (${cur})`, `Numerar în bancă azi (${cur})`)}</span><input type="text" inputMode="decimal" name="openingCash" defaultValue={ls.openingCash || ""} placeholder="0" /></label>
+              <label className="field"><span>{say(`Cash in the bank today (${cur})`, `Numerar în bancă azi (${cur})`)}</span><input type="text" inputMode="decimal" name="openingCash" defaultValue={stored.openingCash || ""} placeholder={bank.accounts > 0 ? String(bank.cash) : "0"} />{bank.accounts > 0 && <small className="muted">{say(`Bank accounts show ${money(bank.cash, cur, L, { compact: false })}. Leave empty to use that.`, `Conturile bancare arată ${money(bank.cash, cur, L, { compact: false })}. Lasă gol pentru a folosi această sumă.`)}</small>}</label>
               <label className="field"><span>{say(`Minimum to keep (${cur})`, `Minimul de păstrat (${cur})`)}</span><input type="text" inputMode="decimal" name="minimumCash" defaultValue={ls.minimumCash || ""} placeholder="0" /></label>
             </div>
             {ctx.canWrite && <div className="bar"><button className="btn primary" type="submit">{say("Save cash", "Salvează numerarul")}</button></div>}

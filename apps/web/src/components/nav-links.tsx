@@ -19,7 +19,13 @@ export function NavLinks({ items }: { items: NavItem[] }) {
   const router = useRouter();
   const warm = (href: string) => { try { router.prefetch(href, { kind: "full" }); } catch { /* not a route */ } };
   const [pending, setPending] = useState<string | null>(null);
-  useEffect(() => setPending(null), [path]);
+  useEffect(() => {
+    setPending(null);
+    // On a phone the menu is one row that scrolls sideways: bring the open tab into view.
+    const on = document.querySelector<HTMLElement>(".side nav a.on");
+    const nav = on?.parentElement;
+    if (on && nav && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
+  }, [path]);
   const current = pending ?? path;
   let group: string | undefined;
   return (

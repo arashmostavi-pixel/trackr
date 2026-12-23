@@ -1,13 +1,14 @@
 "use server";
 
 import { schema } from "@trackr/db";
-import { parseCoordinates, today } from "@trackr/domain";
+import { addDays, addMonths, parseCoordinates, today } from "@trackr/domain";
 import { addUnit, amendLease, applyRentRoll, ensureCharges, removeUnit, splitUnit, unitCodeTaken } from "@trackr/importer";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { assertWrite, inOrg, requireCtx } from "@/lib/context";
 import { fileProblem, photoProblem, storeFile } from "@/lib/files";
+import { numOf } from "@/lib/parse";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -16,16 +17,6 @@ const USES = schema.unitUse.enumValues;
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const dateOf = (f: FormData, k: string) => (DATE.test(str(f, k)) ? str(f, k) : null);
 const go = (path: string, q: Record<string, string>, hash = ""): never => redirect(`${path}?${new URLSearchParams(q)}${hash}`);
-function numOf(raw: string): number | null {
-  let s = raw.replace(/[\s€]|RON|EUR|%|mp|sqm/gi, "");
-  if (!s) return null;
-  const c = s.lastIndexOf(","), d = s.lastIndexOf(".");
-  if (c >= 0 && d >= 0) s = c > d ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
-  else if (c >= 0) s = /^-?\d{1,3}(,\d{3})+$/.test(s) ? s.replace(/,/g, "") : s.replace(",", ".");
-  else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
-  const n = Number(s);
-  return Number.isFinite(n) ? n : null;
-}
 const m2 = (n: number) => n.toFixed(2);
 
 /** Property details, purchase price, a new current value and the market rent, from one form. */
@@ -134,9 +125,11 @@ export async function changeLeaseAction(formData: FormData) {
   const from = dateOf(formData, "from") ?? today();
   const end = dateOf(formData, "end");
   const rent = numOf(str(formData, "rent"));
+  const badRent = !!str(formData, "rent") && rent == null;
   const fail = (m: string) => go(back, { unit: unitId, error: m }, "#unit");
-  if (!end && rent == null) fail("Enter a new end date, a new rent, or both.");
-  if (rent != null && rent < 0) fail("The rent cannot be negative.");
+  if (badRent) fail(ctx.locale === "ro" ? "Chiria nu este un număr." : "The rent is not a number.");
+  if (!end && rent == null) fail(ctx.locale === "ro" ? "Introdu o nouă dată de sfârșit, o nouă chirie sau ambele." : "Enter a new end date, a new rent, or both.");
+  if (rent != null && rent < 0) fail(ctx.locale === "ro" ? "Chiria nu poate fi negativă." : "The rent cannot be negative.");
   await inOrg(ctx, async (tx) => {
     // Ending before the change date: the change applies from the new end date.
     await amendLease(tx, { orgId: ctx.orgId, leaseId, from: end && end < from ? end : from, end, rent, asOf: today() });
@@ -203,9 +196,16 @@ export async function letUnitAction(formData: FormData) {
   const start = dateOf(formData, "start") ?? today();
   const end = dateOf(formData, "end");
   const vat = numOf(str(formData, "vatPct"));
-  if (!tenant) fail("Enter the tenant's name.");
-  if (rent == null || rent < 0) fail("Enter the monthly rent.");
-  if (!end || end <= start) fail("Enter an end date after the start date.");
+  if (!tenant) fail(ctx.locale === "ro" ? "Introdu numele chiriașului." : "Enter the tenant's name.");
+  if (rent == null || rent < 0) fail(ctx.locale === "ro" ? "Introdu chiria lunară ca număr." : "Enter the monthly rent as a number, for example 1,500.");
+  if (!end || end <= start) fail(ctx.locale === "ro" ? "Introdu o dată de sfârșit după cea de început." : "Enter an end date after the start date.");
+  const deposit = numOf(str(formData, "deposit"));
+  if (str(formData, "deposit") && (deposit == null || deposit < 0)) fail(ctx.locale === "ro" ? "Garanția nu este un număr." : "The deposit is not a number.");
+  const breakOn = dateOf(formData, "breakOn");
+  if (breakOn && (breakOn <= start || breakOn >= end!)) fail(ctx.locale === "ro" ? "Data rezilierii trebuie să fie între începutul și sfârșitul contractului." : "The break date must fall between the start and the end of the lease.");
+  const freeMonths = Math.round(numOf(str(formData, "freeMonths")) ?? 0);
+  if (freeMonths < 0 || freeMonths > 36) fail(ctx.locale === "ro" ? "Lunile gratuite trebuie să fie între 0 și 36." : "Rent-free months must be between 0 and 36.");
+  if (freeMonths > 0 && addMonths(start, freeMonths) > end!) fail(ctx.locale === "ro" ? "Lunile gratuite depășesc sfârșitul contractului." : "The rent-free months run past the end of the lease.");
   await inOrg(ctx, async (tx) => {
     const [u] = await tx.select().from(schema.unit).where(and(eq(schema.unit.id, unitId), eq(schema.unit.propertyId, propertyId), isNull(schema.unit.deletedAt)));
     if (!u) throw new Error("Unit not found");
@@ -220,6 +220,19 @@ export async function letUnitAction(formData: FormData) {
       }],
     });
     if (r.failed.length) throw new Error(r.failed[0]!.message);
+    const cur = str(formData, "currency") === "RON" ? "RON" : "EUR";
+    const [made] = (await tx.execute<{ lease: string; version: string; [k: string]: unknown }>(sql`
+      select v.lease_id as lease, v.id as version from lease_unit lu join lease_version v on v.id = lu.lease_version_id
+      where lu.unit_id = ${unitId}::uuid and lu.from_date = ${start}::date and lu.deleted_at is null order by lu.created_at desc limit 1`)).rows;
+    if (made) {
+      if (deposit) await tx.insert(schema.leaseSecurity).values({ orgId: ctx.orgId, leaseId: made.lease, kind: (["cash_deposit", "bank_guarantee", "parent_guarantee"] as const).find((k) => k === str(formData, "depositKind")) ?? "cash_deposit", amount: m2(deposit), currency: cur });
+      if (breakOn) await tx.insert(schema.leaseOption).values({ orgId: ctx.orgId, leaseVersionId: made.version, kind: "break", party: "tenant", exerciseDate: breakOn });
+      if (freeMonths > 0) {
+        const payFrom = addMonths(start, freeMonths);
+        await tx.update(schema.rentStep).set({ fromDate: payFrom }).where(and(eq(schema.rentStep.leaseVersionId, made.version), isNull(schema.rentStep.deletedAt)));
+        await tx.insert(schema.rentStep).values({ orgId: ctx.orgId, leaseVersionId: made.version, fromDate: start, toDate: addDays(payFrom, -1), amountPerMonth: "0", currency: cur, kind: "rent_free" });
+      }
+    }
     await ensureCharges(tx, ctx.orgId, today().slice(0, 7));
   }).catch((e: Error) => fail(e.message));
   revalidatePath("/", "layout");

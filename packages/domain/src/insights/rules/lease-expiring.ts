@@ -1,13 +1,15 @@
 import { addMonths } from "../../dates";
 import type { Finding, Rule } from "../types";
 
-const ACTIVE_STAGES = new Set(["negotiating", "heads_of_terms", "signed"]);
+/** Agreed renewals leave the list. Talks under way stay off it until three months before the end. */
+const TALKS = new Set(["negotiating", "heads_of_terms"]);
+const TALKS_BACK_MONTHS = 3;
 
 export const leaseExpiring: Rule<{ monthsAhead: number }> = {
   key: "lease_expiring",
-  version: 1,
+  version: 2,
   impactClass: "risk",
-  title: { en: "Lease ending, no renewal action", ro: "Contract care expiră, fără acțiune de reînnoire" },
+  title: { en: "Lease ending, renewal not agreed", ro: "Contract care expiră, reînnoire nestabilită" },
   why: {
     en: "Rent that ends without a renewal or a new tenant in place turns into vacancy and re-letting cost.",
     ro: "Chiria care se încheie fără reînnoire sau chiriaș nou devine neocupare și cost de reînchiriere.",
@@ -17,10 +19,11 @@ export const leaseExpiring: Rule<{ monthsAhead: number }> = {
   },
   evaluate({ ds, params }) {
     const horizon = addMonths(ds.asOf, params.monthsAhead);
+    const talksHorizon = addMonths(ds.asOf, TALKS_BACK_MONTHS);
     const byLease = new Map<string, Finding>();
     for (const l of ds.leases) {
       const until = l.breakDate && l.breakDate < l.end ? l.breakDate : l.end;
-      if (until > horizon || ACTIVE_STAGES.has(l.renewalStage ?? "")) continue;
+      if (until > horizon || l.renewalStage === "signed" || (TALKS.has(l.renewalStage ?? "") && until > talksHorizon)) continue;
       const f = byLease.get(l.leaseId);
       if (f) {
         f.impactPerYear = (f.impactPerYear ?? 0) + l.contractedRent * 12;

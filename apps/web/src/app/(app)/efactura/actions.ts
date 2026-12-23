@@ -4,10 +4,11 @@ import { schema } from "@trackr/db";
 import { today } from "@trackr/domain";
 import { disconnect, EFACTURA_SETTING_KEY, lookupCompanies, validateAtAnaf } from "@trackr/domain/anaf";
 import { COUNTIES, type CostLine, cuiDigits, isValidCui } from "@trackr/domain/efactura";
-import { bookReceived, createStorno, documentFor, fetchReceived, issueInvoice, prepareDrafts, readBlob, refreshStatuses, sendInvoice } from "@trackr/domain/efactura-jobs";
+import { bookReceived, chargesFollowInvoice, createStorno, documentFor, fetchReceived, issueInvoice, prepareDrafts, readBlob, refreshStatuses, sendInvoice } from "@trackr/domain/efactura-jobs";
 import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { ensureCharges } from "@trackr/importer";
 import { assertAdmin, assertWrite, inOrg, requireCtx } from "@/lib/context";
 import { COST_LINES } from "@/lib/efactura";
 
@@ -93,6 +94,17 @@ export async function disconnectAction() {
   assertAdmin(ctx);
   await inOrg(ctx, (tx) => disconnect(tx));
   done("/efactura/setup", { disconnected: "1" });
+}
+
+/** Creates the month's rent and service charges for every active lease that has none yet. */
+export async function prepareChargesAction(formData: FormData) {
+  const ctx = await requireCtx();
+  assertWrite(ctx);
+  const month = str(formData, "month");
+  if (!/^\d{4}-\d{2}$/.test(month)) throw new Error("Invalid month");
+  const n = await inOrg(ctx, (tx) => ensureCharges(tx, ctx.orgId, month));
+  revalidatePath("/", "layout");
+  redirect(back(str(formData, "back") === "/month-end" ? "/month-end" : "/efactura", { month, charged: String(n) }));
 }
 
 /** Drafts for every lease with charges starting in the month, nothing sent. */
@@ -185,7 +197,11 @@ export async function cancelDraftAction(formData: FormData) {
   const ctx = await requireCtx();
   assertWrite(ctx);
   const list = ids(formData);
-  await inOrg(ctx, (tx) => tx.update(schema.einvoice).set({ status: "cancelled" }).where(and(inArray(schema.einvoice.id, list), eq(schema.einvoice.status, "draft"))));
+  await inOrg(ctx, async (tx) => {
+    const gone = await tx.update(schema.einvoice).set({ status: "cancelled" }).where(and(inArray(schema.einvoice.id, list), eq(schema.einvoice.status, "draft"))).returning({ chargeIds: schema.einvoice.chargeIds });
+    await chargesFollowInvoice(tx, gone.flatMap((g) => g.chargeIds), null);
+  });
+  revalidatePath("/", "layout");
   done("/efactura/invoices", { cancelled: String(list.length) });
 }
 
@@ -197,7 +213,12 @@ export async function updateDraftAction(formData: FormData) {
   const issueDate = str(formData, "issueDate");
   const dueDate = str(formData, "dueDate");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(issueDate) || (dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate))) throw new Error("Invalid date");
-  await inOrg(ctx, (tx) => tx.update(schema.einvoice).set({ issueDate, dueDate: dueDate && dueDate >= issueDate ? dueDate : issueDate }).where(and(eq(schema.einvoice.id, id), eq(schema.einvoice.status, "draft"))));
+  const due = dueDate && dueDate >= issueDate ? dueDate : issueDate;
+  await inOrg(ctx, async (tx) => {
+    const [row] = await tx.update(schema.einvoice).set({ issueDate, dueDate: due }).where(and(eq(schema.einvoice.id, id), eq(schema.einvoice.status, "draft"))).returning({ chargeIds: schema.einvoice.chargeIds });
+    if (row) await chargesFollowInvoice(tx, row.chargeIds, due);
+  });
+  revalidatePath("/", "layout");
   done(`/efactura/invoices/${id}`, { saved: "1" });
 }
 

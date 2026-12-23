@@ -49,7 +49,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         <div className="notice">{say("No invoices here. Prepare a month's invoices from the e-Factura overview.", "Nicio factură aici. Pregătiți facturile unei luni din pagina e-Factura.")} <Link className="link" href="/efactura">{say("Open the overview", "Deschide pagina")}</Link></div>
       ) : (
         <form className="sheet">
-          <table className="tbl cards ef-list">
+          <table className="tbl cards dense ef-list">
             <thead>
               <tr>
                 <th>{ctx.canWrite && <SelectAll label={say("Select all", "Selectează tot")} />}</th>

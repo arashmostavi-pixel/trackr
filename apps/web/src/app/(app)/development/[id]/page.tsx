@@ -97,7 +97,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
             <div className="bar" style={{ marginBottom: 8 }}>
               <TickAll name="saleId" label={say("Tick all shown", "Bifează tot")} />
               <span className="muted">{say("Set ticked units to", "Schimbă unitățile bifate în")}</span>
-              <select name="stage" aria-label={say("New status", "Status nou")} defaultValue="sold">
+              <select name="stage" aria-label={say("New status", "Status nou")} defaultValue="" required>
+                <option value="" disabled>{say("New status", "Status nou")}</option>
                 {SALE_STAGES.map((k) => <option key={k} value={k}>{stageLabel(ctx.locale, k)}</option>)}
               </select>
               <button className="btn primary" type="submit">{say("Change status", "Schimbă statusul")}</button>

@@ -48,6 +48,9 @@ export const tenant = pgTable(
     /** False stops rent reminders to this tenant. */
     reminders: boolean("reminders").notNull().default(true),
     notes: text("notes"),
+    /** The day the tenant promised to pay, and what was said. Cleared once nothing is late. */
+    promisedOn: date("promised_on"),
+    promiseNote: text("promise_note"),
     /** What ANAF's public register said on the last check (CompanyFacts); companies only. */
     anafProfile: jsonb("anaf_profile"),
     anafCheckedOn: date("anaf_checked_on"),

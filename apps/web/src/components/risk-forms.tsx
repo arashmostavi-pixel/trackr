@@ -27,10 +27,10 @@ export function StageForm({ item, locale, back }: { item: Pick<PlanItem, "leaseI
 
 type SP = Record<string, string | string[] | undefined>;
 
-export function RiskTabsNav({ locale, withHeat, extra }: { locale: Locale; withHeat?: boolean; extra?: { href: string; label: string }[] }) {
+export function RiskTabsNav({ locale, withHeat, noPlan, extra }: { locale: Locale; withHeat?: boolean; noPlan?: boolean; extra?: { href: string; label: string }[] }) {
   const say = sayer(locale);
   const links = [
-    { href: "#plan", label: say("Action plan", "Plan de acțiune") },
+    ...(noPlan ? [] : [{ href: "#plan", label: say("Action plan", "Plan de acțiune") }]),
     ...(withHeat ? [{ href: "#heat", label: say("Properties", "Proprietăți") }] : []),
     ...(extra ?? []),
     { href: "#leverage", label: say("Leverage", "Îndatorare") },

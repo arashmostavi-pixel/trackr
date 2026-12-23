@@ -18,9 +18,10 @@ export function physicalOccupancy(units: OccUnit[]): number | null {
   return ratio(sum(lettable.filter((u) => u.let).map((u) => u.gla)), sum(lettable.map((u) => u.gla)));
 }
 
-/** Passing rent / (passing rent + ERV of vacant units). */
+/** Passing rent / (passing rent + ERV of vacant units). Unknown while empty space has no market rent. */
 export function economicOccupancy(units: OccUnit[]): number | null {
   const lettable = units.filter((u) => u.lettable);
+  if (lettable.some((u) => !u.let && u.gla > 0 && u.ervMonth == null)) return null;
   const passing = sum(lettable.filter((u) => u.let).map((u) => u.passingRentMonth));
   return ratio(passing, passing + vacancyCostPerMonth(units));
 }

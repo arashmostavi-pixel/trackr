@@ -256,11 +256,15 @@ export function computeKpis(ds: Dataset, propertyIds: Set<string>): Kpis {
   const totalCost = m.sum(props.filter((p) => operating.has(p.id) && p.totalCost != null).map((p) => p.totalCost!));
 
   const passingRent = m.sum(leases.map((l) => l.passingRent)) * 12;
+  // A building without a value stays out of the yields: its rent would count against no value.
+  const valuedIds = new Set(props.filter((x) => operating.has(x.id) && x.value != null).map((x) => x.id));
+  const valuedRent = m.sum(leases.filter((l) => valuedIds.has(l.propertyId)).map((l) => l.passingRent)) * 12;
   const contractedRent = m.sum(leases.map((l) => l.contractedRent)) * 12;
   const erv = m.sum(lettable.map((u) => (u.ervMonth ?? 0) * 12));
 
   const ttm = trailingMonths(ds.asOf, 12);
   const p = pnl(ds, operating, ttm);
+  const valuedPnl = valuedIds.size === operating.size ? p : pnl(ds, valuedIds, ttm);
   const prior = pnl(ds, operating, trailingMonths(ds.asOf, 12, 12));
   const noiTtm = m.noi(p);
 
@@ -310,8 +314,8 @@ export function computeKpis(ds: Dataset, propertyIds: Set<string>): Kpis {
     noiBudgetTtm: budgetNoi(ds, operating, ttm),
     rentTtm: p.rent,
     opexTtm: p.opex,
-    grossYield: m.grossYield(passingRent, operatingGav),
-    netYield: m.netYield(passingRent, p.opex - p.recoverableOpex, operatingGav),
+    grossYield: m.grossYield(valuedRent, operatingGav),
+    netYield: m.netYield(valuedRent, valuedPnl.opex - valuedPnl.recoverableOpex, operatingGav),
     yieldOnCost: m.yieldOnCost(noiTtm, totalCost),
     occPhysical: m.physicalOccupancy(occ),
     occEconomic: m.economicOccupancy(occ),

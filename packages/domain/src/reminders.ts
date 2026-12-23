@@ -5,7 +5,7 @@
  * Each open charge can trigger, at most once each: a reminder `daysBefore` days before it is due,
  * one on the due date, and one per step in `overdueDays` after it. A step that was missed (the
  * server was off) is sent late rather than skipped, but only the latest step is sent, never a
- * backlog. All the charges of one tenant at the same step go in one email.
+ * backlog. A tenant gets at most one email a day; once something is overdue it lists everything late.
  */
 
 export interface ReminderSettings {
@@ -130,7 +130,20 @@ export function planReminders(charges: ReminderCharge[], recipients: Map<string,
     cur.keys.push(key);
     groups.set(g, cur);
   }
-  return [...groups.values()].sort((a, b) => a.tenantId.localeCompare(b.tenantId) || a.kind.localeCompare(b.kind));
+  // One email a day per tenant: the furthest step decides its tone. Once anything is overdue the
+  // email is a statement of everything late, however old, so the total is what they really owe.
+  const rank = (g: PlannedReminder) => (g.kind === "overdue" ? 2 + g.step : g.kind === "due_today" ? 1 : 0);
+  const byTenant = new Map<string, PlannedReminder[]>();
+  for (const g of groups.values()) byTenant.set(g.tenantId, [...(byTenant.get(g.tenantId) ?? []), g]);
+  const out: PlannedReminder[] = [];
+  for (const [tenantId, gs] of byTenant) {
+    const top = [...gs].sort((a, b) => rank(b) - rank(a))[0]!;
+    if (top.kind !== "overdue") { out.push(top); continue; }
+    const used = gs.filter((g) => g.kind !== "due_soon");
+    const late = charges.filter((c) => c.tenantId === tenantId && c.open >= s.minAmount && c.dueDate <= today);
+    out.push({ ...top, charges: late, keys: used.flatMap((g) => g.keys) });
+  }
+  return out.sort((a, b) => a.tenantId.localeCompare(b.tenantId));
 }
 
 export interface ComposedEmail {

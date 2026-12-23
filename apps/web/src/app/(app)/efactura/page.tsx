@@ -2,15 +2,16 @@ import { schema } from "@trackr/db";
 import { today } from "@trackr/domain";
 import { efacturaDeadline, workingDaysBetween } from "@trackr/domain/efactura";
 import { deadlines, invoiceableCharges } from "@trackr/domain/efactura-jobs";
-import { desc, eq, isNull, and } from "drizzle-orm";
+import { desc, eq, isNull, and, sql } from "drizzle-orm";
 import Link from "next/link";
 import { EfacturaHead, EfacturaNotices } from "@/components/efactura-head";
 import { TenantLink } from "@/components/tenant-link";
 import { inOrg, requireCtx } from "@/lib/context";
 import { CALL_LABEL, efacturaState } from "@/lib/efactura";
-import { date, money, monthLabel } from "@/lib/format";
+import { date, money, monthName } from "@/lib/format";
 import { sayer } from "@/lib/i18n";
-import { prepareAction, refreshAction } from "./actions";
+import { missingCharges } from "@trackr/importer";
+import { prepareAction, prepareChargesAction, refreshAction } from "./actions";
 
 /**
  * The e-Factura desk: what must reach ANAF and by when, what ANAF refused, what suppliers sent,
@@ -24,13 +25,15 @@ export default async function EfacturaPage({ searchParams }: { searchParams: Pro
   const now = today();
   const month = typeof sp.month === "string" && /^\d{4}-\d{2}$/.test(sp.month) ? sp.month : now.slice(0, 7);
   const st = await efacturaState(ctx);
-  const { due, toBook, log, charges, tenants } = await inOrg(ctx, async (tx) => {
+  const { due, toBook, log, charges, tenants, missing, existing } = await inOrg(ctx, async (tx) => {
     const due = await deadlines(tx, now);
     const toBook = await tx.select().from(schema.einvoiceReceived).where(and(eq(schema.einvoiceReceived.status, "new"), isNull(schema.einvoiceReceived.deletedAt))).orderBy(desc(schema.einvoiceReceived.receivedAt)).limit(6);
     const log = await tx.select().from(schema.anafLog).orderBy(desc(schema.anafLog.createdAt)).limit(10);
     const charges = await invoiceableCharges(tx, month);
     const tenants = new Map((await tx.select({ id: schema.tenant.id, name: schema.tenant.name }).from(schema.tenant)).map((t) => [t.id, t.name]));
-    return { due, toBook, log, charges, tenants };
+    const missing = await missingCharges(tx, month);
+    const [n] = (await tx.execute<{ n: number; [k: string]: unknown }>(sql`select count(*)::int as n from charge where deleted_at is null and status = 'open' and to_char(period_from, 'YYYY-MM') = ${month}`)).rows;
+    return { due, toBook, log, charges, tenants, missing, existing: n!.n };
   });
   const connected = !!st.connection?.hasTokens && st.connection.status !== "paused";
   const ready = st.entities.filter((e) => e.gaps.length === 0).length;
@@ -51,7 +54,7 @@ export default async function EfacturaPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <EfacturaHead
-        tab="overview" locale={L} title="e-Factura" environment={st.settings.environment} connected={connected}
+        tab="overview" locale={L} title={say("Invoices", "Facturi")} environment={st.settings.environment} connected={connected}
         counts={{ invoices: st.issued.issued + st.issued.rejected, received: st.received.new }}
         lede={say(
           "Invoices to tenants go to ANAF through SPV within 5 working days of their date. Invoices from suppliers arrive from SPV and are booked as property costs.",
@@ -62,6 +65,7 @@ export default async function EfacturaPage({ searchParams }: { searchParams: Pro
         ) : null}
       />
       <EfacturaNotices sp={sp} locale={L} />
+      {typeof sp.charged === "string" && <div className="notice ok" role="status">{say(`${sp.charged} charges prepared. Invoice them below.`, `${sp.charged} sume pregătite. Le poți factura mai jos.`)}</div>}
 
       {steps.some((s) => !s.done) && (
         <section className="card ef-setup">
@@ -109,16 +113,25 @@ export default async function EfacturaPage({ searchParams }: { searchParams: Pro
           <h2 className="sub-h">{say("Invoice a month", "Facturează o lună")}</h2>
           <form className="ef-prepare" method="get">
             <label className="field"><span>{say("Month", "Luna")}</span>
-              <select name="month" defaultValue={month}>{months.map((m) => <option key={m} value={m}>{monthLabel(`${m}-01`, L)}</option>)}</select>
+              <select name="month" defaultValue={month}>{months.map((m) => <option key={m} value={m}>{monthName(`${m}-01`, L)}</option>)}</select>
             </label>
             <button className="btn" type="submit">{say("Show", "Arată")}</button>
           </form>
           <p>
             {charges.length === 0
-              ? say(`Every charge starting in ${monthLabel(`${month}-01`, L)} is already on an invoice.`, `Toate sumele care încep în ${monthLabel(`${month}-01`, L)} sunt deja facturate.`)
+              ? existing === 0
+                ? say(`There are no charges for ${monthName(`${month}-01`, L)} yet.`, `Încă nu există sume de plată pentru ${monthName(`${month}-01`, L)}.`)
+                : say(`Every charge starting in ${monthName(`${month}-01`, L)} is already on an invoice.`, `Toate sumele care încep în ${monthName(`${month}-01`, L)} sunt deja facturate.`)
               : say(`${charges.length} charges on ${leases} leases are not invoiced yet`, `${charges.length} sume din ${leases} contracte nu sunt încă facturate`)}
             {charges.length > 0 && <>: {[...byCur].map(([c, v]) => money(v, c, L)).join(" + ")} {say("with VAT", "cu TVA")}.</>}
           </p>
+          {missing.charges > 0 && ctx.canWrite && (
+            <form action={prepareChargesAction} className="ef-missing">
+              <input type="hidden" name="month" value={month} />
+              <p>{say(`${missing.leases} active leases have no charge for this month: ${missing.totals.map((x) => money(x.amount, x.currency, L, { compact: false })).join(" + ")} with VAT.`, `${missing.leases} contracte active nu au sume pentru această lună: ${missing.totals.map((x) => money(x.amount, x.currency, L, { compact: false })).join(" + ")} cu TVA.`)}</p>
+              <button className={`btn${charges.length === 0 ? " primary" : ""}`} type="submit">{say(`Prepare charges for ${monthName(`${month}-01`, L)}`, `Pregătește sumele pentru ${monthName(`${month}-01`, L)}`)}</button>
+            </form>
+          )}
           {charges.length > 0 && ctx.canWrite && (
             <form action={prepareAction} className="ef-prepare">
               <input type="hidden" name="month" value={month} />

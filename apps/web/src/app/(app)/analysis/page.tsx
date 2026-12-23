@@ -1,7 +1,7 @@
-import { debtAnalysis, liquidityForecast, addMonths, performanceAttribution, portfolioOptimization, riskFactors, runScenario, SCENARIO_PRESETS } from "@trackr/domain";
+import { addMonths, debtAnalysis, liquidityForecast, performanceAttribution, portfolioOptimization, riskFactors, runScenario, SCENARIO_PRESETS } from "@trackr/domain";
 import Link from "next/link";
 import { AnalysisHead } from "@/components/analysis-head";
-import { liquiditySettings, loadAnalysis } from "@/lib/analysis";
+import { bankCash, liquiditySettings, loadAnalysis } from "@/lib/analysis";
 import { requireCtx } from "@/lib/context";
 import { getDataset } from "@/lib/data";
 import { money, monthLabel, pct } from "@/lib/format";
@@ -19,22 +19,20 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
   const severe = SCENARIO_PRESETS.find((p) => p.key === "severe")!;
   const st = runScenario(ds, scope, severe.shock);
   const f = riskFactors(ds, scope, settings);
-  const ls = await liquiditySettings(ctx);
+  const stored = await liquiditySettings(ctx);
+  const ls = !stored.openingOn && !stored.openingCash ? { ...stored, openingCash: (await bankCash(ctx)).cash } : stored;
   const liq = liquidityForecast(ds, scope, { openingCash: ls.openingCash, minimumCash: ls.minimumCash, months: 24, refinance: true, collectionStress: 0, rateRise: 0 }, settings);
   const prev = await getDataset(ctx.orgId, ctx.userId, addMonths(period.asOf, -12));
   const att = performanceAttribution(ds, prev, scope);
   const debt = debtAnalysis(ds, scope, settings);
   const opt = portfolioOptimization(ds, scope, settings);
+  const toReview = opt.reviews.filter((r) => r.verdict === "review").length;
   const eqChange = st.base.equity > 0 ? (st.stressed.equity - st.base.equity) / st.base.equity : null;
   const cards: { href: string; title: string; big: string; text: string; tone?: "bad" | "warn" }[] = [
     {
       href: `/analysis/stress${q}`, title: say("Stress test", "Test de stres"), big: eqChange != null ? pct(eqChange, L, 0) : "–",
-      text: say(`Equity in a severe downturn; ${st.stressed.breaches} covenant${st.stressed.breaches === 1 ? "" : "s"} broken, LTV ${pct(st.stressed.ltv, L, 0)}.`, `Capitalul propriu într-o recesiune severă; ${st.stressed.breaches} covenante încălcate, LTV ${pct(st.stressed.ltv, L, 0)}.`),
+      text: say(`Equity in a severe downturn; ${st.stressed.breaches} covenant${st.stressed.breaches === 1 ? "" : "s"} broken, LTV ${pct(st.stressed.ltv, L, 0)}.`, `Capitalul propriu într-o recesiune severă; ${st.stressed.breaches === 1 ? "1 covenant încălcat" : `${st.stressed.breaches} covenante încălcate`}, LTV ${pct(st.stressed.ltv, L, 0)}.`),
       tone: st.stressed.breaches > 0 ? "bad" : undefined,
-    },
-    {
-      href: `/analysis/scenarios${q}`, title: say("Scenarios", "Scenarii"), big: String(SCENARIO_PRESETS.length),
-      text: say("Preset scenarios side by side with today, plus the ones you save.", "Scenarii predefinite comparate cu azi, plus cele pe care le salvezi."),
     },
     {
       href: `/analysis/factors${q}`, title: say("Risk factors", "Factori de risc"), big: f.rows[0] ? money(f.rows[0].down.equity, cur, L) : "–",
@@ -57,11 +55,7 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
     },
     {
       href: `/analysis/optimize${q}`, title: say("Optimisation", "Optimizare"), big: money(opt.opportunities.slice(0, 15).reduce((a, x) => a + (x.valueUplift ?? 0), 0), cur, L),
-      text: say(`Value the top improvements would add. ${opt.reviews.filter((r) => r.verdict === "review").length} properties to review.`, `Valoarea pe care ar adăuga-o principalele îmbunătățiri. ${opt.reviews.filter((r) => r.verdict === "review").length} proprietăți de reanalizat.`),
-    },
-    {
-      href: "/analysis/ask", title: say("Ask Nerva", "Întreabă Nerva"), big: "?",
-      text: say("Questions in plain words, answered from these figures.", "Întrebări în cuvinte simple, cu răspunsuri din aceste cifre."),
+      text: say(`Value the top improvements would add.${toReview ? ` ${toReview === 1 ? "1 property" : `${toReview} properties`} to review.` : ""}`, `Valoarea pe care ar adăuga-o principalele îmbunătățiri.${toReview ? ` ${toReview === 1 ? "1 proprietate" : `${toReview} proprietăți`} de reanalizat.` : ""}`),
     },
   ];
   return (

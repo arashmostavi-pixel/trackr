@@ -189,7 +189,7 @@ export default async function PropertyPage({ params, searchParams }: { params: P
         unitHref={(u) => `/properties/${id}?${qs}&unit=${u}#unit`}
         selectedUnit={str(sp.unit)}
         highlight={{ lease: str(sp.lease), tenant: str(sp.tenant) }}
-        unitTools={str(sp.unit) && /^[0-9a-f-]{36}$/i.test(str(sp.unit)!) ? <UnitTools ctx={ctx} propertyId={id} unitId={str(sp.unit)!} open={Boolean(sp.error || sp.saved)} /> : null}
+        unitTools={str(sp.unit) && /^[0-9a-f-]{36}$/i.test(str(sp.unit)!) ? <UnitTools ctx={ctx} propertyId={id} unitId={str(sp.unit)!} open={Boolean(sp.error || sp.saved || sp.edit)} /> : null}
       />
       <AddUnit ctx={ctx} propertyId={id} open={Boolean(sp.add) || (Boolean(sp.error) && !sp.unit)} />
 

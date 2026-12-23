@@ -3,7 +3,7 @@ import { AutoSelect } from "@/components/client-bits";
 import type { Locale } from "@/lib/i18n";
 import { sayer } from "@/lib/i18n";
 
-export type AnalysisTab = "overview" | "stress" | "scenarios" | "factors" | "liquidity" | "attribution" | "debt" | "optimize" | "ask";
+export type AnalysisTab = "overview" | "stress" | "scenarios" | "factors" | "liquidity" | "attribution" | "debt" | "optimize" | "figures" | "ask";
 
 /** Title, the analysis sections and the choice of portfolio or one property. */
 export function AnalysisHead({ tab, locale, title, lede, properties, propertyId, keep, actions }: {
@@ -17,6 +17,7 @@ export function AnalysisHead({ tab, locale, title, lede, properties, propertyId,
   const q = propertyId ? `?property=${propertyId}` : "";
   const tabs: { key: AnalysisTab; href: string; label: string }[] = [
     { key: "overview", href: "/analysis", label: say("Overview", "Pe scurt") },
+    { key: "figures", href: "/analysis/figures", label: say("All figures", "Toate cifrele") },
     { key: "stress", href: "/analysis/stress", label: say("Stress test", "Test de stres") },
     { key: "scenarios", href: "/analysis/scenarios", label: say("Scenarios", "Scenarii") },
     { key: "factors", href: "/analysis/factors", label: say("Risk factors", "Factori de risc") },
@@ -46,7 +47,7 @@ export function AnalysisHead({ tab, locale, title, lede, properties, propertyId,
         </div>
       </div>
       <nav className="tabs" aria-label={say("Analysis", "Analiză")}>
-        {tabs.map((t) => <Link key={t.key} href={`${t.href}${t.key === "ask" ? "" : q}`} className={t.key === tab ? "on" : undefined} aria-current={t.key === tab ? "page" : undefined}>{t.label}</Link>)}
+        {tabs.map((t) => <Link key={t.key} href={`${t.href}${t.key === "ask" ? "" : q}`} className={[t.key === tab && "on", t.key === "ask" && "ask-tab"].filter(Boolean).join(" ") || undefined} aria-current={t.key === tab ? "page" : undefined}>{t.label}</Link>)}
       </nav>
     </>
   );

@@ -93,10 +93,11 @@ export default async function ImportBatchPage({ params, searchParams }: { params
 
       {done && (
         <div className="notice ok" role="status">
-          {t("import.done")}: {counts.created ?? 0} new, {counts.updated ?? 0} updated, {counts.unchanged ?? 0} unchanged
+          {t("import.done")}: {counts.created ?? 0} {L === "ro" ? "noi" : "new"}, {counts.updated ?? 0} {L === "ro" ? "actualizate" : "updated"}, {counts.unchanged ?? 0} {L === "ro" ? "neschimbate" : "unchanged"}
           {Object.entries(EXTRAS).filter(([k]) => (counts[k] ?? 0) > 0).map(([k, l]) => `; ${counts[k]} ${l[L]}`).join("")}.
-          {(counts.failed ?? 0) > 0 && ` ${counts.failed} rows could not be applied (see the error report).`}{" "}
-          <Link className="link" href={resultLink.href}>{resultLink.text} →</Link>
+          {(counts.failed ?? 0) > 0 && (L === "ro" ? ` ${counts.failed} rânduri nu au putut fi aplicate (vezi raportul de erori).` : ` ${counts.failed} rows could not be applied (see the error report).`)}{" "}
+          {isRentRoll && property && <>{L === "ro" ? "Urmează:" : "Next:"} <Link className="link" href={`/properties/${property.id}/edit`}>{L === "ro" ? "adaugă valoarea clădirii și chiria de piață" : "add the building's value and market rent"}</Link>, {L === "ro" ? "apoi" : "then"}{" "}</>}
+          <Link className="link" href={resultLink.href}>{resultLink.text}</Link>
         </div>
       )}
 
@@ -121,9 +122,14 @@ export default async function ImportBatchPage({ params, searchParams }: { params
           </div>
           {missing.length > 0 && (
             <div className="notice err">
-              Map these fields before applying: {missing.map(label).join(", ")}.
+              {L === "ro" ? "Alege coloanele pentru:" : "Choose the columns for:"} {missing.map(label).join(", ")}.
             </div>
           )}
+          {!applied && (() => {
+            const used = new Set(Object.values(state.mapping).filter((x) => x !== null && x !== undefined).map(Number));
+            const left = sheet.headers.filter((h, i) => h && !used.has(i));
+            return left.length > 0 ? <p className="muted small">{L === "ro" ? "Coloane din fișier care nu se importă:" : "Columns in the file that will not be imported:"} {left.join(", ")}.</p> : null;
+          })()}
           {!applied && (
             <div className="bar">
               <label className="check">
@@ -147,7 +153,7 @@ export default async function ImportBatchPage({ params, searchParams }: { params
           <div className="kpi">
             <div className="lab">{total[L]}</div>
             <div className="val">{num(v.rows.reduce((a, r) => a + Number(r[total.key] ?? 0), 0), L)}</div>
-            {isRentRoll && <div className="sub">{num(v.rows.reduce((a, r) => a + Number(r.area ?? 0), 0), L)} mp</div>}
+            {isRentRoll && <div className="sub">{num(v.rows.reduce((a, r) => a + Number(r.area ?? 0), 0), L)} {L === "ro" ? "mp" : "sqm"}</div>}
           </div>
         )}
       </div>
@@ -155,17 +161,17 @@ export default async function ImportBatchPage({ params, searchParams }: { params
       {v.issues.length > 0 && (
         <section className="card" style={{ marginTop: 12 }}>
           <header>
-            <h3>{v.issues.length} issues</h3>
+            <h3>{L === "ro" ? `${v.issues.length} ${v.issues.length === 1 ? "problemă" : "probleme"}` : `${v.issues.length} ${v.issues.length === 1 ? "issue" : "issues"}`}</h3>
             <a className="btn sm" href={`/api/import/${id}/errors`}>{t("import.errors")}</a>
           </header>
           <div className="scroll">
             <table className="tbl">
-              <thead><tr><th className="num">Row</th><th /><th>Column</th><th>Problem</th></tr></thead>
+              <thead><tr><th className="num">{L === "ro" ? "Rând" : "Row"}</th><th /><th>{L === "ro" ? "Coloană" : "Column"}</th><th>{L === "ro" ? "Problemă" : "Problem"}</th></tr></thead>
               <tbody>
                 {v.issues.slice(0, 50).map((i, n) => (
                   <tr key={`${i.rowNo}-${i.code}-${n}`}>
                     <td className="num">{i.rowNo}</td>
-                    <td><span className={`badge ${i.severity === "error" ? "arrears" : "expiring"}`}>{i.severity}</span></td>
+                    <td><span className={`badge ${i.severity === "error" ? "arrears" : "expiring"}`}>{i.severity === "error" ? (L === "ro" ? "eroare" : "error") : L === "ro" ? "avertisment" : "warning"}</span></td>
                     <td className="muted">{i.column ?? "–"}</td>
                     <td>{i.message}</td>
                   </tr>
@@ -182,7 +188,7 @@ export default async function ImportBatchPage({ params, searchParams }: { params
           <table className="tbl">
             <thead>
               <tr>
-                <th className="num">Row</th>
+                <th className="num">{L === "ro" ? "Rând" : "Row"}</th>
                 {template.preview.map((c) => <th key={c.key}>{c.label[L]}</th>)}
               </tr>
             </thead>
@@ -193,9 +199,9 @@ export default async function ImportBatchPage({ params, searchParams }: { params
                   {template.preview.map((c) => (
                     <td key={c.key} className={typeof r[c.key] === "number" ? "num" : undefined}>
                       {isRentRoll && r.vacant && c.key === "tenantName" ? (
-                        <span className="badge vacant">vacant</span>
+                        <span className="badge vacant">{L === "ro" ? "liber" : "vacant"}</span>
                       ) : isRentRoll && c.key === "taxId" && r.naturalPerson ? (
-                        <span className="muted">(person)</span>
+                        <span className="muted">{L === "ro" ? "persoană" : "person"}</span>
                       ) : isRentRoll && c.key === "unitCode" && !r.unitCode ? (
                         <span className="muted">auto</span>
                       ) : (
@@ -208,7 +214,7 @@ export default async function ImportBatchPage({ params, searchParams }: { params
             </tbody>
           </table>
         </div>
-        {v.rows.length > 25 && <p className="muted small" style={{ margin: "8px 0 0" }}>+ {v.rows.length - 25} more rows</p>}
+        {v.rows.length > 25 && <p className="muted small" style={{ margin: "8px 0 0" }}>{L === "ro" ? `și încă ${v.rows.length - 25} rânduri` : `and ${v.rows.length - 25} more rows`}</p>}
       </section>
     </>
   );

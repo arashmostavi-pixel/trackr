@@ -37,6 +37,13 @@ describe("planReminders", () => {
     const plan = planReminders([charge("a", "2026-12-01")], people(), new Set(), "2026-12-14", s);
     expect(plan.map((p) => p.keys)).toEqual([["a:overdue:1"]]);
   });
+  it("sends one email a day with everything late, whatever step each charge is at", () => {
+    const plan = planReminders([charge("old", "2026-09-01"), charge("mid", "2026-11-20"), charge("new", "2026-12-18"), charge("soon", "2026-12-26")], people(), new Set(), "2026-12-22", s);
+    expect(plan).toHaveLength(1);
+    expect(plan[0]!.kind).toBe("overdue");
+    expect(plan[0]!.charges.map((c) => c.chargeId)).toEqual(["old", "mid", "new"]);
+    expect(plan[0]!.keys).toEqual(expect.arrayContaining(["mid:overdue:2", "new:overdue:0"]));
+  });
   it("skips small amounts, tenants without email or with reminders off, and stale arrears", () => {
     expect(planReminders([charge("a", "2026-12-20", 0.5)], people(), new Set(), "2026-12-16", s)).toEqual([]);
     expect(planReminders([charge("a", "2026-12-20")], people({ emails: [] }), new Set(), "2026-12-16", s)).toEqual([]);

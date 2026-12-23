@@ -6,6 +6,15 @@ type Ev = Record<string, string | number | null>;
 const n = (v: unknown) => (typeof v === "number" ? v : null);
 const s = (v: unknown) => (v == null ? "" : String(v));
 
+const STAGE_WORD: Record<string, { en: string; ro: string }> = {
+  contacted: { en: "tenant contacted, no terms yet", ro: "chiriaș contactat, fără condiții încă" }, negotiating: { en: "negotiating, nothing signed yet", ro: "în negociere, nimic semnat încă" },
+  heads_of_terms: { en: "terms agreed, not signed yet", ro: "condiții agreate, nesemnate încă" }, lost: { en: "the tenant is leaving", ro: "chiriașul pleacă" },
+};
+const stageWord = (v: unknown, l: Locale) => STAGE_WORD[s(v)]?.[l] ?? s(v).replace(/_/g, " ");
+
+/** The next step the risk plan proposes, for the findings that carry one. */
+export const nextStep = (f: Pick<Finding, "evidence">, locale: Locale) => s(locale === "en" ? f.evidence.nextEn : f.evidence.nextRo) || null;
+
 /** "What was detected", written from the evidence stored with the finding. */
 export function describeFinding(f: Pick<Finding, "ruleKey"> & { evidence: Ev }, locale: Locale, cur: string): string {
   const e = f.evidence;
@@ -13,8 +22,8 @@ export function describeFinding(f: Pick<Finding, "ruleKey"> & { evidence: Ev }, 
   switch (f.ruleKey) {
     case "lease_expiring":
       return en
-        ? `${e.isBreak ? "Break option" : "Lease"} on ${date(s(e.endsOn), locale)}, ${num(n(e.areaSqm), locale)} sqm. ${s(e.renewalStage) === "none" ? "Renewal not started" : `Renewal stage: ${s(e.renewalStage).replace(/_/g, " ")}`}.`
-        : `${e.isBreak ? "Opțiune de reziliere" : "Contractul se încheie"} la ${date(s(e.endsOn), locale)}, ${num(n(e.areaSqm), locale)} mp. ${s(e.renewalStage) === "none" ? "Reînnoirea nu a început" : `Stadiu reînnoire: ${s(e.renewalStage).replace(/_/g, " ")}`}.`;
+        ? `${e.isBreak ? "Tenant can break on" : "Ends"} ${date(s(e.endsOn), locale)}, ${num(n(e.areaSqm), locale)} sqm. ${s(e.renewalStage) === "none" ? "Renewal not started" : `Renewal: ${stageWord(e.renewalStage, "en")}`}.`
+        : `${e.isBreak ? "Chiriașul poate rezilia" : "Contractul se încheie"} la ${date(s(e.endsOn), locale)}, ${num(n(e.areaSqm), locale)} mp. ${s(e.renewalStage) === "none" ? "Reînnoirea nu a început" : `Reînnoire: ${stageWord(e.renewalStage, "ro")}`}.`;
     case "under_rented":
       return en
         ? `Pays ${money(n(e.rentPerSqm), cur, locale, { compact: false, digits: 2 })}/sqm against a market rent of ${money(n(e.ervPerSqm), cur, locale, { compact: false, digits: 2 })}/sqm (${pct(n(e.gapPct), locale, 0)}), on ${num(n(e.areaSqm), locale)} sqm. Can be captured from ${date(s(e.capturableFrom), locale)}.`
@@ -54,18 +63,20 @@ export function describeFinding(f: Pick<Finding, "ruleKey"> & { evidence: Ev }, 
       const isPct = e.kind === "ltv";
       const fmt = (v: number | null) => (isPct ? pct(v, locale, 1) : `${num(v, locale, 2)}x`);
       return en
-        ? `${s(e.kind).toUpperCase()} is ${fmt(n(e.actual))} against a limit of ${fmt(n(e.threshold))}: headroom ${pct(n(e.headroom), locale, 1)}. A fall of ${money(n(e.cushion), cur, locale)} in ${isPct ? "value" : "NOI"} would breach it.`
-        : `${s(e.kind).toUpperCase()} este ${fmt(n(e.actual))} față de o limită de ${fmt(n(e.threshold))}: marjă ${pct(n(e.headroom), locale, 1)}. O scădere de ${money(n(e.cushion), cur, locale)} a ${isPct ? "valorii" : "NOI"} ar încălca pragul.`;
+        ? `${s(e.kind).toUpperCase()} is ${fmt(n(e.actual))} against a limit of ${fmt(n(e.threshold))}. A fall of ${money(n(e.cushion), cur, locale)} in ${isPct ? "value" : "yearly NOI"} would breach it.`
+        : `${s(e.kind).toUpperCase()} este ${fmt(n(e.actual))} față de o limită de ${fmt(n(e.threshold))}. O scădere de ${money(n(e.cushion), cur, locale)} a ${isPct ? "valorii" : "NOI"} ar încălca pragul.`;
     }
     default:
-      return "";
+      // Decisions from the risk plan carry their own sentences.
+      return s(en ? e.situationEn : e.situationRo);
   }
 }
 
 /** Where the data behind a finding lives. */
-export function findingHref(f: Pick<Finding, "entityType" | "entityId" | "propertyId">): string {
+export function findingHref(f: Pick<Finding, "entityType" | "entityId" | "propertyId"> & { evidence?: Ev }): string {
+  if (f.entityType === "loan") return `/debt/${f.entityId}`;
   if (f.entityType === "unit" && f.propertyId) return `/properties/${f.propertyId}?unit=${f.entityId}#units`;
-  if (f.entityType === "loan_covenant") return "/#covenants";
+  if (f.entityType === "loan_covenant") return f.evidence?.loanId ? `/debt/${f.evidence.loanId}#conditions` : "/debt";
   if (f.entityType === "tenant" && f.entityId) return `/tenants/${f.entityId}`;
   if (f.propertyId) return `/properties/${f.propertyId}${f.entityType === "lease" ? `?lease=${f.entityId}#units` : f.entityType === "tenant" ? `?tenant=${f.entityId}#units` : ""}`;
   return "/";

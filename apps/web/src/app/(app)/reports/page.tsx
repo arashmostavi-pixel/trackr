@@ -1,4 +1,4 @@
-import { addMonths, covenantViews, dataChecks, dataCompleteness, loanBalance, monthlyReport, reportMonth, today } from "@trackr/domain";
+import { addMonths, monthEnd, covenantViews, dataChecks, dataCompleteness, loanBalance, monthlyReport, reportMonth, today } from "@trackr/domain";
 import Link from "next/link";
 import { Briefing, DataChecks, groupHref, groupTitle, Headline, URGENCY_LABEL } from "@/components/brief";
 import { PrintButton } from "@/components/client-bits";
@@ -26,8 +26,10 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   const now = today();
   const months = Array.from({ length: 12 }, (_, i) => reportMonth(addMonths(now, -i)));
   const picked = typeof sp.month === "string" && months.includes(sp.month) ? sp.month : months[0]!;
-  // A report on a month is stated as at the first day of the next month, or today for the latest one.
-  const asOf = picked === months[0] ? now : `${addMonths(`${picked}-01`, 1).slice(0, 7)}-01`;
+  // Every report is closed at the end of its month: it reads the records as they stood when the
+  // next day began, so the last day counts in full and the same report never changes with the date it is opened.
+  const asOf = `${addMonths(`${picked}-01`, 1).slice(0, 7)}-01`;
+  const closed = monthEnd(`${picked}-01`);
   const [ds, dash, prev, configs] = await Promise.all([
     getDataset(ctx.orgId, ctx.userId, asOf),
     getDashboard(ctx.orgId, ctx.userId, asOf),
@@ -110,24 +112,24 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           <div className="rep-org">{ctx.orgName}</div>
           <h1>{say("Portfolio report", "Raport de portofoliu")} <span>{monthName}</span></h1>
           <div className="rep-meta">
-            {say("Figures as at", "Cifre la data de")} {date(ds.asOf, locale)} · {say("Year to date", "De la începutul anului")} {ytdLabel} · {cur} · {say("Prepared", "Întocmit")} {date(now, locale)}
+            {say("Figures at the close of", "Cifre la închiderea zilei de")} {date(closed, locale)} · {say("Year to date", "De la începutul anului")} {ytdLabel} · {cur} · {say("Prepared", "Întocmit")} {date(now, locale)}
           </div>
         </header>
 
         <section className="rep-sec">
           <h2><span className="n">1</span>{say("Summary", "Rezumat")}</h2>
-          <Headline items={headlineItems({ dash, prev, locale, tracksPayments: ds.tracksPayments, links: false })} compareLabel={say(`vs ${date(prev.asOf, locale)}`, `față de ${date(prev.asOf, locale)}`)} />
+          <Headline items={headlineItems({ dash, prev, locale, tracksPayments: ds.tracksPayments, links: false })} compareLabel={say(`vs ${date(addMonths(closed, -12), locale)}`, `față de ${date(addMonths(closed, -12), locale)}`)} />
           <Briefing title={say("The month in brief", "Luna pe scurt")} when="" sentences={briefing(dash, prev, groups, locale)} />
-          <h3>{say("Decisions for this month and quarter", "Decizii pentru luna și trimestrul acesta")}</h3>
+          <h3>{say("Most pressing decisions", "Cele mai presante decizii")}</h3>
           <table className="rep-t">
-            <thead><tr><th>{say("When", "Când")}</th><th>{say("Item", "Subiect")}</th><th>{say("Property", "Proprietate")}</th><th className="num">{say("A year", "Pe an")}</th></tr></thead>
+            <thead><tr><th>{say("When", "Când")}</th><th>{say("Item", "Subiect")}</th><th>{say("Property", "Proprietate")}</th><th className="num">{say("Money", "Bani")}</th></tr></thead>
             <tbody>
               {groups.filter((g) => g.urgency !== "later").slice(0, 6).map((g) => (
                 <tr key={g.key}>
                   <td><span className={`urg ${g.urgency}`}>{URGENCY_LABEL[g.urgency][locale]}</span></td>
                   <td><Link href={groupHref(g)}>{groupTitle(g, locale)}</Link><div className="muted small">{g.reason[locale]}</div></td>
                   <td>{g.propertyId ? propertyName.get(g.propertyId) : say("Portfolio", "Portofoliu")}</td>
-                  <td className="num">{g.impactPerYear != null ? M(g.impactPerYear) : "–"}</td>
+                  <td className="num nowrap">{g.impactPerYear != null ? <>{M(g.impactPerYear)}<div className="muted small">{g.impactKind === "owed" ? say("owed", "restant") : g.impactKind === "at_stake" ? say("at stake", "în joc") : say("a year", "pe an")}</div></> : "–"}</td>
                 </tr>
               ))}
               {groups.filter((g) => g.urgency !== "later").length === 0 && <tr><td colSpan={4} className="muted">{say("Nothing needs a decision this quarter.", "Nimic nu cere o decizie în acest trimestru.")}</td></tr>}
@@ -317,8 +319,8 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           <DataChecks checks={checks} clean={completeness.clean} total={completeness.total} locale={locale} propertyName={propertyName} links={false} limit={20} open />
           <p className="muted small rep-foot">
             {say(
-              "Every figure is computed by fixed, documented rules from the data in Nerva; the definitions are on the info marks in the app and in METRICS.md. No figure in this report is estimated by a model.",
-              "Fiecare cifră este calculată cu reguli fixe, documentate, din datele din Nerva; definițiile sunt la semnele de informare din aplicație și în METRICS.md. Nicio cifră din acest raport nu este estimată de un model.",
+              "Every figure is computed by fixed, documented rules from the data in Nerva; a definition of each one is available on request.",
+              "Fiecare cifră este calculată cu reguli fixe, documentate, din datele din Nerva; definiția fiecăreia este disponibilă la cerere.",
             )}
           </p>
         </section>

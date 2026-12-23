@@ -82,10 +82,18 @@ describe("grouping", () => {
   const groups = groupFindings(list, asOf);
 
   it("bundles the same rule on the same property: two vacant units at P1 are one group of 130,000", () => {
-    const g = groups.find((x) => x.key === "long_vacant|P1")!;
+    const g = groups.find((x) => x.key === "long_vacant|P1|soon")!;
     expect(g.findings).toHaveLength(2);
     expect(g.impactPerYear).toBe(130_000);
     expect(groups).toHaveLength(5);
+  });
+  it("keeps urgencies apart, so the words over a group are true for each line", () => {
+    const g = groupFindings([f("lease_expiring", 1, { endsOn: "2027-02-01" }), f("lease_expiring", 2, { endsOn: "2027-11-01" })], asOf);
+    expect(g.map((x) => [x.urgency, x.findings.length])).toEqual([["now", 1], ["soon", 1]]);
+  });
+  it("never adds a debt owed once to money a year", () => {
+    const c = urgencyCounts(groupFindings([f("lease_expiring", 100, { endsOn: "2027-02-01" }), f("payment_worsening", 7, { unpaidMonths: 3 })], asOf));
+    expect(c.now).toMatchObject({ impact: 100, owed: 7 });
   });
   it("ranks by urgency before money: the 900,000 cost benchmark comes last", () => {
     expect(groups.map((g) => g.ruleKey)).toEqual(["covenant_headroom", "lease_expiring", "long_vacant", "long_vacant", "opex_above_peers"]);

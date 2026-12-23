@@ -4,7 +4,7 @@ import type { Locale } from "@/lib/i18n";
 import { type HeadlineItem, Meter, Sparkline } from "./brief";
 
 /** The six headline figures of a portfolio, shared by the overview and the monthly report. */
-export function headlineItems({ dash, prev, locale, tracksPayments = true, links = true }: { dash: Dashboard; prev: Dashboard | null; locale: Locale; tracksPayments?: boolean; links?: boolean }): HeadlineItem[] {
+export function headlineItems({ dash, prev, locale, tracksPayments = true, links = true, asOf = null }: { dash: Dashboard; prev: Dashboard | null; locale: Locale; tracksPayments?: boolean; links?: boolean; asOf?: string | null }): HeadlineItem[] {
   const cur = dash.currency;
   const k = dash.portfolio;
   const p = prev?.portfolio;
@@ -27,7 +27,7 @@ export function headlineItems({ dash, prev, locale, tracksPayments = true, links
     const tone: "good" | "bad" | "flat" = d.sign === 0 || def?.higherIsBetter == null ? "flat" : (d.sign > 0) === def.higherIsBetter ? "good" : "bad";
     return { text: d.text, tone };
   };
-  const link = (h: string) => (links ? h : null);
+  const link = (h: string) => (links ? (asOf ? `${h}${h.includes("?") ? "&" : "?"}asOf=${asOf}` : h) : null);
   const last24 = dash.pnl.slice(-24);
   const ltvLimit = (() => {
     const v = dash.covenants.filter((c) => c.kind === "ltv").map((c) => c.threshold);

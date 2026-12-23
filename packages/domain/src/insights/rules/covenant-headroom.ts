@@ -19,7 +19,7 @@ export const covenantHeadroom: Rule<{ minHeadroomPct: number }> = {
       out.push({
         ruleKey: this.key, ruleVersion: this.version, entityType: "loan_covenant", entityId: c.covenantId, propertyId: null,
         impactPerYear: null, impactClass: "risk", pinned: true, subject: `${c.loanName} · ${c.kind.toUpperCase()}`,
-        evidence: { loan: c.loanName, kind: c.kind, actual: c.actual, threshold: c.threshold, headroom: c.headroom, cushion: c.cushion },
+        evidence: { loanId: c.loanId, loan: c.loanName, kind: c.kind, actual: c.actual, threshold: c.threshold, headroom: c.headroom, cushion: c.cushion },
       });
     }
     return out;

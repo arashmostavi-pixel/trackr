@@ -85,6 +85,13 @@
       "when": 1797960285893,
       "tag": "0011_bank_feed",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798044222136,
+      "tag": "0012_followups_due_dates",
+      "breakpoints": true
     }
   ]
 }

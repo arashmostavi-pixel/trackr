@@ -86,7 +86,7 @@ export interface TenantProfile {
   group: { id: string; name: string }[];
   contacts: { id: string; name: string; email: string | null; phone: string | null; role: string | null; is_primary: boolean; receives_reminders: boolean }[];
   leases: {
-    id: string; reference: string | null; type: string; status: string; start_date: string | null; end_date: string; versions: number;
+    id: string; reference: string | null; type: string; status: string; start_date: string | null; end_date: string; versions: number; changes: { at: string; reason: string; end: string }[];
     rent: number | null; currency: string; units: { id: string; code: string; property_id: string; property: string; area: number }[];
     stage: string | null; security: number; security_currency: string | null; payment_terms_days: number;
   }[];
@@ -137,6 +137,7 @@ export async function tenantProfile(ctx: Pick<Ctx, "orgId" | "userId">, id: stri
         )
         select l.id, l.reference, l.type::text as type, l.status::text as status, l.start_date::text, l.end_date::text, l.payment_terms_days,
                (select count(*)::int from lease_version v where v.lease_id = l.id and v.deleted_at is null) as versions,
+               (select coalesce(json_agg(json_build_object('at', v.effective_from::text, 'reason', v.reason::text, 'end', v.end_date::text) order by v.version_no), '[]'::json) from lease_version v where v.lease_id = l.id and v.deleted_at is null and v.version_no > 1) as changes,
                rs.amount_per_month::float8 as rent, coalesce(rs.currency, l.contract_currency) as currency,
                (select json_agg(json_build_object('id', u.id, 'code', u.code, 'property_id', p.id, 'property', p.name, 'area', lu.area_sqm::float8) order by u.code)
                 from lease_unit lu join unit u on u.id = lu.unit_id join property p on p.id = u.property_id
@@ -177,7 +178,7 @@ export async function tenantProfile(ctx: Pick<Ctx, "orgId" | "userId">, id: stri
     for (const l of L) {
       const where = l.units.map((u) => `${u.property} ${u.code}`).join(", ");
       if (l.start_date) events.push({ at: l.start_date, kind: "lease_start", text: where, ref: l.id });
-      if (l.versions > 1) events.push({ at: l.end_date, kind: "lease_extended", text: where, ref: l.id });
+      for (const v of l.changes) events.push({ at: v.at, kind: v.reason === "extension" ? "lease_extended" : "lease_changed", text: `${where}${v.reason === "extension" ? `|${v.end}` : ""}`, ref: l.id });
       if (l.status !== "active" || l.end_date <= now) events.push({ at: l.end_date, kind: "lease_end", text: where, ref: l.id });
     }
     for (const p of payments.rows) events.push({ at: p.received_on, kind: "payment", text: p.reference ?? "", ref: p.id, amount: p.amount, currency: p.currency });

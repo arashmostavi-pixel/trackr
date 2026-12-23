@@ -74,6 +74,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <Link className="link" href="/risk/settings">{say("Risk targets, lender limits and leasing assumptions", "Ținte de risc, limite ale creditorilor și ipoteze de închiriere")}</Link>
             <Link className="link" href="/insights/rules">{say("Insight rule thresholds", "Pragurile regulilor de recomandare")}</Link>
             <Link className="link" href="/tenants/reminders">{say("Rent reminders by email", "Notificări de plată prin email")}</Link>
+            <Link className="link" href="/data">{say("All records, for corrections", "Toate înregistrările, pentru corecturi")}</Link>
             <Link className="link" href="/analysis/ask">{say("Ask Nerva (AI) for the organization", "Întreabă Nerva (AI) pentru organizație")}</Link>
           </section>
 

@@ -3,9 +3,11 @@ import { companyWarnings, isValidCui } from "@trackr/domain/efactura";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { gradeLabel, STAGES } from "@/components/risk-view";
-import { requireCtx } from "@/lib/context";
-import { date, money, num } from "@/lib/format";
+import { inOrg, requireCtx } from "@/lib/context";
+import { readReminderSettings } from "@trackr/domain/mail";
+import { date, money, monthLabel, num } from "@/lib/format";
 import { sayer, sectorLabel } from "@/lib/i18n";
+import { leaseNumber } from "@/lib/leasing";
 import { tenantProfile } from "@/lib/tenants";
 import { checkTenantAction } from "../../efactura/actions";
 import { addNoteAction, removeContactAction, saveContactAction, saveTenantAction } from "../actions";
@@ -22,6 +24,7 @@ export default async function TenantPage({ params, searchParams }: { params: Pro
   const p = await tenantProfile(ctx, id);
   if (!p) notFound();
   const L = ctx.locale;
+  const remindersOn = (await inOrg(ctx, (tx) => readReminderSettings(tx))).enabled;
   const say = sayer(L);
   const now = today();
   const t = p.tenant;
@@ -38,7 +41,7 @@ export default async function TenantPage({ params, searchParams }: { params: Pro
   const person = t.kind === "natural_person";
   const err = typeof sp.error === "string" ? sp.error : null;
   const EVENT: Record<string, string> = {
-    lease_start: say("Lease starts", "Începe contractul"), lease_end: say("Lease ends", "Se încheie contractul"), lease_extended: say("Lease extended to", "Contract prelungit până la"),
+    lease_start: say("Lease starts", "Începe contractul"), lease_end: say("Lease ends", "Se încheie contractul"), lease_extended: say("Lease extended", "Contract prelungit"), lease_changed: say("Lease terms changed", "Condiții modificate"),
     payment: say("Payment received", "Plată primită"), message: say("Email sent", "Email trimis"), message_failed: say("Email failed", "Email netrimis"),
     note: say("Note", "Notă"), created: say("Tenant added", "Chiriaș adăugat"), grade: say("Credit grade set to", "Nota de credit setată la"), contact_added: say("Contact added", "Contact adăugat"),
   };
@@ -51,8 +54,8 @@ export default async function TenantPage({ params, searchParams }: { params: Pro
       {events.map((e, i) => (
         <li key={`${e.kind}-${e.ref ?? i}-${i}`} className={`tl-${e.kind}`}>
           <span className="tl-date nowrap">{date(e.at, L)}</span>
-          <span className="tl-kind">{EVENT[e.kind] ?? e.kind}{e.kind === "grade" ? ` ${gradeLabel(Number(e.text), L)}` : e.kind === "lease_extended" ? ` ${date(e.at, L)}` : ""}</span>
-          <span className="tl-text">{e.kind === "payment" ? <>{money(e.amount ?? 0, e.currency ?? cur, L, { compact: false })}{e.text ? <span className="muted">, {e.text}</span> : null}</> : e.kind === "grade" ? "" : e.text}</span>
+          <span className="tl-kind">{EVENT[e.kind] ?? e.kind}{e.kind === "grade" ? ` ${gradeLabel(Number(e.text), L)}` : ""}</span>
+          <span className="tl-text">{e.kind === "payment" ? <>{money(e.amount ?? 0, e.currency ?? cur, L, { compact: false })}{e.text ? <span className="muted">, {e.text}</span> : null}</> : e.kind === "grade" ? "" : e.kind === "lease_extended" ? `${e.text.split("|")[0]}, ${say("now to", "acum până la")} ${date(e.text.split("|")[1], L)}` : e.text}</span>
         </li>
       ))}
     </ol>
@@ -93,12 +96,12 @@ export default async function TenantPage({ params, searchParams }: { params: Pro
       </nav>
 
       <div className="kpis c3" style={{ marginBottom: 18 }}>
-        <div className="kpi"><span className="lab">{say("Rent a month", "Chirie pe lună")}</span><span className="val">{rent ? money(rent, rentCur, L, { compact: false }) : "–"}</span><span className="sub">{say(`${active.length} active lease${active.length === 1 ? "" : "s"}`, `${active.length} contracte active`)}</span></div>
+        <div className="kpi"><span className="lab">{say("Rent a month", "Chirie pe lună")}</span><span className="val">{rent ? money(rent, rentCur, L, { compact: false }) : "–"}</span><span className="sub">{say(`${active.length} active lease${active.length === 1 ? "" : "s"}`, active.length === 1 ? "1 contract activ" : `${active.length} contracte active`)}</span></div>
         <div className="kpi"><span className="lab">{say("Balance", "Sold")}</span><span className="val">{money(balance, cur, L, { compact: false })}</span><span className="sub">{overdue > 0.005 ? <span className="neg">{say(`${money(overdue, cur, L, { compact: false })} overdue`, `${money(overdue, cur, L, { compact: false })} restant`)}</span> : say("nothing overdue", "nimic restant")}</span></div>
         <div className="kpi"><span className="lab">{say("Last payment", "Ultima plată")}</span><span className="val">{lastPay ? date(lastPay.received_on, L) : "–"}</span><span className="sub">{lastPay ? money(lastPay.amount, lastPay.currency, L, { compact: false }) : say("none recorded", "nicio plată")}</span></div>
         <div className="kpi"><span className="lab">{say("Next lease end", "Următoarea expirare")}</span><span className="val">{nextEnd ? date(nextEnd, L) : "–"}</span><span className="sub" /></div>
         <div className="kpi"><span className="lab">{say("Credit grade", "Notă de credit")}</span><span className="val">{person ? "–" : gradeLabel(t.credit_grade, L)}</span><span className="sub">{t.credit_grade_on ? `${date(t.credit_grade_on, L)}${t.credit_source ? `, ${t.credit_source}` : ""}` : ""}</span></div>
-        <div className="kpi"><span className="lab">{say("Reminders", "Notificări")}</span><span className="val">{t.reminders ? say("On", "Pornite") : say("Off", "Oprite")}</span><span className="sub">{t.language === "en" ? "English" : "Română"}{t.reminders ? <>, <a className="link" href="#messages">{say("see schedule", "vezi programul")}</a></> : null}</span></div>
+        <div className="kpi"><span className="lab">{say("Reminders", "Notificări")}</span><span className="val">{!t.reminders ? say("Off", "Oprite") : remindersOn ? say("On", "Pornite") : say("Not sent", "Netrimise")}</span><span className="sub">{t.reminders && !remindersOn ? say("switched off for the organization", "oprite pentru organizație") : t.language === "en" ? "English" : "Română"}{t.reminders && remindersOn ? <>, <a className="link" href="#messages">{say("see schedule", "vezi programul")}</a></> : null}</span></div>
       </div>
 
       <section id="contacts" className="risk-section">
@@ -156,9 +159,9 @@ export default async function TenantPage({ params, searchParams }: { params: Pro
                 {p.leases.map((l) => (
                   <tr key={l.id}>
                     <td>{l.units.length ? l.units.map((u, i) => (
-                      <div key={u.id}>{i === 0 || u.property_id !== l.units[i - 1]!.property_id ? <Link className="link" href={`/properties/${u.property_id}`}>{u.property}</Link> : null} <Link className="link" href={`/properties/${u.property_id}?unit=${u.id}#plan`}>{u.code}</Link> <span className="muted small">{num(u.area, L, 0)} m²</span></div>
+                      <div key={u.id}>{i === 0 || u.property_id !== l.units[i - 1]!.property_id ? <Link className="link" href={`/properties/${u.property_id}`}>{u.property}</Link> : null} <Link className="link" href={`/properties/${u.property_id}?unit=${u.id}#plan`}>{u.code}</Link> <span className="muted small">{num(u.area, L, 0)} {say("sqm", "mp")}</span></div>
                     )) : "–"}</td>
-                    <td>{l.reference ?? "–"}{l.versions > 1 && <div className="muted small">{say(`${l.versions - 1} amendment${l.versions > 2 ? "s" : ""}`, `${l.versions - 1} acte adiționale`)}</div>}</td>
+                    <td>{leaseNumber(l.reference) ?? "–"}{l.versions > 1 && <div className="muted small">{say(`${l.versions - 1} amendment${l.versions > 2 ? "s" : ""}`, l.versions === 2 ? "1 act adițional" : `${l.versions - 1} acte adiționale`)}</div>}</td>
                     <td><span className={`badge ${l.status === "active" ? "let" : ""}`}>{l.status === "active" ? say("Active", "Activ") : l.status === "draft" ? say("Draft", "Ciornă") : say("Ended", "Încheiat")}</span></td>
                     <td className="nowrap">{date(l.start_date, L)}</td>
                     <td className="nowrap">{date(l.end_date, L)}</td>
@@ -177,8 +180,8 @@ export default async function TenantPage({ params, searchParams }: { params: Pro
         <h2>{say("Account", "Cont")}</h2>
         <div className="grid g2">
           <div className="card scroll">
-            <h3 className="sub-h">{say("Charges, last 24 months", "Facturi, ultimele 24 de luni")}</h3>
-            {p.charges.length === 0 ? <p className="muted">{say("No charges.", "Nicio factură.")}</p> : (
+            <h3 className="sub-h">{say("Charges, last 24 months", "Sume datorate, ultimele 24 de luni")}</h3>
+            {p.charges.length === 0 ? <p className="muted">{say("No charges.", "Nicio sumă.")}</p> : (
               <table className="tbl">
                 <thead><tr><th>{say("Period", "Perioadă")}</th><th>{say("Type", "Tip")}</th><th>{say("Due", "Scadență")}</th><th className="num">{say("Amount", "Sumă")}</th><th className="num">{say("Unpaid", "Neplătit")}</th></tr></thead>
                 <tbody>
@@ -186,7 +189,7 @@ export default async function TenantPage({ params, searchParams }: { params: Pro
                     const left = c.status === "open" ? c.gross - c.paid : 0;
                     return (
                       <tr key={c.id}>
-                        <td>{c.period}</td>
+                        <td className="nowrap">{monthLabel(c.period, L)}</td>
                         <td>{CHARGE[c.type] ?? c.type}{c.status === "cancelled" && <span className="muted small"> {say("cancelled", "anulată")}</span>}</td>
                         <td className="nowrap">{date(c.due, L)}</td>
                         <td className="num">{money(c.gross, c.currency, L, { compact: false })}</td>
@@ -197,8 +200,8 @@ export default async function TenantPage({ params, searchParams }: { params: Pro
                 </tbody>
               </table>
             )}
-            {p.charges.length > 12 && <p className="muted small">{say(`Latest 12 of ${p.charges.length}. All charges are in Data, Charges billed.`, `Ultimele 12 din ${p.charges.length}. Toate facturile sunt în Date, Facturi emise.`)}</p>}
-            {can && overdue > 0.005 && <p className="small"><Link className="link" href="/collections">{say("Record payments in Collections", "Înregistrează plăți în Încasări")}</Link></p>}
+            {p.charges.length > 12 && <p className="muted small">{say(`Latest 12 of ${p.charges.length}. The rest are under All records.`, `Ultimele 12 din ${p.charges.length}. Restul sunt în Toate înregistrările.`)}</p>}
+            {can && overdue > 0.005 && <p className="small"><Link className="link" href={`/collections?tenant=${t.id}`}>{say("Record payments in Collections", "Înregistrează plăți în Încasări")}</Link></p>}
           </div>
           <div className="card scroll">
             <h3 className="sub-h">{say("Payments", "Plăți")}</h3>

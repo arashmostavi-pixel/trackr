@@ -37,7 +37,7 @@ export default async function UnitRiskPage({ params, searchParams }: { params: P
           <div className="crumbs"><Link href="/risk">{say("Risks", "Riscuri")}</Link> / <Link href={`/risk/${id}`}>{property.name}</Link> /</div>
           <h1>{say(`Unit ${u.code}`, `Unitatea ${u.code}`)}</h1>
           <div className="bar" style={{ marginTop: 8 }}>
-            <span className="muted">{u.floor}, {num(u.gla, L, 0)} m²</span>
+            <span className="muted">{u.floor}, {num(u.gla, L, 0)} {L === "ro" ? "mp" : "sqm"}</span>
             {l ? <span className="badge let">{say("Let", "Închiriat")}</span> : u.lettable ? <span className="badge vacant">{say("Empty", "Liber")}</span> : <span className="badge">{say("Not lettable", "Neînchiriabil")}</span>}
             <Link className="btn sm" href={`/properties/${id}`}>{say("Open the property", "Deschide proprietatea")}</Link>
           </div>
@@ -69,7 +69,7 @@ export default async function UnitRiskPage({ params, searchParams }: { params: P
           </div>
           {u.outlook && (
             <div className="card">
-              <h3 className="sub-h">{say("How the expected cost is worked out", "Cum se calculează costul așteptat")}</h3>
+              <h3 className="sub-h">{say("What to budget for this lease, next 12 months", "Ce să bugetezi pentru acest contract, 12 luni")}</h3>
               <table className="tbl"><tbody>
                 <tr><td>{say("Chance the tenant stays, for this type of space", "Șansa ca chiriașul să rămână, pentru acest tip de spațiu")}</td><td className="num">{pct(u.outlook.baseChance, L, 0)}</td></tr>
                 <tr><td>{say("Renewal stage recorded", "Stadiul reînnoirii înregistrat")}</td><td className="num">{STAGES.find((x) => x.key === (u.outlook!.stage ?? "none"))?.[L]}</td></tr>
@@ -78,9 +78,9 @@ export default async function UnitRiskPage({ params, searchParams }: { params: P
                 <tr><td>{say("Expected rent lost while empty, next 12 months", "Chirie pierdută așteptată cât e liber, 12 luni")}</td><td className="num">{money(u.outlook.voidLoss, cur, L, { compact: false })}</td></tr>
                 <tr><td>{say("Expected letting fees and rent-free months", "Comisioane și luni gratuite așteptate")}</td><td className="num">{money(u.outlook.lettingCost, cur, L, { compact: false })}</td></tr>
                 <tr><td>{say(`Tenant failing: ${pct(u.outlook.pd, L, 1)} a year x rent lost, less security`, `Chiriaș în dificultate: ${pct(u.outlook.pd, L, 1)} pe an x chiria pierdută, minus garanții`)}</td><td className="num">{money(u.outlook.creditLoss, cur, L, { compact: false })}</td></tr>
-                <tr><td><b>{say("Expected cost, next 12 months", "Cost așteptat, următoarele 12 luni")}</b></td><td className="num"><b>{money(u.outlook.total, cur, L, { compact: false })}</b></td></tr>
+                <tr><td><b>{say("To budget, tenant failing included", "De bugetat, cu tot cu riscul de neplată")}</b></td><td className="num"><b>{money(u.outlook.total, cur, L, { compact: false })}</b></td></tr>
               </tbody></table>
-              <p className="muted small">{say("The assumptions are the organization's, under Risks, Targets and assumptions.", "Ipotezele sunt ale organizației, în Riscuri, Ținte și ipoteze.")}</p>
+              <p className="muted small">{say("The figure on the left is about the lease ending only. The assumptions are the organization's, under Risks, Targets and assumptions.", "Cifra din stânga privește doar finalul contractului. Ipotezele sunt ale organizației, în Riscuri, Ținte și ipoteze.")}</p>
             </div>
           )}
         </div>

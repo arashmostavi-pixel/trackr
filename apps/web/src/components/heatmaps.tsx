@@ -44,6 +44,8 @@ export function RiskHeatmap({ rows, locale, propertyHref }: { rows: RiskRow[]; l
                 <th scope="row">{propertyHref ? <Link className="link" href={propertyHref(r.id)}>{r.name}</Link> : r.name}</th>
                 {r.cells.map((c) => {
                   const ind = RISK_INDICATORS.find((i) => i.key === c.key)!;
+                  // No loan on the building is a fact, not a gap in the data.
+                  if ((c.key === "ltv" || c.key === "dscr") && c.value == null) return <td key={c.key} className="hm none"><span className="hm-w">{ro ? "fără credit" : "no loan"}</span></td>;
                   return (
                     <td key={c.key} className={`hm ${c.level === "info" ? "" : c.level === "bad" && ind.kind === "target" ? "warn" : c.level}`} title={c.level === "info" ? (ro ? "Contractele de un an sunt normale la apartamente, deci nu se colorează." : "One-year leases are normal for apartments, so this is not coloured.") : ind.rule[locale]}>
                       <span className="hm-v">{show(ind.format, c.value, locale)}</span>

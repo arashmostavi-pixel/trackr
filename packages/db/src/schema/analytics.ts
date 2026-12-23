@@ -69,7 +69,11 @@ export const insightFinding = pgTable(
       .$type<"open" | "acknowledged" | "dismissed" | "resolved">()
       .notNull()
       .default("open"),
+    /** Who is dealing with it. */
     ownerId: uuid("owner_id").references(() => appUser.id),
+    /** The day to look at it again. Until then it waits at the end of the list. */
+    followUpOn: date("follow_up_on"),
+    note: text("note"),
     firstSeen: date("first_seen").notNull(),
     lastSeen: date("last_seen").notNull(),
   },

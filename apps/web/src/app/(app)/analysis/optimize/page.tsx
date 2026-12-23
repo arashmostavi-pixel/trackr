@@ -4,7 +4,7 @@ import { AnalysisHead } from "@/components/analysis-head";
 import { ratio } from "@/components/analysis-bits";
 import { loadAnalysis } from "@/lib/analysis";
 import { requireCtx } from "@/lib/context";
-import { money, pct } from "@/lib/format";
+import { num, money, pct } from "@/lib/format";
 import { sayer, typeLabel } from "@/lib/i18n";
 
 const amountOf = (raw: unknown) => {
@@ -39,7 +39,7 @@ export default async function OptimizePage({ searchParams }: { searchParams: Pro
         <div className="card scroll">
           <table className="tbl">
             <thead><tr>
-              <th>{say("Property", "Proprietate")}</th><th className="num">{say("Value", "Valoare")}</th><th className="num">{say("Yield", "Randament")}</th>
+              <th>{say("Property", "Proprietate")}</th><th className="num">{say("Value", "Valoare")}</th><th className="num">{say("NOI yield", "Randament NOI")}</th>
               <th className="num">{say("After expected losses", "După pierderi așteptate")}</th><th className="num">{say("Cash on equity", "Numerar / capital")}</th>
               <th className="num">{say("Empty", "Liber")}</th><th>{say("Verdict", "Verdict")}</th><th>{say("Why", "De ce")}</th>
             </tr></thead>
@@ -59,8 +59,8 @@ export default async function OptimizePage({ searchParams }: { searchParams: Pro
             </tbody>
           </table>
           <p className="muted small">{say(
-            "After expected losses = (NOI - the expected rent loss from the Risks tab) / value. Review: it yields less than the debt costs while carrying debt, or its loan to value is over your limit. Improve: more than 1.5 points under the portfolio median, or more than 15% empty. A verdict is a prompt to look, not advice to sell.",
-            "După pierderi așteptate = (NOI - pierderea de chirie așteptată din tabul Riscuri) / valoare. Reanalizează: are randament sub costul datoriei și are datorie, sau LTV peste limita ta. Îmbunătățește: cu peste 1,5 puncte sub mediana portofoliului sau peste 15% liber. Verdictul este un semnal de analiză, nu un sfat de vânzare.",
+            "NOI yield = NOI of the last 12 months / value. After expected losses = (NOI - the expected rent loss from the Risks tab) / value. Review: it yields less than the debt costs while carrying debt, or its loan to value is over your limit. Improve: more than 1.5 points under the portfolio median, or more than 15% empty. A verdict is a prompt to look, not advice to sell.",
+            "Randament NOI = NOI din ultimele 12 luni / valoare. După pierderi așteptate = (NOI - pierderea de chirie așteptată din tabul Riscuri) / valoare. Reanalizează: are randament sub costul datoriei și are datorie, sau LTV peste limita ta. Îmbunătățește: cu peste 1,5 puncte sub mediana portofoliului sau peste 15% liber. Verdictul este un semnal de analiză, nu un sfat de vânzare.",
           )}</p>
         </div>
       </section>
@@ -74,15 +74,16 @@ export default async function OptimizePage({ searchParams }: { searchParams: Pro
               <th className="num">{say("Cash freed", "Numerar eliberat")}</th><th className="num">{say("LTV after", "LTV după")}</th><th className="num">{say("ICR after", "ICR după")}</th><th className="num">{say("Largest tenant after", "Cel mai mare chiriaș după")}</th>
             </tr></thead>
             <tbody>
+              <tr className="base-row"><td>{say("Today", "Azi")}</td><td className="num">–</td><td className="num">–</td><td className="num">–</td><td className="num">{pct(o.today.ltv, L, 1)}</td><td className="num">{ratio(o.today.icr, L)}</td><td className="num">{pct(o.today.topTenant, L, 0)}</td></tr>
               {o.sales.map((s) => (
                 <tr key={s.id}>
                   <td>{s.name}</td><td className="num">{money(s.proceeds, cur, L)}</td><td className="num">{money(s.debtRepaid, cur, L)}</td><td className="num">{money(s.cashFree, cur, L)}</td>
-                  <td className="num">{pct(s.after.ltv, L, 1)}</td><td className="num">{ratio(s.after.icr, L)}</td><td className="num">{pct(s.after.topTenant, L, 0)}</td>
+                  <td className="num">{pct(s.after.ltv, L, 1)}{s.after.ltv != null && o.today.ltv != null && Math.abs(s.after.ltv - o.today.ltv) > 0.0005 && <span className={`small ${s.after.ltv > o.today.ltv ? "neg" : "pos"}`}> {s.after.ltv > o.today.ltv ? "+" : ""}{num((s.after.ltv - o.today.ltv) * 100, L, 1)}</span>}</td><td className="num">{ratio(s.after.icr, L)}</td><td className="num">{pct(s.after.topTenant, L, 0)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="muted small">{say("The sale repays the property's share of each loan it secures, by value. Lenders often ask for more on a partial release; check the loan agreement.", "Vânzarea rambursează partea proprietății din fiecare credit pe care îl garantează, după valoare. Băncile cer adesea mai mult la o eliberare parțială; verifică contractul de credit.")}</p>
+          <p className="muted small">{say("LTV and ICR count only the buildings that secure loans, as everywhere in Nerva, so selling one without a loan changes neither. The sale repays the property's share of each loan it secures, by value. Lenders often ask for more on a partial release; check the loan agreement.", "LTV și ICR iau în calcul doar clădirile care garantează credite, ca peste tot în Nerva, deci vânzarea uneia fără credit nu le schimbă. Vânzarea rambursează partea proprietății din fiecare credit pe care îl garantează, după valoare. Băncile cer adesea mai mult la o eliberare parțială; verifică contractul de credit.")}</p>
         </div>
       </section>
 
