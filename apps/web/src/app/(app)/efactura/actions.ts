@@ -4,8 +4,8 @@ import { schema } from "@trackr/db";
 import { today } from "@trackr/domain";
 import { disconnect, EFACTURA_SETTING_KEY, lookupCompanies, validateAtAnaf } from "@trackr/domain/anaf";
 import { COUNTIES, type CostLine, cuiDigits, isValidCui } from "@trackr/domain/efactura";
-import { bookReceived, chargesFollowInvoice, createStorno, documentFor, fetchReceived, issueInvoice, prepareDrafts, readBlob, refreshStatuses, sendInvoice } from "@trackr/domain/efactura-jobs";
-import { and, eq, inArray } from "drizzle-orm";
+import { bookReceived, createStorno, documentFor, fetchReceived, issueInvoice, prepareDrafts, readBlob, refreshStatuses, sendInvoice } from "@trackr/domain/efactura-jobs";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ensureCharges } from "@trackr/importer";
@@ -123,19 +123,27 @@ const ids = (f: FormData) => f.getAll("id").map(String).filter(isId).slice(0, 20
 export async function issueAction(formData: FormData) {
   const ctx = await requireCtx();
   assertWrite(ctx);
-  const list = ids(formData);
+  const every = formData.get("every") === "drafts";
   const r = await inOrg(ctx, async (tx) => {
+    const picked = ids(formData);
+    const rows = await tx.select({ id: schema.einvoice.id, tenant: schema.tenant.name }).from(schema.einvoice).innerJoin(schema.tenant, eq(schema.tenant.id, schema.einvoice.tenantId))
+      .where(and(isNull(schema.einvoice.deletedAt), eq(schema.einvoice.status, "draft"), every ? undefined : inArray(schema.einvoice.id, picked.length ? picked : ["00000000-0000-0000-0000-000000000000"]))).orderBy(schema.tenant.name).limit(2000);
     let ok = 0;
-    const failed: string[] = [];
-    for (const id of list) {
-      const x = await issueInvoice(tx, ctx.orgId, id);
+    const failed: { id: string; tenant: string; why: string }[] = [];
+    for (const row of rows) {
+      const x = await issueInvoice(tx, ctx.orgId, row.id);
       if (x.ok) ok += 1;
-      else failed.push(x.issues.map((i) => (ctx.locale === "ro" ? i.ro : i.en)).join("; "));
+      else failed.push({ id: row.id, tenant: row.tenant, why: x.issues.map((i) => (ctx.locale === "ro" ? i.ro : i.en)).join("; ") });
     }
     return { ok, failed };
   });
+  revalidatePath("/", "layout");
+  const list = every ? [] : ids(formData);
+  const first = r.failed[0];
+  const more = r.failed.length - 1;
+  const problem = first && `${first.tenant}: ${first.why}${more > 0 ? (ctx.locale === "ro" ? ` Încă ${more} neemise, rămân ciorne.` : ` ${more} more not issued, still drafts.`) : ""}`;
   const to = list.length === 1 ? `/efactura/invoices/${list[0]}` : "/efactura/invoices";
-  done(to, { issued: String(r.ok), ...(r.failed.length ? { error: r.failed[0]! } : {}) });
+  done(to, { issued: String(r.ok), ...(first ? { error: problem!, ...(list.length === 1 ? {} : { failed: first.id }) } : {}) });
 }
 
 export async function sendAction(formData: FormData) {
@@ -198,8 +206,7 @@ export async function cancelDraftAction(formData: FormData) {
   assertWrite(ctx);
   const list = ids(formData);
   await inOrg(ctx, async (tx) => {
-    const gone = await tx.update(schema.einvoice).set({ status: "cancelled" }).where(and(inArray(schema.einvoice.id, list), eq(schema.einvoice.status, "draft"))).returning({ chargeIds: schema.einvoice.chargeIds });
-    await chargesFollowInvoice(tx, gone.flatMap((g) => g.chargeIds), null);
+    await tx.update(schema.einvoice).set({ status: "cancelled" }).where(and(inArray(schema.einvoice.id, list), eq(schema.einvoice.status, "draft")));
   });
   revalidatePath("/", "layout");
   done("/efactura/invoices", { cancelled: String(list.length) });
@@ -215,8 +222,7 @@ export async function updateDraftAction(formData: FormData) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(issueDate) || (dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate))) throw new Error("Invalid date");
   const due = dueDate && dueDate >= issueDate ? dueDate : issueDate;
   await inOrg(ctx, async (tx) => {
-    const [row] = await tx.update(schema.einvoice).set({ issueDate, dueDate: due }).where(and(eq(schema.einvoice.id, id), eq(schema.einvoice.status, "draft"))).returning({ chargeIds: schema.einvoice.chargeIds });
-    if (row) await chargesFollowInvoice(tx, row.chargeIds, due);
+    await tx.update(schema.einvoice).set({ issueDate, dueDate: due }).where(and(eq(schema.einvoice.id, id), eq(schema.einvoice.status, "draft")));
   });
   revalidatePath("/", "layout");
   done(`/efactura/invoices/${id}`, { saved: "1" });

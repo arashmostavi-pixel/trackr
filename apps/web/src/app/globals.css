@@ -1085,7 +1085,9 @@ a.hl:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media print {
   .report { page: report; }
   .report .paper { border: 0; box-shadow: none; padding: 0; max-width: none; }
-  .rep-sec + .rep-sec { break-before: page; }
+  .rep-sec + .rep-sec { margin-top: 26px; }
+  .rep-sec .headline, .rep-sec .qbars, .rep-pair { break-inside: avoid; }
+  .rep-sec h3 { break-after: avoid; }
   .rep-sec > h2 { break-after: avoid; }
   .rep-t tr { break-inside: avoid; }
   .rep-t { font-size: 10.5px; }
@@ -1409,7 +1411,7 @@ td.hm.none { background: none; } td.hm.none .hm-w { color: var(--ink-3); font-we
 .form-grid .field > span { min-height: 1.3em; }
 .analysis-cards + *, .ef-kpis + .grid, .grid + .grid { margin-top: 14px; }
 @media (max-width: 720px) {
-  table.cards.dense tr { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; padding: 9px 12px; margin-bottom: 6px; }
+  table.cards.dense tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 14px; padding: 9px 12px; margin-bottom: 6px; }
   table.cards.dense td { width: auto; }
   table.cards.dense td:first-child, table.cards.dense td:nth-child(2) { grid-column: 1 / -1; }
   table.cards.dense td[data-opt] { display: none; }
@@ -1447,3 +1449,14 @@ table.heat th[scope="row"], table.heat td { vertical-align: middle; }
   .kpis.c4 .kpi > * { text-align: left; margin-left: 0; }
 }
 .main:not(.has-coach) .tabs .ask-tab:not(.on) { display: none; }
+
+.gi-signed { display: none; grid-column: 1 / -1; }
+.gi-form:has(select[name="stage"] option[value="signed"]:checked) .gi-signed { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: end; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.gi-signed p { flex-basis: 100%; margin: 0; }
+.notice.undo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+.ef-all { margin: 12px 0; }
+@media (max-width: 720px) {
+  table.cost-list td { grid-column: 1 / -1; min-width: 0; }
+  .more-figures .btn { white-space: normal; height: auto; padding-block: 8px; }
+}

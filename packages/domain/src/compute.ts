@@ -24,6 +24,8 @@ export interface Kpis {
   yieldOnCost: number | null;
   occPhysical: number | null;
   occEconomic: number | null;
+  /** Empty units left out of economic occupancy because they have no market rent. */
+  emptyWithoutErv: number;
   vacancyCostMonth: number;
   underRented: number;
   overRented: number;
@@ -217,7 +219,8 @@ export function unitViews(ds: Dataset, propertyIds?: Set<string>): UnitView[] {
     .filter((u) => !propertyIds || propertyIds.has(u.propertyId))
     .map((u) => {
       const lease = leaseByUnit.get(u.id) ?? null;
-      const rentPerSqm = lease && u.gla > 0 ? lease.passingRent / u.gla : null;
+      // The agreed rent: a tenant in its rent-free months is not under-rented.
+      const rentPerSqm = lease && u.gla > 0 ? lease.contractedRent / u.gla : null;
       const ervGapPct = rentPerSqm != null && u.ervPerSqm ? (rentPerSqm - u.ervPerSqm) / u.ervPerSqm : null;
       const arrears = lease ? (arrearsByLease.get(lease.leaseId) ?? 0) : 0;
       const monthsToExpiry = lease ? daysBetween(ds.asOf, lease.end) / 30.4375 : null;
@@ -272,7 +275,7 @@ export function computeKpis(ds: Dataset, propertyIds: Set<string>): Kpis {
   const rev = m.reversion(
     leases.map((l) => {
       const u = unitById.get(l.unitId);
-      return { passingRentMonth: l.passingRent, ervMonth: u?.ervPerSqm == null ? null : u.ervPerSqm * u.gla };
+      return { passingRentMonth: l.contractedRent, ervMonth: u?.ervPerSqm == null ? null : u.ervPerSqm * u.gla };
     }),
   );
   const term = leases.map((l) => ({ rentMonth: l.contractedRent, end: l.end, breakDate: l.breakDate }));
@@ -319,6 +322,7 @@ export function computeKpis(ds: Dataset, propertyIds: Set<string>): Kpis {
     yieldOnCost: m.yieldOnCost(noiTtm, totalCost),
     occPhysical: m.physicalOccupancy(occ),
     occEconomic: m.economicOccupancy(occ),
+    emptyWithoutErv: lettable.filter((u) => !u.let && u.gla > 0 && u.ervMonth == null).length,
     vacancyCostMonth: m.vacancyCostPerMonth(occ),
     underRented: rev.underRented,
     overRented: rev.overRented,

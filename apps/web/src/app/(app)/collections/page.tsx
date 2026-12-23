@@ -80,6 +80,7 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
   };
   const back = q({});
   const TYPE: Record<string, string> = { rent: say("Rent", "Chirie"), service_charge: say("Service charge", "Servicii"), utilities: say("Utilities", "Utilități"), parking: say("Parking", "Parcare"), penalty: say("Late fee", "Penalitate"), other: say("Other", "Altele") };
+  const noInvoice = invoicing ? sums(rows, (r) => late(r) > 0 && !r.invoice) : new Map<string, number>();
   const lateTenants = [...by.values()].filter((rs) => rs.some((r) => late(r) > 0)).length;
 
   return (
@@ -87,7 +88,7 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
       <div className="page-head">
         <div>
           <h1>{t("nav.collections")}</h1>
-          <p>{lateTenants === 0 ? say("No tenant is late.", "Niciun chiriaș nu are restanțe.") : say(`${lateTenants} ${lateTenants === 1 ? "tenant is" : "tenants are"} late with ${say$(allLate)}.`, `${lateTenants} ${lateTenants === 1 ? "chiriaș are" : "chiriași au"} restanțe de ${say$(allLate)}.`)}</p>
+          <p>{lateTenants === 0 ? say("No tenant is late.", "Niciun chiriaș nu are restanțe.") : say(`${lateTenants} ${lateTenants === 1 ? "tenant is" : "tenants are"} late with ${say$(allLate)}.`, `${lateTenants} ${lateTenants === 1 ? "chiriaș are" : "chiriași au"} restanțe de ${say$(allLate)}.`)}{noInvoice.size > 0 && <> {say(`Of this, ${say$(noInvoice)} has no invoice issued and is late against the date in the lease.`, `Din acestea, ${say$(noInvoice)} nu au factură emisă și sunt restante față de data din contract.`)}</>}</p>
         </div>
         <Link className="btn" href="/tenants/reminders">{say("Rent reminders", "Notificări de plată")}</Link>
         <Link className="btn" href="/bank">{say("Match bank payments", "Potrivește plățile din bancă")}</Link>

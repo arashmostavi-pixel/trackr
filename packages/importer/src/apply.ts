@@ -342,7 +342,8 @@ export async function ensureCharges(tx: Tx, orgId: string, month: string): Promi
     update charge c
     set vat_amount = round(c.net_amount * coalesce(l.vat_pct, case when l.type = 'residential' then 0 else (select o.commercial_vat_pct from organization o limit 1) end) / 100, 2)
     from lease l
-    where l.id = c.lease_id and c.source = 'api' and c.external_id like 'auto:%' and date_trunc('month', c.period_from) = ${first}::date and c.lease_due_date is null
+    where l.id = c.lease_id and c.source = 'api' and c.external_id like 'auto:%' and date_trunc('month', c.period_from) = ${first}::date
+      and not exists (select 1 from einvoice i where c.id = any(i.charge_ids) and i.deleted_at is null and i.status <> 'cancelled')
       and c.deleted_at is null
       and not exists (select 1 from payment_allocation a where a.charge_id = c.id and a.deleted_at is null)`);
   return r.rowCount ?? 0;
@@ -356,7 +357,7 @@ export async function ensureCharges(tx: Tx, orgId: string, month: string): Promi
 export async function amendLease(
   tx: Tx,
   opts: { orgId: string; leaseId: string; from: string; end?: string | null; rent?: number | null; asOf: string; areas?: Record<string, number> },
-): Promise<{ versionNo: number }> {
+): Promise<{ versionNo: number; versionId: string }> {
   const { orgId, leaseId, from } = opts;
   const [lease] = await tx.select().from(s.lease).where(and(eq(s.lease.id, leaseId), isNull(s.lease.deletedAt)));
   if (!lease) throw new Error("Lease not found");
@@ -385,7 +386,7 @@ export async function amendLease(
     await tx.update(s.rentStep).set({ deletedAt: new Date() }).where(and(eq(s.rentStep.leaseVersionId, cur.id), isNull(s.rentStep.deletedAt)));
     await tx.insert(s.rentStep).values({ orgId, leaseVersionId: cur.id, fromDate: start, toDate: end, amountPerMonth: money(rent), currency, kind: rentChanged ? "stepped" : "base" });
     await tx.update(s.lease).set({ endDate: end, status: end < opts.asOf ? "ended" : "active" }).where(eq(s.lease.id, leaseId));
-    return { versionNo };
+    return { versionNo, versionId };
   } else {
     const cut = addDays(from, -1);
     await tx.update(s.leaseUnit).set({ toDate: cut }).where(and(eq(s.leaseUnit.leaseVersionId, cur.id), isNull(s.leaseUnit.deletedAt), sql`${s.leaseUnit.toDate} >= ${from}`));
@@ -402,7 +403,7 @@ export async function amendLease(
   await tx.insert(s.rentStep).values({ orgId, leaseVersionId: versionId, fromDate: start, toDate: end, amountPerMonth: money(rent), currency, kind: rentChanged ? "stepped" : "base" });
   for (const sc of scs) await tx.insert(s.serviceChargeTerm).values({ orgId, leaseVersionId: versionId, method: sc.method, amountPerMonth: sc.amountPerMonth, currency: sc.currency });
   await tx.update(s.lease).set({ endDate: end, status: end < opts.asOf ? "ended" : "active" }).where(eq(s.lease.id, leaseId));
-  return { versionNo };
+  return { versionNo, versionId };
 }
 
 // ---------- units added or split in the app ----------

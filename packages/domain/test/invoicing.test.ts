@@ -3,6 +3,7 @@ import { DEMO_ORG_ID } from "@trackr/db/seed";
 import { ensureCharges, missingCharges } from "@trackr/importer";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { loadDataset } from "../src/loader";
 import { invoicePaid } from "../src/jobs/bank";
 import { chargesFollowInvoice, createStorno, issueInvoice, prepareDrafts } from "../src/jobs/efactura";
 
@@ -19,7 +20,7 @@ async function trial(fn: (tx: Tx) => Promise<void>) {
 const chargesOf = (tx: Tx, ids: string[]) => tx.execute<{ id: string; due: string; own: string | null; [k: string]: unknown }>(sql`select id, due_date::text as due, lease_due_date::text as own from charge where id = any(${`{${ids.join(",")}}`}::uuid[]) order by id`).then((r) => r.rows);
 
 describe("an invoice and its charges", () => {
-  it("a new invoice nobody has paid is not paid, and its charges are due when it is due", async () => {
+  it("drafts change nothing; an issued invoice is unpaid and moves its charges' due date from its own date on", async () => {
     await trial(async (tx) => {
       const [m] = (await tx.execute<{ m: string; [k: string]: unknown }>(sql`select to_char(max(period_from), 'YYYY-MM') as m from charge where deleted_at is null`)).rows;
       const issue = `${m!.m}-23`;
@@ -28,6 +29,12 @@ describe("an invoice and its charges", () => {
       expect(r.created).toBeGreaterThan(50);
       const drafts = await tx.select().from(schema.einvoice).where(eq(schema.einvoice.status, "draft"));
       // One whose charges nobody has touched.
+      // A draft changes nothing: every charge keeps the date in its lease.
+      expect((await chargesOf(tx, drafts.flatMap((d) => d.chargeIds))).every((c) => c.own == null)).toBe(true);
+      const eve = `${m!.m}-22`;
+      const open = async (day: string) => (await loadDataset(tx, day)).openCharges.sort((a, b) => a.chargeId.localeCompare(b.chargeId));
+      const before = await open(eve);
+      const lateOn = async (day: string, ids: string[]) => (await loadDataset(tx, day)).openCharges.filter((c) => ids.includes(c.chargeId)).length;
       let picked: (typeof drafts)[number] | undefined;
       for (const d of drafts) {
         const [n] = (await tx.execute<{ n: number; [k: string]: unknown }>(sql`select count(*)::int as n from payment_allocation where charge_id = any(${`{${d.chargeIds.join(",")}}`}::uuid[]) and deleted_at is null`)).rows;
@@ -37,6 +44,9 @@ describe("an invoice and its charges", () => {
       expect((await invoicePaid(tx, [picked!.id])).get(picked!.id)).toBe(0);
       const after = await chargesOf(tx, picked!.chargeIds);
       expect(after.every((c) => c.due === picked!.dueDate && c.own != null && c.own < c.due)).toBe(true);
+      // The invoice counts from its own date: the days before it keep their figures.
+      expect(await open(eve)).toEqual(before);
+      expect(await lateOn(issue, picked!.chargeIds)).toBe(0);
       const st = await createStorno(tx, DEMO_ORG_ID, null, picked!.id, issue);
       expect((await issueInvoice(tx, DEMO_ORG_ID, st)).ok).toBe(true);
       const back = await chargesOf(tx, picked!.chargeIds);

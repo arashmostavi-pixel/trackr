@@ -2,7 +2,7 @@ import type { Finding, Rule } from "../types";
 
 export const underRented: Rule<{ thresholdPct: number }> = {
   key: "under_rented",
-  version: 1,
+  version: 2,
   impactClass: "opportunity",
   title: { en: "Unit let below market rent", ro: "Unitate închiriată sub chiria de piață" },
   why: {
@@ -20,7 +20,7 @@ export const underRented: Rule<{ thresholdPct: number }> = {
       const until = u.lease.breakDate && u.lease.breakDate < u.lease.end ? u.lease.breakDate : u.lease.end;
       out.push({
         ruleKey: this.key, ruleVersion: this.version, entityType: "unit", entityId: u.id, propertyId: u.propertyId,
-        impactPerYear: (u.ervPerSqm * u.gla - u.lease.passingRent) * 12, impactClass: "opportunity", subject: `${u.code} · ${u.lease.tenantName}`,
+        impactPerYear: (u.ervPerSqm * u.gla - u.lease.contractedRent) * 12, impactClass: "opportunity", subject: `${u.code} · ${u.lease.tenantName}`,
         evidence: {
           unit: u.code, tenant: u.lease.tenantName, rentPerSqm: u.rentPerSqm, ervPerSqm: u.ervPerSqm,
           gapPct: u.ervGapPct, areaSqm: u.gla, capturableFrom: until,

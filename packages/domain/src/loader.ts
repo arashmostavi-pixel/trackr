@@ -173,9 +173,19 @@ export async function loadDataset(tx: Tx, asOf: string): Promise<Dataset> {
   });
 
   // Charges with their property and the cash allocated to them by the as-of date.
+  // A charge is due when its invoice says, but only from the day that invoice was issued: a report
+  // for a past day must not change because an invoice was issued, or reversed, after it.
   const ch = sql`
-    with ch as (
-      select c.id, c.lease_id, c.type::text as type, c.period_from, c.due_date, l.tenant_id,
+    with inv as (
+      select distinct on (x.charge_id) x.charge_id, i.due_date
+      from einvoice i cross join lateral unnest(i.charge_ids) x(charge_id)
+      where i.deleted_at is null and i.kind = 'invoice' and i.number is not null and i.status <> 'cancelled'
+        and i.due_date is not null and i.issue_date <= ${asOf}::date
+        and not exists (select 1 from einvoice st where st.corrects_id = i.id and st.number is not null and st.status <> 'cancelled'
+          and st.deleted_at is null and st.issue_date <= ${asOf}::date)
+      order by x.charge_id, i.issue_date desc
+    ), ch as (
+      select c.id, c.lease_id, c.type::text as type, c.period_from, coalesce(inv.due_date, c.lease_due_date, c.due_date) as due_date, l.tenant_id,
              app.convert(c.net_amount, c.currency, ${cur}, c.period_from)::float8 as net,
              app.convert(c.net_amount + c.vat_amount, c.currency, ${cur}, c.period_from)::float8 as gross,
              coalesce(u.property_id, (
@@ -186,6 +196,7 @@ export async function loadDataset(tx: Tx, asOf: string): Promise<Dataset> {
              pa.last_paid
       from charge c
       join lease l on l.id = c.lease_id
+      left join inv on inv.charge_id = c.id
       left join unit u on u.id = c.unit_id
       left join (
         select a.charge_id, sum(a.amount) as paid, max(p.received_on) as last_paid

@@ -81,7 +81,7 @@ export default async function CostsPage({ searchParams }: { searchParams: Promis
       )}
       <div className="card scroll">
         {rows.length === 0 ? <p className="muted" style={{ margin: 0 }}>{q ? say("No cost matches that search.", "Niciun cost nu se potrivește.") : unpaid ? say("Nothing is waiting to be paid.", "Nimic de plătit.") : say("No costs in this month yet.", "Încă niciun cost în această lună.")}</p> : (
-          <table className="tbl cards dense">
+          <table className="tbl cards dense cost-list">
             <thead><tr><th>{say("Supplier", "Furnizor")}</th><th>{say("For", "Pentru")}</th><th>{say("Property", "Proprietate")}</th><th>{say("Invoice", "Factură")}</th><th>{say("Period", "Perioadă")}</th><th>{say("Paid", "Plătit")}</th><th className="num">{say("Without VAT", "Fără TVA")}</th></tr></thead>
             <tbody>{rows.map((r) => (
               <tr key={r.id}>

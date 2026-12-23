@@ -6,6 +6,7 @@ import { type Key, type Locale, tr } from "@/lib/i18n";
 import { Chart } from "./chart";
 import { Kpi } from "./kpi";
 import { leaseNumber } from "@/lib/leasing";
+import { STAGES } from "./risk-view";
 
 export interface PropertyViewProps {
   ds: Dataset;
@@ -150,7 +151,7 @@ export function PropertyView({ ds, prevDs, propertyId, portfolio, compareLabel, 
                   {t("col.unit")} {sel.code} · {sel.floorLabel} <span className={`badge ${sel.status}`}>{t(`status.${sel.status}` as Key)}</span>
                 </h3>
                 <span className="sub">
-                  {num(sel.gla, locale, 1)} mp · {sel.useType}
+                  {num(sel.gla, locale, 1)} {locale === "ro" ? "mp" : "sqm"} · {sel.useType}
                 </span>
               </header>
               {sel.lease ? (
@@ -189,7 +190,7 @@ export function PropertyView({ ds, prevDs, propertyId, portfolio, compareLabel, 
                         {sel.lease.breakDate && <span className="muted">, break {date(sel.lease.breakDate, locale)}</span>}
                       </td>
                       <td className="muted">{locale === "ro" ? "Reînnoire" : "Renewal"}</td>
-                      <td>{sel.lease.renewalStage ? sel.lease.renewalStage.replace(/_/g, " ") : "–"}</td>
+                      <td>{STAGES.find((x) => x.key === (sel.lease!.renewalStage ?? "none"))?.[locale] ?? "–"}</td>
                     </tr>
                   </tbody>
                 </table>

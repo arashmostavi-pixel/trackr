@@ -31,10 +31,14 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
     const missing = await missingCharges(tx, month);
     const uninvoiced = await invoiceableCharges(tx, month);
     const [c] = (await tx.execute<{ charges: number; drafts: number; not_sent: number; rejected: number; late: number; late_sum: number; lines: number; last_line: string | null; costs: number; no_costs: number; new_bills: number; invoicing: boolean; [k: string]: unknown }>(sql`
+      with mine as (
+        -- An invoice belongs to the month of its charges; one without charges, to the month of its date.
+        select i.status from einvoice i where i.deleted_at is null and ${month} = coalesce(
+          (select to_char(min(c.period_from), 'YYYY-MM') from charge c where c.id = any(i.charge_ids)), to_char(i.issue_date, 'YYYY-MM')))
       select (select count(*)::int from charge where deleted_at is null and status = 'open' and to_char(period_from, 'YYYY-MM') = ${month}) as charges,
-             (select count(*)::int from einvoice where deleted_at is null and status = 'draft') as drafts,
-             (select count(*)::int from einvoice where deleted_at is null and status = 'issued') as not_sent,
-             (select count(*)::int from einvoice where deleted_at is null and status = 'rejected') as rejected,
+             (select count(*)::int from mine where status = 'draft') as drafts,
+             (select count(*)::int from mine where status = 'issued') as not_sent,
+             (select count(*)::int from mine where status = 'rejected') as rejected,
              (select count(distinct l.tenant_id)::int from charge c join lease l on l.id = c.lease_id left join (select charge_id, sum(amount) as paid from payment_allocation where deleted_at is null group by 1) pa on pa.charge_id = c.id
                where c.deleted_at is null and c.status = 'open' and c.due_date < ${now}::date and c.net_amount + c.vat_amount - coalesce(pa.paid, 0) > 0.005) as late,
              (select coalesce(sum(app.convert(c.net_amount + c.vat_amount - coalesce(pa.paid, 0), c.currency, ${ctx.currency}, ${now}::date)), 0)::float8 from charge c left join (select charge_id, sum(amount) as paid from payment_allocation where deleted_at is null group by 1) pa on pa.charge_id = c.id
@@ -58,12 +62,12 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
     {
       key: "charges", done: d.missing.charges === 0 && d.c.charges > 0, title: say("Rent and service charges", "Chirii și servicii"),
       text: d.missing.charges > 0 ? say(`${d.missing.charges} charges from ${d.missing.leases} leases are not prepared yet: ${d.missing.totals.map((t) => M(t.amount, t.currency)).join(" + ")} with VAT.`, `${d.missing.charges} sume din ${d.missing.leases} contracte nu sunt pregătite încă: ${d.missing.totals.map((t) => M(t.amount, t.currency)).join(" + ")} cu TVA.`)
-        : d.c.charges > 0 ? say(`${d.c.charges} charges for ${name}, one for every active lease.`, `${d.c.charges} sume pentru ${name}, câte una pentru fiecare contract activ.`) : say(`No lease calls for a charge in ${name}.`, `Niciun contract nu cere o sumă în ${name}.`),
+        : d.c.charges > 0 ? say(`${d.c.charges} charges for ${name}. No active lease is missing one.`, `${d.c.charges} sume pentru ${name}. Niciun contract activ nu lipsește.`) : say(`No lease calls for a charge in ${name}.`, `Niciun contract nu cere o sumă în ${name}.`),
       act: d.missing.charges > 0 ? <form action={prepareChargesAction}><input type="hidden" name="month" value={month} /><input type="hidden" name="back" value="/month-end" /><button className="btn primary" type="submit">{say("Prepare charges", "Pregătește sumele")}</button></form> : <Link className="btn" href="/collections?show=all">{say("See unpaid", "Vezi neplătitele")}</Link>,
     },
     {
-      key: "invoices", done: d.missing.charges === 0 && leases === 0 && d.c.drafts === 0 && d.c.not_sent === 0 && d.c.rejected === 0, title: say("Invoices to tenants", "Facturi către chiriași"),
-      text: [leases > 0 && say(`${leases} leases to invoice`, `${leases} contracte de facturat`), d.c.drafts > 0 && say(`${d.c.drafts} drafts to issue`, `${d.c.drafts} ciorne de emis`), d.c.not_sent > 0 && say(`${d.c.not_sent} issued, not at ANAF yet`, `${d.c.not_sent} emise, netrimise la ANAF`), d.c.rejected > 0 && say(`${d.c.rejected} rejected by ANAF`, `${d.c.rejected} respinse de ANAF`)].filter(Boolean).join(", ") || say("Everything is issued and accepted.", "Totul este emis și acceptat."),
+      key: "invoices", done: d.c.charges > 0 && d.missing.charges === 0 && leases === 0 && d.c.drafts === 0 && d.c.not_sent === 0 && d.c.rejected === 0, title: say("Invoices to tenants", "Facturi către chiriași"),
+      text: [leases > 0 && say(`${leases} ${leases === 1 ? "lease" : "leases"} to invoice`, `${leases} ${leases === 1 ? "contract" : "contracte"} de facturat`), d.c.drafts > 0 && say(`${d.c.drafts} ${d.c.drafts === 1 ? "draft" : "drafts"} to issue`, `${d.c.drafts} ${d.c.drafts === 1 ? "ciornă" : "ciorne"} de emis`), d.c.not_sent > 0 && say(`${d.c.not_sent} issued, not at ANAF yet`, `${d.c.not_sent} emise, netrimise la ANAF`), d.c.rejected > 0 && say(`${d.c.rejected} rejected by ANAF`, `${d.c.rejected} respinse de ANAF`)].filter(Boolean).join(", ") || (d.c.charges === 0 ? say("Nothing to invoice yet.", "Încă nimic de facturat.") : say("Everything is issued and with ANAF.", "Totul este emis și trimis la ANAF.")),
       act: <Link className="btn" href={d.c.drafts > 0 && leases === 0 ? "/efactura/invoices?status=draft" : `/efactura?month=${month}`}>{leases > 0 ? say("Prepare invoices", "Pregătește facturile") : say("Open invoices", "Deschide facturile")}</Link>,
     },
     {
@@ -78,7 +82,7 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
     },
     {
       key: "costs", done: d.c.no_costs === 0 && d.c.new_bills === 0, title: say("Costs", "Costuri"),
-      text: [d.c.new_bills > 0 && say(`${d.c.new_bills} supplier invoices to book`, `${d.c.new_bills} facturi de la furnizori de înregistrat`), d.c.no_costs > 0 && say(`${d.c.no_costs} ${d.c.no_costs === 1 ? "property has" : "properties have"} no cost for ${name}`, `${d.c.no_costs} ${d.c.no_costs === 1 ? "proprietate nu are" : "proprietăți nu au"} costuri pentru ${name}`)].filter(Boolean).join(", ") || say(`${d.c.costs} costs recorded; every property has at least one.`, `${d.c.costs} costuri înregistrate; fiecare proprietate are cel puțin unul.`),
+      text: [d.c.new_bills > 0 && say(`${d.c.new_bills} supplier invoices to book`, `${d.c.new_bills} facturi de la furnizori de înregistrat`), d.c.no_costs > 0 && say(`${d.c.no_costs} ${d.c.no_costs === 1 ? "property has" : "properties have"} no cost for ${name}`, `${d.c.no_costs} ${d.c.no_costs === 1 ? "proprietate nu are" : "proprietăți nu au"} costuri pentru ${name}`)].filter(Boolean).join(", ") || say(`${d.c.costs} ${d.c.costs === 1 ? "cost" : "costs"} recorded; every property has at least one.`, `${d.c.costs} costuri înregistrate; fiecare proprietate are cel puțin unul.`),
       act: <><Link className="btn" href={`/costs?month=${month}`}>{say("See costs", "Vezi costurile")}</Link><Link className="btn" href="/costs/new">{say("Record a cost", "Înregistrează un cost")}</Link></>,
     },
     {

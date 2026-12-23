@@ -6,7 +6,8 @@ import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { assertAdmin, assertWrite, type Ctx, inOrg, requireCtx } from "@/lib/context";
-import { RENEWAL_STAGES, writeRenewalStage } from "@/lib/leasing";
+import { openBreak, RENEWAL_STAGES, recordLeaseTerms, writeRenewalStage } from "@/lib/leasing";
+import { numOf } from "@/lib/parse";
 
 const STATUSES = ["open", "acknowledged", "dismissed"] as const;
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -55,7 +56,10 @@ export async function setFindingStatusAction(formData: FormData) {
     }
   });
   revalidatePath("/", "layout");
-  redirect(backOf(formData));
+  if (status !== "dismissed") redirect(backOf(formData));
+  // Says what was dismissed and offers it back; a long group is found under "Show dismissed".
+  const to = withParam(backOf(formData).split("#")[0]!, "dismissed_n", String(targets.length));
+  redirect(targets.length <= 12 ? withParam(to, "undo", targets.map((x) => x.join("|")).join(",")) : to);
 }
 
 /**
@@ -73,20 +77,35 @@ export async function saveDecisionAction(formData: FormData) {
   const day = String(formData.get("followUpOn") ?? "");
   const followUpOn = /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
   const owner = String(formData.get("ownerId") ?? "");
+  // A signed renewal can bring its new terms with it, so the lease is up to date in one step.
+  const ro = ctx.locale === "ro";
+  const newDay = (k: string) => { const v = String(formData.get(k) ?? ""); return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null; };
+  const signed = target[1] === "lease" && stage === "signed";
+  const newEnd = signed ? newDay("newEnd") : null;
+  const rentText = signed ? String(formData.get("newRent") ?? "").trim() : "";
+  const newRent = rentText ? numOf(rentText) : null;
+  if (rentText && (newRent == null || newRent < 0)) redirect(withParam(backOf(formData), "error", ro ? "Chiria nu este un număr." : "The rent is not a number."));
+  let terms = false;
   await inOrg(ctx, async (tx) => {
     const { ds, rows } = await rowsFor(tx, ctx, [target]);
     const row = rows[0];
     if (!row) return;
     const [member] = UUID.test(owner) ? await tx.select({ id: schema.membership.userId }).from(schema.membership).where(and(eq(schema.membership.userId, owner), isNull(schema.membership.deletedAt))) : [];
     if (target[1] === "lease" && stage) await writeRenewalStage(tx, ctx.orgId, target[2], stage);
+    if (signed) {
+      const was = await openBreak(tx, target[2]);
+      const breakOn = formData.has("newBreak") ? newDay("newBreak") : was;
+      terms = !!newEnd || newRent != null || breakOn !== was;
+      if (terms) await recordLeaseTerms(tx, { orgId: ctx.orgId, leaseId: target[2], from: today(), end: newEnd, rent: newRent, breakOn: breakOn === was ? undefined : breakOn, ro });
+    }
     const status = row.status === "dismissed" ? "dismissed" : "acknowledged";
     await tx.update(schema.insightFinding).set({ status, note, followUpOn, ownerId: member?.id ?? null }).where(eq(schema.insightFinding.id, row.id));
     await tx.insert(schema.insightFindingEvent).values({ orgId: ctx.orgId, findingId: row.id, fromStatus: row.status, toStatus: status, note: [note, followUpOn && `follow up ${followUpOn}`].filter(Boolean).join("; ") || null });
     const tenantId = target[1] === "tenant" ? target[2] : target[1] === "lease" ? ds.leases.find((l) => l.leaseId === target[2])?.tenantId : null;
     if (note && note !== row.note && tenantId) await tx.insert(schema.tenantNote).values({ orgId: ctx.orgId, tenantId, body: note, notedOn: today() });
-  });
+  }).catch((e: Error) => redirect(withParam(backOf(formData), "error", e.message)));
   revalidatePath("/", "layout");
-  redirect(withParam(backOf(formData), "decided", followUpOn && followUpOn > today() ? followUpOn : "1"));
+  redirect(withParam(backOf(formData), "decided", terms ? "terms" : followUpOn && followUpOn > today() ? followUpOn : "1"));
 }
 
 /** Saves one rule's switch and thresholds for this organization. Out-of-range values fall back to the default. */

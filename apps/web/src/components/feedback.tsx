@@ -102,7 +102,7 @@ export function Feedback({ close, asOfNote }: { close: string; asOfNote: string 
   }, [toast]);
 
   const asOf = sp.get("asOf");
-  const past = asOf && /^\d{4}-\d{2}-\d{2}$/.test(asOf) && asOf < new Date().toISOString().slice(0, 10) && /^\/(debt|collections|tenants)$/.test(path);
+  const past = asOf && /^\d{4}-\d{2}(-\d{2})?$/.test(asOf) && asOf < new Date().toISOString().slice(0, asOf.length) && /^\/(debt|collections|tenants|costs|bank|month-end|efactura|development)(\/|$)/.test(path);
   if (!toast) return past ? <div className="bk-toast" role="status"><span>{asOfNote}</span></div> : null;
   return (
     <div className={`bk-toast${toast.bad ? " bad" : ""}`} role={toast.bad ? "alert" : "status"}>

@@ -78,8 +78,9 @@ export async function invoiceableCharges(tx: Tx, month: string): Promise<Invoice
 }
 
 /**
- * An invoice says when its charges must be paid, so a tenant is late only against the date on the
- * paper they received. `due` null puts back the date from the lease (a dropped draft, a storno).
+ * An issued invoice says when its charges must be paid, so a tenant is late only against the date
+ * on the paper they received. A draft changes nothing. `due` null puts back the date from the
+ * lease (a storno). For a past day, loader.ts works out which date applied then.
  */
 export async function chargesFollowInvoice(tx: Tx, chargeIds: string[], due: string | null): Promise<void> {
   if (!chargeIds.length) return;
@@ -122,7 +123,6 @@ export async function prepareDrafts(tx: Tx, orgId: string, userId: string | null
       net: t.lines.toFixed(2), vat: t.vat.toFixed(2), total: t.total.toFixed(2), lines: built.lines, notes: built.rateNote ? [built.rateNote] : [],
       exemptionReason: built.exemptionReason, chargeIds: list.map((c) => c.id), b2c: tenant?.kind === "natural_person", status: "draft",
     });
-    await chargesFollowInvoice(tx, list.map((c) => c.id), dueDate);
     out.created += 1;
     out.charges += list.length;
   }

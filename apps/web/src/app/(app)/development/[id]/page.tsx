@@ -6,6 +6,7 @@ import { TickAll } from "@/components/client-bits";
 import { requireCtx } from "@/lib/context";
 import { loadProject } from "@/lib/development";
 import { date, money, num, pct } from "@/lib/format";
+import { getDataset } from "@/lib/data";
 import { sayer } from "@/lib/i18n";
 import { SALE_STAGES, SALE_TYPES, stageClass, stageLabel, typeName } from "@/lib/sale-labels";
 import { uploadAction } from "../../import/actions";
@@ -33,6 +34,9 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const filter = (k: string, v: string) => `/development/${id}?${new URLSearchParams({ show: k === "show" ? v : show, ...(k === "type" ? (v ? { type: v } : {}) : kind ? { type: kind } : {}) })}`;
   const types = [...new Set(sales.map((r) => r.unitType))];
   const asOf = today();
+  const ds = await getDataset(ctx.orgId, ctx.userId, asOf);
+  const value = ds.currency === cur ? ds.properties.find((p) => p.id === property.id)?.value ?? null : null;
+  const worth = s.soldValue + s.stockValue;
 
   return (
     <>
@@ -62,9 +66,13 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         </div>
       )}
 
+      {value != null && worth > 0 && value > worth * 1.02 && (
+        <div className="notice warn">{say(`The recorded value is ${m(value)}, more than everything sold and still for sale at list price (${m(worth)}). Check the valuation: loan to value and net asset value use it.`, `Valoarea înregistrată este ${m(value)}, mai mare decât tot ce s-a vândut și ce este încă de vânzare la prețul de listă (${m(worth)}). Verifică evaluarea: gradul de îndatorare și activul net o folosesc.`)}</div>
+      )}
+
       <div className="kpis" style={{ marginBottom: 14, gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
         <div className="kpi"><div className="lab">{say("Sold or pre-contract", "Vândute / antecontract")}</div><div className="val">{pct(s.soldShare, ctx.locale, 0)}</div><div className="sub">{s.byStage.sold + s.byStage.pre_contract} {say("of", "din")} {s.units - s.byStage.withdrawn} {say("units", "unități")}</div></div>
-        <div className="kpi"><div className="lab">{say("Still for sale", "Încă de vânzare")}</div><div className="val">{s.stockUnits}</div><div className="sub">{num(s.stockSqm, ctx.locale)} mp · {m(s.stockValue)}</div></div>
+        <div className="kpi"><div className="lab">{say("Still for sale", "Încă de vânzare")}</div><div className="val">{s.stockUnits}</div><div className="sub">{num(s.stockSqm, ctx.locale)} {say("sqm", "mp")} · {m(s.stockValue)}</div></div>
         <div className="kpi"><div className="lab">{say("Sales agreed", "Vânzări contractate")}</div><div className="val">{m(s.soldValue)}</div><div className="sub">{say("Discount from list", "Discount față de listă")} {pct(s.discount == null ? null : -s.discount, ctx.locale)}</div></div>
         <div className="kpi"><div className="lab">{say("Price per sqm", "Preț pe mp")}</div><div className="val">{money(s.avgSoldPerSqm, cur, ctx.locale, { compact: false })}</div><div className="sub">{say("sold", "vândut")} · {say("list now", "listă acum")} {money(s.avgListPerSqm, cur, ctx.locale, { compact: false })}</div></div>
         <div className="kpi"><div className="lab">{say("Collected", "Încasat")}</div><div className="val">{m(s.collected)}</div><div className="sub">{m(s.toCollect)} {say("left to collect", "de încasat")}</div></div>
@@ -114,7 +122,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                   <th>{say("Type", "Tip")}</th>
                   <th>{say("Floor", "Etaj")}</th>
                   <th className="num">{say("Rooms", "Camere")}</th>
-                  <th className="num">mp</th>
+                  <th className="num">{say("sqm", "mp")}</th>
                   <th className="num">{say("List price", "Preț listă")}</th>
                   <th className="num">{say("Per sqm", "Pe mp")}</th>
                   <th>{say("Status", "Status")}</th>

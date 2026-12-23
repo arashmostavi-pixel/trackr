@@ -104,6 +104,14 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
               <input type="hidden" name="back" value={back} />
               <div className="gi-form">
                 {commercial && <label className="field"><span>{say("Renewal", "Reînnoire")}</span><select name="stage" defaultValue={lease.renewalStage ?? "none"}>{STAGES.map((st) => <option key={st.key} value={st.key}>{st[ctx.locale]}</option>)}</select></label>}
+                {commercial && (
+                  <div className="gi-signed">
+                    <label className="field"><span>{say("New end date", "Noua dată de sfârșit")}</span><input type="date" name="newEnd" min={lease.end} /></label>
+                    <label className="field"><span>{say(`New monthly rent (${lease.contractCurrency}), if it changes`, `Chirie lunară nouă (${lease.contractCurrency}), dacă se schimbă`)}</span><input type="text" name="newRent" inputMode="decimal" /></label>
+                    {lease.breakDate && <label className="field"><span>{say("Tenant can break on, empty if given up", "Poate rezilia la, gol dacă a renunțat")}</span><input type="date" name="newBreak" defaultValue={lease.breakDate} /></label>}
+                    <p className="muted small">{say("The lease changes from today. Without a new date it stays on this list as signed.", "Contractul se modifică de azi. Fără o dată nouă, rămâne pe listă ca semnat.")}</p>
+                  </div>
+                )}
                 <label className="field"><span>{say("Look again on", "Revino la")}</span><input type="date" name="followUpOn" min={ds.asOf} defaultValue={x.followUpOn ?? ""} title={say(`For example ${date(inAMonth, ctx.locale)}`, `De exemplu ${date(inAMonth, ctx.locale)}`)} /></label>
                 <label className="field"><span>{say("Who deals with it", "Cine se ocupă")}</span><select name="ownerId" defaultValue={x.ownerId ?? ctx.userId}><option value="">{say("Nobody yet", "Nimeni încă")}</option>{members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
                 <label className="field wide"><span>{tenantId ? say("Note, also kept in the tenant's history", "Notă, păstrată și în istoricul chiriașului") : say("Note", "Notă")}</span><input type="text" name="note" maxLength={2000} defaultValue={x.note ?? ""} placeholder={say("What was said or agreed", "Ce s-a discutat sau stabilit")} /></label>
@@ -195,7 +203,16 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
         </div>
       </div>
 
-      {typeof sp.decided === "string" && <div className="notice ok" role="status">{sp.decided === "1" ? say("Saved.", "Salvat.") : say(`Saved. It comes back on ${date(sp.decided, ctx.locale)}.`, `Salvat. Revine pe ${date(sp.decided, ctx.locale)}.`)}</div>}
+      {typeof sp.error === "string" && <div className="notice err" role="alert">{sp.error}</div>}
+      {typeof sp.dismissed_n === "string" && (
+        <form action={setFindingStatusAction} className="notice ok undo" role="status">
+          <span>{say(sp.dismissed_n === "1" ? "Dismissed. It stays off the list until you bring it back." : `${sp.dismissed_n} items dismissed.`, sp.dismissed_n === "1" ? "Respins. Nu mai apare în listă până îl readuci." : `${sp.dismissed_n} subiecte respinse.`)}</span>
+          {String(sp.undo ?? "").split(",").filter((k) => tracked.get(k)?.status === "dismissed").map((k) => <input key={k} type="hidden" name="entity" value={k} />)}
+          <input type="hidden" name="status" value="open" /><input type="hidden" name="back" value={back} />
+          {typeof sp.undo === "string" && <button className="btn sm" type="submit">{say("Undo", "Anulează")}</button>}
+        </form>
+      )}
+      {typeof sp.decided === "string" && <div className="notice ok" role="status">{sp.decided === "terms" ? say("Saved. The lease has its new terms and the figures follow them.", "Salvat. Contractul are noile condiții, iar cifrele le urmează.") : sp.decided === "1" ? say("Saved.", "Salvat.") : say(`Saved. It comes back on ${date(sp.decided, ctx.locale)}.`, `Salvat. Revine pe ${date(sp.decided, ctx.locale)}.`)}</div>}
       <p className="page-lead">
         {showDismissed
           ? say("Items someone dismissed. Reopen one to put it back on the list.", "Subiecte respinse. Redeschide unul ca să revină în listă.")

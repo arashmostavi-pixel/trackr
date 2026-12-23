@@ -2,12 +2,13 @@
 
 import { schema } from "@trackr/db";
 import { addDays, addMonths, parseCoordinates, today } from "@trackr/domain";
-import { addUnit, amendLease, applyRentRoll, ensureCharges, removeUnit, splitUnit, unitCodeTaken } from "@trackr/importer";
+import { addUnit, applyRentRoll, ensureCharges, removeUnit, splitUnit, unitCodeTaken } from "@trackr/importer";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { assertWrite, inOrg, requireCtx } from "@/lib/context";
 import { fileProblem, photoProblem, storeFile } from "@/lib/files";
+import { recordLeaseTerms } from "@/lib/leasing";
 import { numOf } from "@/lib/parse";
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -128,13 +129,13 @@ export async function changeLeaseAction(formData: FormData) {
   const badRent = !!str(formData, "rent") && rent == null;
   const fail = (m: string) => go(back, { unit: unitId, error: m }, "#unit");
   if (badRent) fail(ctx.locale === "ro" ? "Chiria nu este un număr." : "The rent is not a number.");
-  if (!end && rent == null) fail(ctx.locale === "ro" ? "Introdu o nouă dată de sfârșit, o nouă chirie sau ambele." : "Enter a new end date, a new rent, or both.");
+  // The form always shows the current break: emptied, the tenant gave it up.
+  const breakOn = formData.has("breakOn") ? dateOf(formData, "breakOn") : undefined;
+  const breakWas = str(formData, "breakWas") || null;
+  if (!end && rent == null && (breakOn === undefined || breakOn === breakWas)) fail(ctx.locale === "ro" ? "Introdu o nouă dată de sfârșit, o nouă chirie sau schimbă opțiunea de reziliere." : "Enter a new end date or a new rent, or change the break option.");
   if (rent != null && rent < 0) fail(ctx.locale === "ro" ? "Chiria nu poate fi negativă." : "The rent cannot be negative.");
   await inOrg(ctx, async (tx) => {
-    // Ending before the change date: the change applies from the new end date.
-    await amendLease(tx, { orgId: ctx.orgId, leaseId, from: end && end < from ? end : from, end, rent, asOf: today() });
-    // Rent charges for this month follow the new terms; unpaid automatic charges are refreshed.
-    await ensureCharges(tx, ctx.orgId, today().slice(0, 7));
+    await recordLeaseTerms(tx, { orgId: ctx.orgId, leaseId, from, end, rent, breakOn: breakOn === breakWas ? undefined : breakOn, ro: ctx.locale === "ro" });
   }).catch((e: Error) => fail(e.message));
   revalidatePath("/", "layout");
   go(back, { unit: unitId, saved: "lease" }, "#unit");

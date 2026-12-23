@@ -148,7 +148,7 @@ function SignalRow({ i, profile, locale }: { i: RiskTabIndicator; profile: RiskP
       <td><span className="lab-tip">{i.name[locale]} <Tip text={`${i.rule[locale]} ${i.why[locale]}`} /></span></td>
       <td className="num"><b>{fmt(i.format, profile.values[i.key], locale)}</b></td>
       <td className="muted small">{targetText(i, profile, locale)}</td>
-      <td><Level level={lv} locale={locale} signal={i} /></td>
+      <td>{profile.values[i.key] == null && lv === "good" ? <span className="muted small">{locale === "ro" ? "nu se aplică" : "not applicable"}</span> : <Level level={lv} locale={locale} signal={i} />}</td>
     </tr>
   );
 }

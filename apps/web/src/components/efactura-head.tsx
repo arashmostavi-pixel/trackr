@@ -48,9 +48,9 @@ export function EfacturaNotices({ sp, locale }: { sp: Record<string, string | st
   const v = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : null);
   const ok: string[] = [];
   if (v("saved")) ok.push(say("Saved.", "Salvat."));
-  if (v("prepared")) ok.push(say(`${v("prepared")} draft invoices prepared${v("skipped") && v("skipped") !== "0" ? `; ${v("skipped")} leases skipped` : ""}. Check them, then issue.`, `${v("prepared")} ciorne pregătite${v("skipped") && v("skipped") !== "0" ? `; ${v("skipped")} contracte sărite` : ""}. Verificați-le, apoi emiteți.`));
-  if (v("issued") && v("issued") !== "0") ok.push(say(`${v("issued")} invoices issued. The 5-working-day clock to ANAF has started.`, `${v("issued")} facturi emise. Termenul de 5 zile lucrătoare pentru ANAF a început.`));
-  if (v("sent") && v("sent") !== "0") ok.push(say(`${v("sent")} invoices sent to ANAF. Their status updates within minutes.`, `${v("sent")} facturi trimise la ANAF. Starea se actualizează în câteva minute.`));
+  if (v("prepared")) ok.push(say(`${v("prepared")} draft ${v("prepared") === "1" ? "invoice" : "invoices"} prepared${v("skipped") && v("skipped") !== "0" ? `; ${v("skipped")} ${v("skipped") === "1" ? "lease" : "leases"} skipped` : ""}. Check them, then issue.`, `${v("prepared")} ciorne pregătite${v("skipped") && v("skipped") !== "0" ? `; ${v("skipped")} contracte sărite` : ""}. Verificați-le, apoi emiteți.`));
+  if (v("issued") && v("issued") !== "0") ok.push(say(`${v("issued")} ${v("issued") === "1" ? "invoice" : "invoices"} issued. The 5-working-day clock to ANAF has started.`, `${v("issued") === "1" ? "1 factură emisă" : `${v("issued")} facturi emise`}. Termenul de 5 zile lucrătoare pentru ANAF a început.`));
+  if (v("sent") && v("sent") !== "0") ok.push(say(`${v("sent")} ${v("sent") === "1" ? "invoice" : "invoices"} sent to ANAF. Their status updates within minutes.`, `${v("sent") === "1" ? "1 factură trimisă" : `${v("sent")} facturi trimise`} la ANAF. Starea se actualizează în câteva minute.`));
   if (v("valid")) ok.push(say("ANAF's validator found no errors.", "Validatorul ANAF nu a găsit erori."));
   if (v("refreshed")) {
     const [a, r, f] = (v("refreshed") ?? "0.0.0").split(".");
@@ -68,7 +68,7 @@ export function EfacturaNotices({ sp, locale }: { sp: Record<string, string | st
     <>
       {ok.map((m) => <div key={m} className="notice ok" role="status">{m}</div>)}
       {v("noreach") && <div className="notice" role="note">{say(`The certificate has no SPV rights for: ${v("noreach")}. Add them in SPV or connect with the right certificate.`, `Certificatul nu are drepturi SPV pentru: ${v("noreach")}. Adăugați-le în SPV sau conectați-vă cu certificatul potrivit.`)}</div>}
-      {v("error") && <div className="notice err" role="alert">{v("error")}</div>}
+      {v("error") && <div className="notice err" role="alert">{v("error")}{/^[0-9a-f-]{36}$/i.test(v("failed") ?? "") && <> <Link className="link" href={`/efactura/invoices/${v("failed")}`}>{say("Open this draft", "Deschide ciorna")}</Link></>}</div>}
     </>
   );
 }

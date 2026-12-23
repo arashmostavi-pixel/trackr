@@ -7,6 +7,7 @@ import { ConfirmButton } from "@/components/client-bits";
 import { type Ctx, inOrg } from "@/lib/context";
 import { date, num } from "@/lib/format";
 import { sayer } from "@/lib/i18n";
+import { openBreak } from "@/lib/leasing";
 
 const useLabel = (say: (en: string, ro: string) => string, u: string) =>
   ({ office: say("Office", "Birou"), retail: say("Shop", "Comercial"), industrial: say("Industrial", "Industrial"), apartment: say("Apartment", "Apartament"), parking: say("Parking", "Parcare"), storage: say("Storage", "Depozitare"), other: say("Other", "Altul") })[u] ?? u;
@@ -42,10 +43,11 @@ export async function UnitTools({ ctx, propertyId, unitId, open = false }: { ctx
     const [hist] = (await tx.execute<{ n: number; free_from: string | null }>(sql`
       select count(*)::int as n, (max(to_date) + 1)::text as free_from from lease_unit where unit_id = ${unitId}::uuid and deleted_at is null`)).rows;
     const tenants = (await tx.select({ name: schema.tenant.name }).from(schema.tenant).where(isNull(schema.tenant.deletedAt)).orderBy(schema.tenant.name)).map((t) => t.name);
-    return { u, area, erv, lease, hist, tenants };
+    const breakOn = lease ? await openBreak(tx, lease.id) : null;
+    return { u, area, erv, lease, hist, tenants, breakOn };
   });
   if (!data) return null;
-  const { u, area, erv, lease, hist, tenants } = data;
+  const { u, area, erv, lease, hist, tenants, breakOn } = data;
   const total = area ? Number(area.glaSqm) : null;
   const ids = <><input type="hidden" name="propertyId" value={propertyId} /><input type="hidden" name="unitId" value={unitId} /></>;
   const box = { background: "var(--panel-2)" } as const;
@@ -79,6 +81,8 @@ export async function UnitTools({ ctx, propertyId, unitId, open = false }: { ctx
               <Field label={say("New end date", "Dată nouă de expirare")}><input type="date" name="end" /></Field>
               <Field label={`${say("New monthly rent", "Chirie lunară nouă")} (${lease.currency ?? "EUR"})`}><input type="text" name="rent" inputMode="decimal" placeholder={lease.rent == null ? "" : String(lease.rent)} /></Field>
               <Field label={say("Applies from", "Se aplică de la")}><input type="date" name="from" defaultValue={asOf} /></Field>
+              <Field label={say("Tenant can break on", "Chiriașul poate rezilia la")} hint={say("Clear it if the tenant gave up the break", "Golește dacă chiriașul a renunțat la reziliere")}><input type="date" name="breakOn" defaultValue={breakOn ?? ""} /></Field>
+              <input type="hidden" name="breakWas" value={breakOn ?? ""} />
             </div>
             <p className="muted small">{say("A later end date extends the lease. An earlier one ends it early, and the tenant leaves. The old terms stay in the history.", "O dată mai târzie prelungește contractul. O dată mai devreme îl încheie mai repede, iar chiriașul pleacă. Condițiile vechi rămân în istoric.")}</p>
             <button className="btn primary" type="submit">{say("Change lease", "Modifică contractul")}</button>

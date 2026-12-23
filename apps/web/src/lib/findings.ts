@@ -22,8 +22,8 @@ export function describeFinding(f: Pick<Finding, "ruleKey"> & { evidence: Ev }, 
   switch (f.ruleKey) {
     case "lease_expiring":
       return en
-        ? `${e.isBreak ? "Tenant can break on" : "Ends"} ${date(s(e.endsOn), locale)}, ${num(n(e.areaSqm), locale)} sqm. ${s(e.renewalStage) === "none" ? "Renewal not started" : `Renewal: ${stageWord(e.renewalStage, "en")}`}.`
-        : `${e.isBreak ? "Chiriașul poate rezilia" : "Contractul se încheie"} la ${date(s(e.endsOn), locale)}, ${num(n(e.areaSqm), locale)} mp. ${s(e.renewalStage) === "none" ? "Reînnoirea nu a început" : `Reînnoire: ${stageWord(e.renewalStage, "ro")}`}.`;
+        ? `${e.isBreak ? "Tenant can break on" : "Ends"} ${date(s(e.endsOn), locale)}, ${num(n(e.areaSqm), locale)} sqm. ${s(e.renewalStage) === "none" ? "Renewal not started" : s(e.renewalStage) === "signed" ? "Renewal signed: record the new end date" : `Renewal: ${stageWord(e.renewalStage, "en")}`}.`
+        : `${e.isBreak ? "Chiriașul poate rezilia" : "Contractul se încheie"} la ${date(s(e.endsOn), locale)}, ${num(n(e.areaSqm), locale)} mp. ${s(e.renewalStage) === "none" ? "Reînnoirea nu a început" : s(e.renewalStage) === "signed" ? "Reînnoire semnată: înregistrează noua dată de sfârșit" : `Reînnoire: ${stageWord(e.renewalStage, "ro")}`}.`;
     case "under_rented":
       return en
         ? `Pays ${money(n(e.rentPerSqm), cur, locale, { compact: false, digits: 2 })}/sqm against a market rent of ${money(n(e.ervPerSqm), cur, locale, { compact: false, digits: 2 })}/sqm (${pct(n(e.gapPct), locale, 0)}), on ${num(n(e.areaSqm), locale)} sqm. Can be captured from ${date(s(e.capturableFrom), locale)}.`
@@ -38,7 +38,7 @@ export function describeFinding(f: Pick<Finding, "ruleKey"> & { evidence: Ev }, 
         ? `Owes ${money(n(e.arrears), cur, locale)}; annual rent ${money(n(e.annualRent), cur, locale)}.`
         : `Datorează ${money(n(e.arrears), cur, locale)}; chirie anuală ${money(n(e.annualRent), cur, locale)}.`;
       const b = n(e.unpaidMonths)
-        ? en ? ` Nothing paid for the last ${e.unpaidMonths} months.` : ` Nicio plată în ultimele ${e.unpaidMonths} luni.`
+        ? en ? ` The charges of the last ${e.unpaidMonths} months are all unpaid.` : ` Sumele din ultimele ${e.unpaidMonths} luni sunt toate neplătite.`
         : "";
       const c = slow
         ? en

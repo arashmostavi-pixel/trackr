@@ -6,6 +6,7 @@ import { eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { assertWrite, inOrg, requireCtx } from "@/lib/context";
+import { date, money } from "@/lib/format";
 import { sayer } from "@/lib/i18n";
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -93,9 +94,9 @@ export async function recordAmountAction(formData: FormData) {
     await book(tx, ctx.orgId, rows, paidOn, String(formData.get("reference") ?? "").trim().slice(0, 200) || null);
     return { owed: null };
   });
-  if (res.owed != null) go(formData, "error", say(`That is more than the ${res.owed.toFixed(2)} ${currency} owed. Check the amount.`, `Suma depășește datoria de ${res.owed.toFixed(2)} ${currency}. Verifică suma.`), tenantId);
+  if (res.owed != null) go(formData, "error", say(`That is more than the ${money(res.owed, currency, "en", { compact: false, digits: 2 })} owed. Check the amount.`, `Suma depășește datoria de ${money(res.owed, currency, "ro", { compact: false, digits: 2 })}. Verifică suma.`), tenantId);
   revalidatePath("/", "layout");
-  go(formData, "received", `${amount.toFixed(2)} ${currency}`);
+  go(formData, "received", money(amount, currency, ctx.locale, { compact: false, digits: 2 }));
 }
 
 /** What a late tenant promised: a day and a few words. The words also go into the tenant's history. */
@@ -111,7 +112,7 @@ export async function savePromiseAction(formData: FormData) {
     const [before] = await tx.select({ on: schema.tenant.promisedOn, note: schema.tenant.promiseNote }).from(schema.tenant).where(eq(schema.tenant.id, tenantId));
     await tx.update(schema.tenant).set({ promisedOn, promiseNote: note }).where(eq(schema.tenant.id, tenantId));
     const say = sayer(ctx.locale);
-    const words = [promisedOn && promisedOn !== before?.on ? say(`Promised to pay by ${promisedOn}.`, `A promis plata până la ${promisedOn}.`) : null, note && note !== before?.note ? note : null].filter(Boolean).join(" ");
+    const words = [promisedOn && promisedOn !== before?.on ? say(`Promised to pay by ${date(promisedOn, "en")}.`, `A promis plata până la ${date(promisedOn, "ro")}.`) : null, note && note !== before?.note ? note : null].filter(Boolean).join(" ");
     if (words) await tx.insert(schema.tenantNote).values({ orgId: ctx.orgId, tenantId, body: words, notedOn: today() });
   });
   revalidatePath("/", "layout");

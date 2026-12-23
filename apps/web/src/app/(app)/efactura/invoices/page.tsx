@@ -1,15 +1,17 @@
 import { today } from "@trackr/domain";
 import { workingDaysBetween } from "@trackr/domain/efactura";
 import Link from "next/link";
-import { SelectAll } from "@/components/client-bits";
+import { ConfirmButton, SelectAll } from "@/components/client-bits";
 import { EfacturaHead, EfacturaNotices } from "@/components/efactura-head";
 import { TenantLink } from "@/components/tenant-link";
+import { Pager } from "@/components/pager";
 import { requireCtx } from "@/lib/context";
 import { efacturaState, listInvoices, PAY_LABEL, STATUS_LABEL } from "@/lib/efactura";
 import { date, money } from "@/lib/format";
 import { sayer } from "@/lib/i18n";
 import { cancelDraftAction, issueAction, refreshAction, sendAction } from "../actions";
 
+const PER_PAGE = 50;
 const FILTERS = ["", "draft", "issued", "rejected", "sent", "accepted", "cancelled"] as const;
 
 /** Every invoice Nerva has drafted or issued, with what to do next, selectable in bulk. */
@@ -21,7 +23,10 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const status = FILTERS.find((f) => f && f === sp.status) ?? null;
   const st = await efacturaState(ctx);
   const unpaid = sp.status === "unpaid";
-  const rows = await listInvoices(ctx, { status, unpaid });
+  const found = await listInvoices(ctx, { status, unpaid });
+  const pages = Math.max(1, Math.ceil(found.length / PER_PAGE));
+  const page = Math.min(pages, Math.max(1, Math.trunc(Number(sp.page)) || 1));
+  const rows = found.slice((page - 1) * PER_PAGE, page * PER_PAGE);
   const now = today();
   const connected = !!st.connection?.hasTokens && st.connection.status !== "paused";
   const count = (k: keyof typeof st.issued) => st.issued[k];
@@ -45,6 +50,13 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         ))}
         <Link href="/efactura/invoices?status=unpaid" className={unpaid ? "on" : undefined}>{say("To be paid", "De încasat")}</Link>
       </div>
+      {ctx.canWrite && count("draft") > 0 && (status === "draft" || !status) && !unpaid && (
+        <form action={issueAction} className="bar ef-all noprint">
+          <input type="hidden" name="every" value="drafts" />
+          <ConfirmButton className="btn primary" label={count("draft") === 1 ? say("Issue the draft", "Emite ciorna") : say(`Issue all ${count("draft")} drafts`, `Emite toate cele ${count("draft")} ciorne`)} message={say("Issued invoices get a number and can only be corrected with a storno. Issue them?", "Facturile emise primesc număr și se corectează doar prin storno. Le emiți?")} />
+          <span className="muted small">{say("A draft that fails a check stays a draft and is named here.", "O ciornă care nu trece verificarea rămâne ciornă și apare aici.")}</span>
+        </form>
+      )}
       {rows.length === 0 ? (
         <div className="notice">{say("No invoices here. Prepare a month's invoices from the e-Factura overview.", "Nicio factură aici. Pregătiți facturile unei luni din pagina e-Factura.")} <Link className="link" href="/efactura">{say("Open the overview", "Deschide pagina")}</Link></div>
       ) : (
@@ -71,7 +83,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                       {r.b2c && <span className="muted small"> B2C</span>}
                     </td>
                     <td data-label={say("Tenant", "Chiriaș")}><TenantLink id={r.tenant_id} name={r.tenant} /></td>
-                    <td data-label={say("Company", "Companie")} className="small">{r.entity}</td>
+                    <td data-label={say("Company", "Companie")} data-opt="" className="small">{r.entity}</td>
                     <td data-label={say("Date", "Data")} className="nowrap">{date(r.issue_date, L)}</td>
                     <td data-label={say("Status", "Stare")}>
                       <span className={`badge ${label.tone}`}>{label[L]}</span>
@@ -96,6 +108,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
           )}
         </form>
       )}
+      {pages > 1 && <Pager page={page} pages={pages} locale={L} href={(p) => `/efactura/invoices?${new URLSearchParams({ ...(unpaid ? { status: "unpaid" } : status ? { status } : {}), page: String(p) })}`} />}
     </>
   );
 }

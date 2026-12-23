@@ -228,7 +228,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
               {r.upcoming.length === 0 && <tr><td colSpan={6} className="muted">{say("None.", "Niciunul.")}</td></tr>}
             </tbody>
           </table>
-          {r.upcoming.length > 12 && <p className="muted small">{say(`And ${r.upcoming.length - 12} more; the full list is on the Risks page.`, `Și încă ${r.upcoming.length - 12}; lista completă este pe pagina Riscuri.`)}</p>}
+          {r.upcoming.length > 12 && <p className="muted small">{say(`And ${r.upcoming.length - 12} more; the full list is under To decide.`, `Și încă ${r.upcoming.length - 12}; lista completă este la De decis.`)}</p>}
         </section>
 
         {ds.tracksPayments && (

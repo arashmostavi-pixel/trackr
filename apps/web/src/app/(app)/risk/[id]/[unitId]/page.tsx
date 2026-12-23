@@ -80,7 +80,7 @@ export default async function UnitRiskPage({ params, searchParams }: { params: P
                 <tr><td>{say(`Tenant failing: ${pct(u.outlook.pd, L, 1)} a year x rent lost, less security`, `Chiriaș în dificultate: ${pct(u.outlook.pd, L, 1)} pe an x chiria pierdută, minus garanții`)}</td><td className="num">{money(u.outlook.creditLoss, cur, L, { compact: false })}</td></tr>
                 <tr><td><b>{say("To budget, tenant failing included", "De bugetat, cu tot cu riscul de neplată")}</b></td><td className="num"><b>{money(u.outlook.total, cur, L, { compact: false })}</b></td></tr>
               </tbody></table>
-              <p className="muted small">{say("The figure on the left is about the lease ending only. The assumptions are the organization's, under Risks, Targets and assumptions.", "Cifra din stânga privește doar finalul contractului. Ipotezele sunt ale organizației, în Riscuri, Ținte și ipoteze.")}</p>
+              <p className="muted small">{say("This is about the lease ending only. The assumptions are the organization's, under Risks, Targets and assumptions.", "Aceasta privește doar finalul contractului. Ipotezele sunt ale organizației, în Riscuri, Ținte și ipoteze.")}</p>
             </div>
           )}
         </div>

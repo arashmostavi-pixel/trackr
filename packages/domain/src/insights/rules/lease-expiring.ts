@@ -1,13 +1,16 @@
 import { addMonths } from "../../dates";
 import type { Finding, Rule } from "../types";
 
-/** Agreed renewals leave the list. Talks under way stay off it until three months before the end. */
+/**
+ * Talks under way stay off the list until three months before the end. A signed renewal stays on it
+ * until the new end date is recorded: until then every figure still counts the lease as ending.
+ */
 const TALKS = new Set(["negotiating", "heads_of_terms"]);
 const TALKS_BACK_MONTHS = 3;
 
 export const leaseExpiring: Rule<{ monthsAhead: number }> = {
   key: "lease_expiring",
-  version: 2,
+  version: 3,
   impactClass: "risk",
   title: { en: "Lease ending, renewal not agreed", ro: "Contract care expiră, reînnoire nestabilită" },
   why: {
@@ -23,7 +26,7 @@ export const leaseExpiring: Rule<{ monthsAhead: number }> = {
     const byLease = new Map<string, Finding>();
     for (const l of ds.leases) {
       const until = l.breakDate && l.breakDate < l.end ? l.breakDate : l.end;
-      if (until > horizon || l.renewalStage === "signed" || (TALKS.has(l.renewalStage ?? "") && until > talksHorizon)) continue;
+      if (until > horizon || (TALKS.has(l.renewalStage ?? "") && until > talksHorizon)) continue;
       const f = byLease.get(l.leaseId);
       if (f) {
         f.impactPerYear = (f.impactPerYear ?? 0) + l.contractedRent * 12;

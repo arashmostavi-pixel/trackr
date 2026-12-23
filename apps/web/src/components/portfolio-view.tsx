@@ -208,7 +208,7 @@ export function PortfolioView({ dash, tracksPayments = true, prev, compareLabel,
 
       <h2 id="leasing">{t("overview.occupancy")}</h2>
       <div className="kpis">
-        <Kpi {...base} metricKey="occEconomic" value={k.occEconomic} previous={cmp((x) => x.occEconomic)} />
+        <Kpi {...base} metricKey="occEconomic" value={k.occEconomic} previous={cmp((x) => x.occEconomic)} notes={k.emptyWithoutErv > 0 ? [{ label: locale === "ro" ? "spații libere neincluse, fără chirie de piață" : "empty units left out, no market rent", value: String(k.emptyWithoutErv) }] : undefined} />
         <Kpi {...base} metricKey="vacancyCostMonth" value={k.vacancyCostMonth} previous={cmp((x) => x.vacancyCostMonth)} notes={[{ label: `${k.vacantUnits} / ${k.units}`, value: t("status.vacant").toLowerCase() }]} />
         <Kpi {...base} metricKey="underRented" value={k.underRented} unit={t("label.perYear")} notes={[{ label: METRIC.overRented!.name[locale], value: money(k.overRented, cur, locale) }]} />
         <Kpi {...base} metricKey="waultExpiry" value={k.waultExpiry} previous={cmp((x) => x.waultExpiry)} unit={t("label.years")} />

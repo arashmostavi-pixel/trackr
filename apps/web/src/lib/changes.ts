@@ -32,8 +32,8 @@ export async function changesSince(ctx: Ctx): Promise<{ since: string; first: bo
     pay_n: number; pay_sum: number; late_n: number; late_sum: number; new_leases: number; ended: number; findings: number; loan_sum: number; [k: string]: unknown;
   }>(sql`
     select
-      (select count(*)::int from payment where deleted_at is null and created_at > ${iso}::timestamptz and received_on >= ${day}::date - 35) as pay_n,
-      (select coalesce(sum(app.convert(amount, currency, ${cur}, received_on)), 0)::float8 from payment where deleted_at is null and created_at > ${iso}::timestamptz and received_on >= ${day}::date - 35) as pay_sum,
+      (select count(*)::int from payment where deleted_at is null and created_at > ${iso}::timestamptz and received_on >= ${day}::date) as pay_n,
+      (select coalesce(sum(app.convert(amount, currency, ${cur}, received_on)), 0)::float8 from payment where deleted_at is null and created_at > ${iso}::timestamptz and received_on >= ${day}::date) as pay_sum,
       late.n as late_n, late.total as late_sum,
       (select count(*)::int from lease where deleted_at is null and status = 'active' and created_at > ${iso}::timestamptz and start_date >= ${day}::date - 60) as new_leases,
       (select count(*)::int from lease where deleted_at is null and end_date >= ${day}::date and end_date < ${now}::date) as ended,

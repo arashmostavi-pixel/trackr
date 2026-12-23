@@ -19,6 +19,10 @@ describe("occupancy", () => {
   });
   it("economic: passing / (passing + ERV of vacant) = 2,800 / 4,000 = 70%", () => {
     expect(m.economicOccupancy(units)).toBeCloseTo(0.7, 10);
+    // An empty unit without a market rent is left out; alone, it leaves nothing to work with.
+    const blind = { gla: 50, lettable: true, let: false, passingRentMonth: 0, ervMonth: null };
+    expect(m.economicOccupancy([...units, blind])).toBeCloseTo(0.7, 10);
+    expect(m.economicOccupancy([...units.filter((u) => u.let), blind])).toBeNull();
   });
   it("vacancy cost: ERV of vacant lettable units = 1,200 a month; non-lettable space is ignored", () => {
     expect(m.vacancyCostPerMonth(units)).toBe(1200);

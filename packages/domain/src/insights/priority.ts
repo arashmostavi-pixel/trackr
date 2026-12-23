@@ -48,6 +48,7 @@ export function urgencyOf(f: Finding, asOf: string): UrgencyCall {
           ? { urgency: "soon", reason: { en: "Apartment lease ends within 2 months", ro: "Contract de locuință care se încheie în 2 luni" } }
           : { urgency: "later", reason: { en: "Apartment leases usually renew each year", ro: "Contractele de locuință se reînnoiesc de obicei anual" } };
       const stage = str(e.renewalStage) ?? "none";
+      if (stage === "signed") return { urgency: days <= 90 ? "now" : "soon", reason: { en: "Renewal signed, new end date not recorded yet", ro: "Reînnoire semnată, noua dată de sfârșit neînregistrată" } };
       if (stage === "lost") return { urgency: days <= 180 ? "now" : "soon", reason: { en: "The tenant is leaving: the space needs a new one", ro: "Chiriașul pleacă: spațiul are nevoie de altul" } };
       if (stage !== "none") {
         return days <= 90

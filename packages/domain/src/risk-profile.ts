@@ -640,7 +640,7 @@ export function riskProfile(ds: Dataset, scope?: Set<string>, opts: { refi?: Ref
     const u = unitById.get(l.unitId);
     if (!u || u.ervPerSqm == null) continue;
     ervKnownArea += l.area;
-    overRentedAnnual += Math.max(0, l.passingRent - u.ervPerSqm * u.gla) * 12;
+    overRentedAnnual += Math.max(0, l.contractedRent - u.ervPerSqm * u.gla) * 12;
   }
 
   // ----- asset -----

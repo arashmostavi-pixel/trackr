@@ -47,12 +47,12 @@ export default async function SaleUnitPage({ params, searchParams }: { params: P
       <div className="page-head">
         <div className="grow">
           <h1>{sale.unitLabel} <span className={`badge ${stageClass[sale.stage]}`} style={{ verticalAlign: "middle" }}>{stageLabel(ctx.locale, sale.stage)}</span></h1>
-          <p>{typeName(ctx.locale, sale.unitType)}{sale.rooms ? ` · ${sale.rooms} ${say("rooms", "camere")}` : ""}{area ? ` · ${area} mp` : ""}{sale.floor ? ` · ${say("floor", "etaj")} ${sale.floor}` : ""}</p>
+          <p>{typeName(ctx.locale, sale.unitType)}{sale.rooms ? ` · ${sale.rooms} ${say("rooms", "camere")}` : ""}{area ? ` · ${area} ${say("sqm", "mp")}` : ""}{sale.floor ? ` · ${say("floor", "etaj")} ${sale.floor}` : ""}</p>
         </div>
         <div className="card" style={{ padding: "10px 14px" }}>
           <div className="muted small">{say("Price", "Preț")} {sale.agreedPrice ? say("agreed", "agreat") : say("list", "listă")}</div>
           <div className="big" style={{ fontSize: 22 }}>{exact(price)}</div>
-          <div className="muted small">+ {say("VAT", "TVA")} {vat}% = {exact(price * (1 + vat / 100))}{area ? ` · ${exact(price / area)}/mp` : ""}</div>
+          <div className="muted small">+ {say("VAT", "TVA")} {vat}% = {exact(price * (1 + vat / 100))}{area ? ` · ${exact(price / area)}/${say("sqm", "mp")}` : ""}</div>
         </div>
       </div>
       {typeof sp.error === "string" && <div className="notice err" role="alert">{sp.error}</div>}

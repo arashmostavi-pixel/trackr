@@ -99,7 +99,7 @@ export async function listInvoices(ctx: Pick<Ctx, "orgId" | "userId">, filter: {
         ${filter.status ? sql`and i.status = ${filter.status}` : sql`and i.status <> 'cancelled'`}
         ${filter.month ? sql`and to_char(i.issue_date, 'YYYY-MM') = ${filter.month}` : sql``}
       order by case i.status when 'rejected' then 0 when 'issued' then 1 when 'draft' then 2 when 'sent' then 3 else 4 end, i.issue_date desc, i.number desc nulls first
-      limit 500`);
+      limit 2000`);
     const paid = await invoicePaid(tx, r.rows.map((x) => x.id));
     const rows = r.rows.map((x) => ({ ...x, pay: payState({ kind: x.kind, number: x.number, status: x.status, dueDate: x.due_date, reversed: x.reversed }, paid.get(x.id)) }));
     return filter.unpaid ? rows.filter((x) => x.pay && x.pay !== "paid").sort((a, b) => (a.due_date ?? "9").localeCompare(b.due_date ?? "9")) : rows;

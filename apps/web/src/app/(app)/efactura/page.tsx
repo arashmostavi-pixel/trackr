@@ -89,7 +89,7 @@ export default async function EfacturaPage({ searchParams }: { searchParams: Pro
         <Link className="hl" href="/efactura/invoices?status=issued">
           <div className="hl-lab">{say("Issued, not yet at ANAF", "Emise, netrimise la ANAF")}</div>
           <div className="hl-val">{st.issued.issued}</div>
-          <div className="hl-sub">{due[0]?.deadline ? say(`First deadline ${date(due[0].deadline, L)}`, `Primul termen ${date(due[0].deadline, L)}`) : say("Nothing waiting", "Nimic în așteptare")}</div>
+          <div className="hl-sub">{due[0]?.deadline ? say(`First deadline ${date(due[0].deadline, L)}`, `Primul termen ${date(due[0].deadline, L)}`) : st.issued.issued > 0 ? say("Send them within 5 working days", "Trimite-le în 5 zile lucrătoare") : say("Nothing waiting", "Nimic în așteptare")}</div>
         </Link>
         <Link className="hl" href="/efactura/invoices?status=rejected">
           <div className="hl-lab">{say("Rejected by ANAF", "Respinse de ANAF")}</div>

@@ -37,7 +37,8 @@ export function briefing(dash: Dashboard, prev: Dashboard | null, groups: Findin
 
   // 2. Space and lease length.
   if (k.occPhysical != null) {
-    const dOcc = prev?.portfolio.occPhysical != null ? k.occPhysical - prev.portfolio.occPhysical : null;
+    // A building with no income a year ago was not on the books then: there is nothing to compare.
+    const dOcc = prev?.portfolio.occPhysical != null && prev.portfolio.noiTtm !== 0 ? k.occPhysical - prev.portfolio.occPhysical : null;
     const next12 = dash.expiryProfile[0]?.breakPct ?? null;
     const s: Seg[] = [{ t: pct(k.occPhysical, locale, 1), b: true }, { t: ro ? " din suprafață este închiriată" : " of the space is let" }];
     if (dOcc != null && Math.abs(dOcc) >= 0.0005) s.push({ t: ro ? ` (${dOcc > 0 ? "+" : ""}${num(dOcc * 100, locale, 1)} pp)` : ` (${dOcc > 0 ? "+" : ""}${num(dOcc * 100, locale, 1)} pts)`, tone: dOcc > 0 ? "good" : "bad" });
