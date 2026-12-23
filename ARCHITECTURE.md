@@ -103,10 +103,17 @@ modelled in the design but not enforced yet: every member sees the whole organiz
   the default rather than breaking the rule.
 - Findings are persisted with a stable key (rule + entity), so each has a status and a history, and
   a dismissed finding stays dismissed. Opportunities and risks are ranked separately and never summed.
-- The to-do list (`packages/domain/src/insights/priority.ts`) bundles findings by rule and
-  property and gives each bundle a deadline band from fixed thresholds (METRICS.md, "To-do
-  list"). The overview, the property pages, the Recommendations page, the monthly report and
-  Ask Nerva all use the same groups, so they always agree on what is urgent.
+- The list of decisions (`packages/domain/src/insights/priority.ts`, page `/insights`, titled "To
+  decide") bundles findings by rule, property and deadline band, from fixed thresholds (METRICS.md,
+  "To-do list"). It is the only such list: `rules/from-plan.ts` brings in loans, hedges, insurance,
+  surveys, energy classes, weak tenants and old debt from the risk plan. The overview, the property
+  pages, the monthly report and Ask Nerva use the same groups. Money a year and money owed are
+  added up separately.
+- A decision is recorded on the finding: owner, note and a day to look again (`follow_up_on`).
+  Until that day it waits in its own section, then comes back by itself.
+- A signed renewal stays on the list until the lease has its new end date, because every figure
+  still counts the lease as ending. `recordLeaseTerms` (apps/web/src/lib/leasing.ts) writes the new
+  end date, rent and break option from the list or from the unit page, and resets the stage.
 
 ## Briefing, data checks and the monthly report
 
@@ -115,7 +122,7 @@ modelled in the design but not enforced yet: every member sees the whole organiz
 - Data checks (`packages/domain/src/data-checks.ts`) are pure functions on the dataset.
 - The monthly report (`packages/domain/src/report.ts`, page `/reports`) covers the last full month
   before its date and reuses the dashboard functions. It prints on A4 portrait through a named
-  CSS page, with page numbers, one section per page.
+  CSS page, with page numbers.
 
 ## Import and the connector layer
 
@@ -167,6 +174,28 @@ set aside:
 - The price list import is keyed on the unit name within the project; a re-import without a status
   column keeps each unit's stage. Personal ID numbers in buyer names are removed.
 
+## Saving, and being told about it
+
+- An action ends in a redirect with its result in the address, and the page shows a `.notice`.
+  `components/feedback.tsx` repeats that notice in the corner when it is off screen, and puts back
+  what was typed when a form is refused.
+- "In the last days" on the overview (`lib/changes.ts`) compares with the last visit, kept in the
+  `trackr_visit` cookie of that browser.
+
+## Charges, invoices and due dates
+
+- `ensureCharges` creates a month's rent and service charges, part months by the day.
+  `missingCharges` says what it would create, without writing. The Invoices and Month-end pages use both.
+- A charge is due on the lease's day until an invoice for it is issued. Issuing writes the invoice's
+  due date on the charge and keeps the lease's own in `charge.lease_due_date`; a storno puts it back.
+  A draft changes nothing.
+- For a past date, `loader.ts` takes the due date from the invoices issued by that date, so issuing
+  or reversing an invoice later does not change an earlier report. A payment or cost recorded later
+  with an earlier date does change it: months are not locked.
+- `/month-end` counts what is left for one month. An invoice belongs to the month of its charges.
+- Payments recorded by hand can be undone on the tenant's page; matched ones in Bank.
+- `/costs` records supplier costs with their file and warns about a repeated invoice number.
+
 ## Editing in the app
 
 - A new property value is a new `valuation` row dated as entered, so past yields and LTV keep the
@@ -200,7 +229,7 @@ set aside:
 - Reminder rules are pure (`packages/domain/src/reminders.ts`): each open charge has at most one
   reminder per step (before, on the day, each overdue step). A missed step is sent late, but only
   the latest; charges more than 30 days past the last step get no more automatic emails. One email
-  per tenant and step.
+  a day per tenant; an overdue one lists everything late.
 - `tenant_message.reminder_keys` records "<charge>:<step>" for each automatic email, so a step is
   never sent twice, even after a restart. Every email is stored as sent, with its text.
 - Sending (`packages/domain/src/jobs/reminders.ts`, imported as `@trackr/domain/mail`) uses
@@ -268,7 +297,7 @@ The panel (`apps/web/src/components/coach.tsx`) follows NN/g's guidelines for AI
 `packages/domain/src/risk-profile.ts` turns a Dataset into a risk profile for any set of properties: the portfolio, one property, and a separate function for one unit. It is pure like the rest of the domain package and reuses `computeKpis`, `pnl` and the loan schedules, so a figure on the Risks tab agrees with the same figure elsewhere.
 
 - Signals are listed once in `RISK_TAB_INDICATORS`, each with its family, format, kind (lender limit or owner target), default levels and the rule text shown in the tooltip and in METRICS.md. A target has no red level. The organization's own targets, leasing assumptions, default rates and lead times are stored as JSON in `organization.risk_settings` and merged with the defaults by `mergeRiskSettings` (`risk-settings.ts`); only values that differ from the defaults are stored.
-- `leaseOutlooks` gives each lease its chance of staying (default by type of space, replaced by the recorded renewal stage) and its expected cost over 12 months. `actionPlan` turns leases, loans, covenants, hedges, insurance, seismic and energy classes, weak tenants, late rent, long vacancies and missing data into dated items with a next step and money. `GET /api/export/risk` writes the same as a workbook. Seismic, energy and insurance levels add rules that are not a single threshold; they sit next to the threshold levels in `riskProfile`.
+- `leaseOutlooks` gives each lease its chance of staying (default by type of space, replaced by the recorded renewal stage) and its expected cost over 12 months. `actionPlan` turns leases, loans, covenants, hedges, insurance, seismic and energy classes, weak tenants, late rent, long vacancies and missing data into dated items with a next step and money; the page itself points to the one list of decisions. `GET /api/export/risk` writes the same as a workbook. Seismic, energy and insurance levels add rules that are not a single threshold; they sit next to the threshold levels in `riskProfile`.
 - Not applicable is fine, missing is "no data": a property without debt is fine on debt signals; residential leases are left out of lease-term signals.
 - Loans are measured on their own security pool. The refinancing test and the stress test run loan by loan and are then added up.
 - Refinancing assumptions and the stress scenario live in the page address (`lib/risk-params.ts`), so a scenario can be bookmarked or sent.
@@ -329,7 +358,10 @@ Deliberate cuts and unfinished edges, in rough order of importance.
 | Hosting | Nothing is deployed. `render.yaml` and DEPLOY.md describe a Frankfurt deployment that has not been run yet |
 | User management | Members are added with an initial password, not by email invitation. A forgotten password is reset by the operator's command, not by email. One organization per bootstrap; no self-service sign-up. No SSO configured |
 | Import templates | No import for payments yet: they are recorded on the Collections page. Expenses import as accounting exports, not from e-Factura |
-| Payments | Recorded by hand on the Collections page (paid in full) or by matching bank statement lines. Statements are uploaded as files; no PSD2 connection yet. Outgoing payments are listed but not matched to expenses |
+| Payments | An amount above what a tenant owes in that currency is refused: there is no credit balance yet. A payment in RON for rent in EUR has to come through Bank or be converted by hand |
+| Closing a month | Nothing is locked: a payment, cost or lease change dated in a past month changes that month's report |
+| Lease page | A lease has no page of its own; its terms are on the unit and the tenant |
+| Bank pack | The report covers the portfolio; there is no pack for one loan |
 | Development | No payment schedule per buyer (instalments): collected is one amount per unit. Construction budget and stages are edited under Data |
 | Files | Stored in the database; fine for contracts, but a large archive should move to EU object storage |
 | Background jobs | One command to schedule daily (`pnpm jobs:nightly`), not a queue. Imports run in the request |

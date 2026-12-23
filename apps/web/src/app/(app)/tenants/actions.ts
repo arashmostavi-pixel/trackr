@@ -118,3 +118,29 @@ export async function sendStatementAction(formData: FormData) {
   if (r.status === "failed") fail(tenantId, `The mail server refused the message: ${r.error ?? "unknown error"}`, "messages");
   redirect(`/tenants/${tenantId}?sent=1#messages`);
 }
+
+export async function removeNoteAction(formData: FormData) {
+  const ctx = await requireCtx();
+  assertWrite(ctx);
+  const tenantId = idOf(formData, "tenantId");
+  const noteId = idOf(formData, "noteId");
+  await inOrg(ctx, (tx) => tx.update(schema.tenantNote).set({ deletedAt: new Date() }).where(and(eq(schema.tenantNote.id, noteId), eq(schema.tenantNote.tenantId, tenantId), isNull(schema.tenantNote.deletedAt))));
+  revalidatePath("/", "layout");
+  redirect(`/tenants/${tenantId}?unnoted=1#history`);
+}
+
+/** Takes back a payment recorded by hand. One matched from the bank is undone in Bank, where its statement line is. */
+export async function undoPaymentAction(formData: FormData) {
+  const ctx = await requireCtx();
+  assertWrite(ctx);
+  const tenantId = idOf(formData, "tenantId");
+  const paymentId = idOf(formData, "paymentId");
+  await inOrg(ctx, async (tx) => {
+    const p = schema.payment;
+    const [gone] = await tx.update(p).set({ deletedAt: new Date() })
+      .where(and(eq(p.id, paymentId), eq(p.tenantId, tenantId), eq(p.source, "manual"), isNull(p.bankTransactionId), isNull(p.deletedAt))).returning({ id: p.id });
+    if (gone) await tx.update(schema.paymentAllocation).set({ deletedAt: new Date() }).where(and(eq(schema.paymentAllocation.paymentId, gone.id), isNull(schema.paymentAllocation.deletedAt)));
+  });
+  revalidatePath("/", "layout");
+  redirect(`/tenants/${tenantId}?undone=1#account`);
+}

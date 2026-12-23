@@ -91,7 +91,7 @@ export interface TenantProfile {
     stage: string | null; security: number; security_currency: string | null; payment_terms_days: number;
   }[];
   charges: { id: string; type: string; period: string; due: string; gross: number; paid: number; currency: string; status: string }[];
-  payments: { id: string; received_on: string; amount: number; currency: string; reference: string | null }[];
+  payments: { id: string; received_on: string; amount: number; currency: string; reference: string | null; by_hand: boolean }[];
   messages: { id: string; kind: string; to_email: string; subject: string; status: string; error: string | null; sent_at: string; sent_via: string; amount: number | null; currency: string | null }[];
   notes: { id: string; noted_on: string; body: string; created_by: string | null }[];
   events: { at: string; kind: string; text: string; ref: string | null; amount?: number; currency?: string }[];
@@ -159,7 +159,7 @@ export async function tenantProfile(ctx: Pick<Ctx, "orgId" | "userId">, id: stri
           and c.period_from >= (${now}::date - interval '24 months')
         order by c.due_date desc, c.type limit 400`),
       () => tx.execute<Row<TenantProfile["payments"][number]>>(sql`
-        select id, received_on::text, amount::float8, currency, reference from payment
+        select id, received_on::text, amount::float8, currency, reference, (source = 'manual' and bank_transaction_id is null) as by_hand from payment
         where tenant_id = ${id}::uuid and deleted_at is null order by received_on desc limit 200`),
       () => tx.execute<Row<TenantProfile["messages"][number]>>(sql`
         select id, kind, to_email, subject, status, error, sent_at::text, sent_via, amount::float8, currency from tenant_message

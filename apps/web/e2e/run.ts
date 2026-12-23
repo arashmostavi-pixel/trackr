@@ -445,6 +445,18 @@ async function main() {
     await again.locator('form:has(input[name="promisedOn"]) input[name="note"]').fill("E2E promise");
     await again.locator('form:has(input[name="promisedOn"]) button:has-text("Save")').click();
     await page.waitForURL(/promise=1/);
+    page.once("dialog", (d) => void d.accept());
+    const debtorPage = `${BASE}/tenants/${debtorId!.slice(2)}`;
+    await page.goto(debtorPage);
+    await page.locator("tr", { hasText: "€100.50" }).locator("button:has-text('Undo')").click();
+    await page.waitForURL(/undone=1/);
+    assert.equal(await page.locator("#account tr", { hasText: "€100.50" }).count(), 0, "the payment is gone");
+    page.once("dialog", (d) => void d.accept());
+    await page.locator(".timeline li", { hasText: "E2E promise" }).locator("button:has-text('Delete')").click();
+    await page.waitForURL(/unnoted=1/);
+    assert.equal(await page.locator(".timeline li", { hasText: "E2E promise" }).count(), 0, "the note is gone");
+    step("a payment recorded by mistake and a note can be taken back");
+    await page.goto(`${BASE}/collections?open=${debtorId!.slice(2)}`);
     assert.match(await page.locator(`#${debtorId} summary`).innerText(), /Promised for/, "the promise shows on the line");
     await page.locator(`#${debtorId} input[name="chargeId"]`).nth(0).check();
     await page.locator(`#${debtorId} button:has-text('Record ticked as paid')`).click();

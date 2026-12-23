@@ -707,7 +707,7 @@ mark, .hl {
 .msg-list li { padding: 9px 0; border-top: 1px solid var(--line-2); display: grid; gap: 2px; }
 .msg-list li:first-child { border-top: 0; }
 .timeline { list-style: none; margin: 0; padding: 0; }
-.timeline li { display: grid; grid-template-columns: 110px 190px minmax(0, 1fr); gap: 12px; padding: 7px 0; border-top: 1px solid var(--line-2); }
+.timeline li { display: grid; grid-template-columns: 110px 190px minmax(0, 1fr) auto; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line-2); }
 .timeline li:first-child { border-top: 0; }
 .tl-date { color: var(--ink-3); }
 .tl-kind { font-weight: 500; }
@@ -1460,3 +1460,5 @@ table.heat th[scope="row"], table.heat td { vertical-align: middle; }
   table.cost-list td { grid-column: 1 / -1; min-width: 0; }
   .more-figures .btn { white-space: normal; height: auto; padding-block: 8px; }
 }
+.timeline .tl-x { margin-left: auto; }
+button.link { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-size: 12px; }

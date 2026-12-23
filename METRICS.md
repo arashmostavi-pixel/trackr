@@ -27,9 +27,9 @@ The same text is shown in the tooltip next to every figure, in English and Roman
 | Net yield | % | (Passing rent - non-recoverable operating expenses of the last 12 months) / value. |
 | Yield on cost | % | NOI of the last 12 months / (acquisition cost + capitalised CAPEX). |
 | Physical occupancy | % | Let GLA / lettable GLA. A unit is let from lease start to lease end, including rent-free. |
-| Economic occupancy | % | Passing rent / (passing rent + ERV of vacant units). |
+| Economic occupancy | % | Passing rent / (passing rent + ERV of vacant units). Empty units without a market rent are left out. |
 | Vacancy cost per month | currency | ERV per sqm per month x GLA, summed over vacant lettable units. |
-| Under-rented | currency | Sum over let units of (ERV - passing rent) where ERV is higher. Annual. |
+| Under-rented | currency | Sum over let units of (ERV - agreed rent) where ERV is higher. Annual. Rent-free months count at the agreed rent. |
 | Over-rented | currency | Sum over let units of (passing rent - ERV) where passing rent is higher. Annual. |
 | WAULT to expiry | years | Sum of (contracted rent x years to lease end) / sum of contracted rent. Expired leases count 0. |
 | WAULT to break | years | As WAULT to expiry, using the earlier of lease end and the first tenant break date. |
@@ -54,7 +54,7 @@ Each rule is one file in `packages/domain/src/insights/rules`. Thresholds are pe
 
 | Rule | Class | Thresholds (default) | Why it matters |
 | --- | --- | --- | --- |
-| Lease ending, no renewal action | risk | Months ahead: 12 | Rent that ends without a renewal or a new tenant in place turns into vacancy and re-letting cost. |
+| Lease ending, renewal not agreed | risk | Months ahead: 12 | Rent that ends without a renewal or a new tenant in place turns into vacancy and re-letting cost. |
 | Unit let below market rent | opportunity | Below ERV by more than (%): 15 | The gap to market rent is income the property can earn at the next break, expiry or renegotiation. |
 | Long-vacant unit | opportunity | Vacant for more than (days): 180 | Every month a unit stays empty costs its market rent, plus service charges the owner cannot recover. |
 | Tenant paying later or not at all | risk | Days slower than before: 10; Unpaid months in a row: 2 | Later payments are the first sign of a default. Acting early protects the deposit and the rent. |
@@ -62,6 +62,13 @@ Each rule is one file in `packages/domain/src/insights/rules`. Thresholds are pe
 | Operating costs above peers | opportunity | Above peer median by more than (%): 20; Minimum properties of the same type: 3 | Costs per sqm well above similar buildings usually point to a contract to retender or consumption to fix. |
 | Service charges under-recovered | opportunity | Recovery below (%): 90 | Recoverable costs that are not billed on to tenants come straight out of NOI. |
 | Loan covenant headroom is thin | risk | Headroom below (%): 15 | A breach can let the bank hold back cash, raise the margin or ask for early repayment. Acting before the test date costs less. |
+| Loan ending, refinancing to arrange | risk |  | Lenders usually need six to twelve months. Starting early leaves time to compare offers and to raise equity if the new loan is smaller. |
+| Interest rate not covered | risk |  | Floating interest without a cap or swap moves with the market, and interest cover moves with it. |
+| Building insurance ending | risk |  | Loan agreements require cover at all times, and a loss without it falls on the owner. |
+| Seismic survey | risk |  | Lenders, insurers and buyers ask for the seismic class of older buildings. |
+| Low energy class | risk |  | The least efficient buildings are the first that EU rules ask to improve. |
+| Large tenant with a weak credit grade | risk |  | If a tenant with a large share of the rent fails, several months of income go with it. |
+| Rent more than 90 days late | risk |  | The older a debt, the less of it is recovered. |
 
 ## Heatmaps
 

@@ -2,6 +2,7 @@ import { today } from "@trackr/domain";
 import { companyWarnings, isValidCui } from "@trackr/domain/efactura";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ConfirmButton } from "@/components/client-bits";
 import { gradeLabel, STAGES } from "@/components/risk-view";
 import { inOrg, requireCtx } from "@/lib/context";
 import { readReminderSettings } from "@trackr/domain/mail";
@@ -10,7 +11,7 @@ import { sayer, sectorLabel } from "@/lib/i18n";
 import { leaseNumber } from "@/lib/leasing";
 import { tenantProfile } from "@/lib/tenants";
 import { checkTenantAction } from "../../efactura/actions";
-import { addNoteAction, removeContactAction, saveContactAction, saveTenantAction } from "../actions";
+import { addNoteAction, removeContactAction, removeNoteAction, saveContactAction, saveTenantAction, undoPaymentAction } from "../actions";
 import { ReminderPanel } from "./reminders";
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -55,7 +56,13 @@ export default async function TenantPage({ params, searchParams }: { params: Pro
         <li key={`${e.kind}-${e.ref ?? i}-${i}`} className={`tl-${e.kind}`}>
           <span className="tl-date nowrap">{date(e.at, L)}</span>
           <span className="tl-kind">{EVENT[e.kind] ?? e.kind}{e.kind === "grade" ? ` ${gradeLabel(Number(e.text), L)}` : ""}</span>
-          <span className="tl-text">{e.kind === "payment" ? <>{money(e.amount ?? 0, e.currency ?? cur, L, { compact: false })}{e.text ? <span className="muted">, {e.text}</span> : null}</> : e.kind === "grade" ? "" : e.kind === "lease_extended" ? `${e.text.split("|")[0]}, ${say("now to", "acum până la")} ${date(e.text.split("|")[1], L)}` : e.text}</span>
+          <span className="tl-text">{e.kind === "payment" ? <>{money(e.amount ?? 0, e.currency ?? cur, L, { compact: false, digits: 2 })}{e.text ? <span className="muted">, {e.text}</span> : null}</> : e.kind === "grade" ? "" : e.kind === "lease_extended" ? `${e.text.split("|")[0]}, ${say("now to", "acum până la")} ${date(e.text.split("|")[1], L)}` : e.text}</span>
+          {can && e.kind === "note" && e.ref && (
+            <form action={removeNoteAction} className="tl-x noprint">
+              <input type="hidden" name="tenantId" value={t.id} /><input type="hidden" name="noteId" value={e.ref} />
+              <ConfirmButton className="link small" label={say("Delete", "Șterge")} message={say("Delete this note?", "Ștergi această notă?")} />
+            </form>
+          )}
         </li>
       ))}
     </ol>
@@ -76,6 +83,8 @@ export default async function TenantPage({ params, searchParams }: { params: Pro
       {sp.saved && <div className="notice ok" role="status">{say("Details saved.", "Detaliile au fost salvate.")}</div>}
       {sp.contact && <div className="notice ok" role="status">{say("Contact saved.", "Contactul a fost salvat.")}</div>}
       {sp.removed && <div className="notice ok" role="status">{say("Contact removed.", "Contactul a fost șters.")}</div>}
+      {sp.undone && <div className="notice ok" role="status">{say("Payment removed. The charges it settled are unpaid again.", "Plata a fost ștearsă. Sumele stinse de ea sunt din nou neplătite.")}</div>}
+      {sp.unnoted && <div className="notice ok" role="status">{say("Note deleted.", "Nota a fost ștearsă.")}</div>}
       {sp.noted && <div className="notice ok" role="status">{say("Note added to the history.", "Nota a fost adăugată în istoric.")}</div>}
       {sp.sent && <div className="notice ok" role="status">{say("Reminder sent.", "Notificarea a fost trimisă.")}</div>}
       {err && <div className="notice err" role="alert">{err}</div>}
@@ -192,8 +201,8 @@ export default async function TenantPage({ params, searchParams }: { params: Pro
                         <td className="nowrap">{monthLabel(c.period, L)}</td>
                         <td>{CHARGE[c.type] ?? c.type}{c.status === "cancelled" && <span className="muted small"> {say("cancelled", "anulată")}</span>}</td>
                         <td className="nowrap">{date(c.due, L)}</td>
-                        <td className="num">{money(c.gross, c.currency, L, { compact: false })}</td>
-                        <td className="num">{left > 0.005 ? <span className={c.due < now ? "neg" : ""}>{money(left, c.currency, L, { compact: false })}</span> : "–"}</td>
+                        <td className="num">{money(c.gross, c.currency, L, { compact: false, digits: 2 })}</td>
+                        <td className="num">{left > 0.005 ? <span className={c.due < now ? "neg" : ""}>{money(left, c.currency, L, { compact: false, digits: 2 })}</span> : "–"}</td>
                       </tr>
                     );
                   })}
@@ -207,10 +216,13 @@ export default async function TenantPage({ params, searchParams }: { params: Pro
             <h3 className="sub-h">{say("Payments", "Plăți")}</h3>
             {p.payments.length === 0 ? <p className="muted">{say("No payments recorded.", "Nicio plată înregistrată.")}</p> : (
               <table className="tbl">
-                <thead><tr><th>{say("Received", "Primită")}</th><th className="num">{say("Amount", "Sumă")}</th><th>{say("Reference", "Referință")}</th></tr></thead>
+                <thead><tr><th>{say("Received", "Primită")}</th><th className="num">{say("Amount", "Sumă")}</th><th>{say("Reference", "Referință")}</th>{can && <th />}</tr></thead>
                 <tbody>
                   {p.payments.slice(0, 12).map((x) => (
-                    <tr key={x.id}><td className="nowrap">{date(x.received_on, L)}</td><td className="num">{money(x.amount, x.currency, L, { compact: false })}</td><td className="small">{x.reference ?? "–"}</td></tr>
+                    <tr key={x.id}><td className="nowrap">{date(x.received_on, L)}</td><td className="num">{money(x.amount, x.currency, L, { compact: false, digits: 2 })}</td><td className="small">{x.reference ?? "–"}</td>{can && <td className="num">{x.by_hand && (
+                      <form action={undoPaymentAction}><input type="hidden" name="tenantId" value={t.id} /><input type="hidden" name="paymentId" value={x.id} />
+                        <ConfirmButton className="link small" label={say("Undo", "Anulează")} message={say("Remove this payment? The charges it settled become unpaid again.", "Ștergi această plată? Sumele pe care le-a stins devin din nou neplătite.")} />
+                      </form>)}</td>}</tr>
                   ))}
                 </tbody>
               </table>
