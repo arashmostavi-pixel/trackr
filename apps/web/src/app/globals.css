@@ -211,7 +211,7 @@ h1, .page-title, .coach-hello h2 { font-family: var(--display); }
 
 /* ---------- controls ---------- */
 input, select, button, textarea { font: inherit; color: inherit; }
-input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="date"], input[type="month"], input[type="file"], select, textarea {
+input[type="text"], input:not([type]), input[type="email"], input[type="password"], input[type="number"], input[type="date"], input[type="month"], input[type="file"], select, textarea {
   border: 1px solid var(--line-3); border-radius: var(--radius); padding: 5px 9px; background: var(--field); min-height: 32px; font-size: 13px;
 }
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
@@ -1464,3 +1464,12 @@ table.heat th[scope="row"], table.heat td { vertical-align: middle; }
 button.link { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-size: 12px; }
 @media (max-width: 720px) { table.ef-list td.by { grid-column: 1 / -1; } }
 @media print { .rep-sec .rep-t:not(.wide):has(.urg) { break-inside: avoid; } }
+
+.rep-lock { max-width: 1060px; margin: 0 auto 14px; display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 12px 16px; }
+.rep-lock > div { min-width: 0; flex: 1; }
+.rep-lock p { margin: 2px 0 0; color: var(--ink-2); font-size: 13px; }
+.rep-lock .tbl { margin: 8px 0 4px; }
+@media (max-width: 720px) { .rep-lock { flex-wrap: wrap; } }
+
+.rep-t.pack td.num + td:not(.num), .rep-t.pack th.num + th:not(.num) { padding-left: 22px; }
+@media print { .rep-t tfoot { display: table-row-group; } }

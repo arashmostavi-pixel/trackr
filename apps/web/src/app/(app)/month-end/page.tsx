@@ -4,11 +4,13 @@ import { missingCharges } from "@trackr/importer";
 import { sql } from "drizzle-orm";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AutoSelect } from "@/components/client-bits";
+import { AutoSelect, ConfirmButton } from "@/components/client-bits";
 import { readInbox } from "@/lib/bank";
+import { closedMonths } from "@/lib/closing";
 import { inOrg, requireCtx } from "@/lib/context";
-import { money, monthName } from "@/lib/format";
+import { date, money, monthName } from "@/lib/format";
 import { sayer } from "@/lib/i18n";
+import { closeMonthAction } from "../reports/actions";
 import { prepareChargesAction } from "../efactura/actions";
 
 /**
@@ -51,17 +53,18 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
              (select count(*)::int from einvoice_received where deleted_at is null and status = 'new') as new_bills,
              exists(select 1 from einvoice where deleted_at is null) as invoicing`)).rows;
     const inbox = await readInbox(tx, ctx.orgId, L);
-    return { missing, uninvoiced, c: c!, inbox };
+    return { missing, uninvoiced, c: c!, inbox, shut: (await closedMonths(tx)).get(month) ?? null };
   });
   const open = d.inbox.items.filter((i) => i.group === "ready" || i.group === "look" || i.group === "ask").length;
   const leases = new Set(d.uninvoiced.map((x) => x.leaseId)).size;
   const M = (v: number, cur = ctx.currency) => money(v, cur, L, { compact: false });
 
+  const left = () => (d.shut ? 0 : steps.filter((s) => !s.done && s.key !== "report").length);
   type Step = { key: string; done: boolean; title: string; text: string; act: React.ReactNode };
   const steps: Step[] = [
     {
       key: "charges", done: d.missing.charges === 0 && d.c.charges > 0, title: say("Rent and service charges", "Chirii și servicii"),
-      text: d.missing.charges > 0 ? say(`${d.missing.charges} charges from ${d.missing.leases} leases are not prepared yet: ${d.missing.totals.map((t) => M(t.amount, t.currency)).join(" + ")} with VAT.`, `${d.missing.charges} sume din ${d.missing.leases} contracte nu sunt pregătite încă: ${d.missing.totals.map((t) => M(t.amount, t.currency)).join(" + ")} cu TVA.`)
+      text: d.missing.charges > 0 ? say(`${d.missing.charges} charges from ${d.missing.leases} ${d.missing.leases === 1 ? "lease" : "leases"} are not prepared yet: ${d.missing.totals.map((t) => M(t.amount, t.currency)).join(" + ")} with VAT.`, `${d.missing.charges} sume din ${d.missing.leases} ${d.missing.leases === 1 ? "contract" : "contracte"} nu sunt pregătite încă: ${d.missing.totals.map((t) => M(t.amount, t.currency)).join(" + ")} cu TVA.`)
         : d.c.charges > 0 ? say(`${d.c.charges} charges for ${name}. No active lease is missing one.`, `${d.c.charges} sume pentru ${name}. Niciun contract activ nu lipsește.`) : say(`No lease calls for a charge in ${name}.`, `Niciun contract nu cere o sumă în ${name}.`),
       act: d.missing.charges > 0 ? <form action={prepareChargesAction}><input type="hidden" name="month" value={month} /><input type="hidden" name="back" value="/month-end" /><button className="btn primary" type="submit">{say("Prepare charges", "Pregătește sumele")}</button></form> : <Link className="btn" href="/collections?show=all">{say("See unpaid", "Vezi neplătitele")}</Link>,
     },
@@ -85,23 +88,24 @@ export default async function MonthEndPage({ searchParams }: { searchParams: Pro
       text: [d.c.new_bills > 0 && say(`${d.c.new_bills} supplier invoices to book`, `${d.c.new_bills} facturi de la furnizori de înregistrat`), d.c.no_costs > 0 && say(`${d.c.no_costs} ${d.c.no_costs === 1 ? "property has" : "properties have"} no cost for ${name}`, `${d.c.no_costs} ${d.c.no_costs === 1 ? "proprietate nu are" : "proprietăți nu au"} costuri pentru ${name}`)].filter(Boolean).join(", ") || say(`${d.c.costs} ${d.c.costs === 1 ? "cost" : "costs"} recorded; every property has at least one.`, `${d.c.costs} costuri înregistrate; fiecare proprietate are cel puțin unul.`),
       act: <><Link className="btn" href={`/costs?month=${month}`}>{say("See costs", "Vezi costurile")}</Link><Link className="btn" href="/costs/new">{say("Record a cost", "Înregistrează un cost")}</Link></>,
     },
-    {
-      key: "report", done: false, title: say("Monthly report", "Raportul lunar"),
-      text: monthEnd(first) < now ? say(`The report for ${name} is ready to read and print.`, `Raportul pentru ${name} poate fi citit și tipărit.`) : say(`Available after ${name} ends.`, `Disponibil după încheierea lunii ${name}.`),
-      act: monthEnd(first) < now ? <Link className="btn" href={`/reports?month=${month}`}>{say("Open report", "Deschide raportul")}</Link> : null,
-    },
   ];
-  const left = steps.filter((s) => !s.done && s.key !== "report").length;
+  steps.push({
+      key: "report", done: !!d.shut, title: d.shut ? say("Month closed", "Lună închisă") : say("Report and closing", "Raport și închidere"),
+      text: d.shut ? say(`Closed on ${date(d.shut.closedAt.toISOString(), L)}${d.shut.closedBy ? ` by ${d.shut.closedBy}` : ""}. The report keeps its figures.`, `Închisă la ${date(d.shut.closedAt.toISOString(), L)}${d.shut.closedBy ? ` de ${d.shut.closedBy}` : ""}. Raportul își păstrează cifrele.`) : monthEnd(first) < now ? say(`The report for ${name} is ready. Close the month and later entries no longer change it.`, `Raportul pentru ${name} este gata. Închide luna, iar ce se înregistrează ulterior nu îl mai schimbă.`) : say(`Available after ${name} ends.`, `Disponibil după încheierea lunii ${name}.`),
+      act: monthEnd(first) < now ? <><Link className="btn" href={`/reports?month=${month}`}>{say("Open report", "Deschide raportul")}</Link>{!d.shut && <form action={closeMonthAction}><input type="hidden" name="month" value={month} /><input type="hidden" name="back" value="/month-end" />{left() > 0 ? <ConfirmButton className="btn" label={say("Close month", "Închide luna")} message={say(`${left()} of 5 steps are still open. Close the month anyway?`, `${left()} din 5 pași sunt încă deschiși. Închizi luna oricum?`)} /> : <button className="btn primary" type="submit">{say("Close month", "Închide luna")}</button>}</form>}</> : null,
+    });
   const months = Array.from({ length: 13 }, (_, i) => addMonths(`${now.slice(0, 7)}-01`, 1 - i).slice(0, 7));
   return (
     <>
       <div className="page-head">
         <div>
           <h1>{say("Month-end", "Închiderea lunii")}</h1>
-          <p>{left === 0 ? say(`Nothing is left to do for ${name}.`, `Nu mai e nimic de făcut pentru ${name}.`) : say(`${left} of 5 steps left for ${name}.`, `${left} din 5 pași rămași pentru ${name}.`)}</p>
+          <p>{d.shut ? say(`${name} is closed.`, `${name} este închisă.`) : left() === 0 ? say(`Nothing is left to do for ${name}.`, `Nu mai e nimic de făcut pentru ${name}.`) : say(`${left()} of 5 steps left for ${name}.`, `${left()} din 5 pași rămași pentru ${name}.`)}</p>
         </div>
         <form method="get"><AutoSelect name="month" label={say("Month", "Luna")} defaultValue={month} options={months.map((m) => ({ value: m, label: monthName(m, L) }))} /></form>
       </div>
+      {sp.closed && <div className="notice ok" role="status">{say(`${name} is closed. Its report stays as it is now.`, `${name} este închisă. Raportul rămâne așa cum este acum.`)}</div>}
+      {typeof sp.error === "string" && <div className="notice err" role="alert">{sp.error}</div>}
       {typeof sp.charged === "string" && <div className="notice ok" role="status">{say(`${sp.charged} charges prepared.`, `${sp.charged} sume pregătite.`)}</div>}
       <ol className="month-steps">
         {steps.map((s) => (

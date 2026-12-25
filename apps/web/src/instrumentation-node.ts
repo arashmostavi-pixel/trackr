@@ -7,6 +7,7 @@
  * for example when the nightly job sends them instead.
  */
 export async function startTimers() {
+  await anafDoor();
   await efacturaTimer();
   await bankTimer();
   if (process.env.REMINDER_TIMER === "off" || !process.env.SMTP_URL) return;
@@ -26,6 +27,16 @@ export async function startTimers() {
   };
   setTimeout(tick, 60_000);
   setInterval(tick, 60 * 60_000).unref();
+}
+
+/** On one's own computer: the https return address ANAF asks for (see lib/local-https.ts). */
+async function anafDoor() {
+  const { anafEnv } = await import("@trackr/domain/anaf");
+  const { localDoorPort, openLocalDoor } = await import("@/lib/local-https");
+  const env = anafEnv();
+  const app = process.env.APP_URL || process.env.BETTER_AUTH_URL || "http://localhost:3000";
+  const port = env.configured ? localDoorPort(env.redirectUri, app) : null;
+  if (port) openLocalDoor(port, new URL(env.redirectUri).pathname, app);
 }
 
 /**

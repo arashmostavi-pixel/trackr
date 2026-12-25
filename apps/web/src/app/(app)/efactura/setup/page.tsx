@@ -4,7 +4,7 @@ import { EfacturaHead, EfacturaNotices } from "@/components/efactura-head";
 import { efacturaState, entityFacts } from "@/lib/efactura";
 import { date } from "@/lib/format";
 import { sayer } from "@/lib/i18n";
-import { checkEntityAction, disconnectAction, saveEntityAction, saveSettingsAction } from "../actions";
+import { finishConnectAction, checkEntityAction, disconnectAction, saveEntityAction, saveSettingsAction } from "../actions";
 
 const DAY = 86_400_000;
 
@@ -118,7 +118,24 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
                 "Plug in the qualified certificate (USB token) of a person with SPV rights for the companies, then connect. ANAF asks the browser for the certificate and sends you back here.",
                 "Introduceți certificatul calificat (token USB) al unei persoane cu drepturi SPV pentru companii, apoi conectați-vă. ANAF cere certificatul în browser și vă trimite înapoi aici.",
               )}</p>
-              {can ? <a className="btn primary" href="/api/anaf/connect">{say("Connect to SPV", "Conectează la SPV")}</a> : <p className="muted">{say("Only an owner or asset manager can connect.", "Doar un proprietar sau administrator de active se poate conecta.")}</p>}
+              {can ? (
+                <>
+                  <a className="btn primary" href="/api/anaf/connect">{say("Connect to SPV", "Conectează la SPV")}</a>
+                  {st.env.redirectUri.startsWith("https://localhost") && (
+                    <>
+                      <p className="muted small">{say("After the certificate, the browser may warn about the address localhost. It is this computer: choose Advanced, then continue.", "După certificat, browserul poate avertiza despre adresa localhost. Este acest calculator: alege Avansat, apoi continuă.")}</p>
+                      <details className="more">
+                        <summary>{say("Stuck after the certificate?", "Te-ai blocat după certificat?")}</summary>
+                        <form action={finishConnectAction} className="bar">
+                          <input type="text" name="address" required placeholder="https://localhost:3443/api/anaf/callback?code=…" aria-label={say("Address of the page that did not open", "Adresa paginii care nu s-a deschis")} style={{ flex: 1, minWidth: 220 }} autoComplete="off" />
+                          <button className="btn" type="submit">{say("Finish", "Finalizează")}</button>
+                        </form>
+                        <p className="muted small">{say("Copy the whole address of the page that did not open and paste it here within a minute or so: the code in it expires.", "Copiază toată adresa paginii care nu s-a deschis și lipește-o aici în cel mult un minut: codul din ea expiră.")}</p>
+                      </details>
+                    </>
+                  )}
+                </>
+              ) : <p className="muted">{say("Only an owner or asset manager can connect.", "Doar un proprietar sau administrator de active se poate conecta.")}</p>}
               {c?.lastError && <p className="neg small">{c.lastError}</p>}
             </>
           ) : (

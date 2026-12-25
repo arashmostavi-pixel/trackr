@@ -99,6 +99,13 @@
       "when": 1798049155032,
       "tag": "0013_issued_on",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798191894325,
+      "tag": "0014_month_close",
+      "breakpoints": true
     }
   ]
 }

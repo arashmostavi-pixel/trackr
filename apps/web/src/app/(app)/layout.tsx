@@ -77,7 +77,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             empty: say("Nothing found. Try fewer letters.", "Nimic găsit. Încearcă mai puține litere."),
             loading: say("Loading…", "Se încarcă…"),
             hint: say("Arrow keys to move, Enter to open, Esc to close", "Săgeți pentru a te muta, Enter pentru a deschide, Esc pentru a închide"),
-            kinds: { page: say("Page", "Pagină"), property: say("Property", "Proprietate"), tenant: say("Tenant", "Chiriaș"), loan: say("Loan", "Credit"), account: say("Bank account", "Cont bancar"), project: say("Project", "Proiect"), unit: say("Unit", "Spațiu"), invoice: say("Invoice", "Factură") },
+            kinds: { page: say("Page", "Pagină"), property: say("Property", "Proprietate"), tenant: say("Tenant", "Chiriaș"), loan: say("Loan", "Credit"), account: say("Bank account", "Cont bancar"), project: say("Project", "Proiect"), unit: say("Unit", "Spațiu"), invoice: say("Invoice", "Factură"), lease: say("Lease", "Contract") },
           }}
         />
         <NavLinks items={items} />

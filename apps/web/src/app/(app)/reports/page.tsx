@@ -1,16 +1,24 @@
-import { addMonths, monthEnd, covenantViews, dataChecks, dataCompleteness, loanBalance, monthlyReport, reportMonth, today } from "@trackr/domain";
+import { addMonths, monthEnd, reportMonth, today } from "@trackr/domain";
 import Link from "next/link";
 import { Briefing, DataChecks, groupHref, groupTitle, Headline, URGENCY_LABEL } from "@/components/brief";
-import { PrintButton } from "@/components/client-bits";
+import { ConfirmButton, PrintButton } from "@/components/client-bits";
 import { headlineItems } from "@/components/headline-items";
 import { STAGES } from "@/components/risk-view";
 import { TenantLink } from "@/components/tenant-link";
-import { requireCtx } from "@/lib/context";
-import { getDashboard, getDataset, getRuleConfigs } from "@/lib/data";
+import { buildReport, changesSince, closedMonths, driftOf, readClosed } from "@/lib/closing";
+import { inOrg, requireCtx } from "@/lib/context";
 import { date, money, monthLabel, num, pct } from "@/lib/format";
 import { sayer, typeLabel } from "@/lib/i18n";
 import { briefing } from "@/lib/story";
-import { loadTodo } from "@/lib/todo";
+import { closeMonthAction, reopenMonthAction } from "./actions";
+
+const DRIFT = {
+  noi: { en: "Net operating income, month", ro: "Venit operațional net, luna" }, collected: { en: "Collected on the month's charges", ro: "Încasat din sumele lunii" }, arrears: { en: "Overdue rent", ro: "Restanțe" },
+  occupancy: { en: "Space let", ro: "Suprafață închiriată" }, value: { en: "Property value", ro: "Valoarea proprietăților" }, debt: { en: "Debt", ro: "Datorii" },
+};
+const KIND: Record<string, { en: string; ro: string }> = {
+  payment: { en: "payments", ro: "plăți" }, expense: { en: "costs", ro: "costuri" }, charge: { en: "charges", ro: "sume de plată" }, valuation: { en: "valuations", ro: "evaluări" }, lease_version: { en: "lease terms", ro: "condiții de contract" },
+};
 
 /**
  * The monthly portfolio report, laid out as a document to print or save as PDF and send to a
@@ -30,18 +38,14 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   // next day began, so the last day counts in full and the same report never changes with the date it is opened.
   const asOf = `${addMonths(`${picked}-01`, 1).slice(0, 7)}-01`;
   const closed = monthEnd(`${picked}-01`);
-  const [ds, dash, prev, configs] = await Promise.all([
-    getDataset(ctx.orgId, ctx.userId, asOf),
-    getDashboard(ctx.orgId, ctx.userId, asOf),
-    getDashboard(ctx.orgId, ctx.userId, addMonths(asOf, -12)),
-    getRuleConfigs(ctx.orgId, ctx.userId),
-  ]);
+  // A closed month prints the figures kept on the day it was closed, whatever was entered since.
+  const [kept, live, shut] = await Promise.all([readClosed(ctx, picked), buildReport(ctx, picked), inOrg(ctx, closedMonths)]);
+  const data = kept?.data ?? live;
+  const drift = kept ? driftOf(kept.data, live) : [];
+  const since = kept && drift.length > 0 ? await changesSince(ctx, kept) : {};
+  const { dash, prev, groups, checks, loans, covenants, report: r } = data;
   const cur = dash.currency;
-  const r = monthlyReport(ds, dash);
-  const { groups } = await loadTodo(ctx, ds, dash, configs);
-  const checks = dataChecks(ds);
-  const completeness = dataCompleteness(ds, checks);
-  const propertyName = new Map(ds.properties.map((p) => [p.id, p.name]));
+  const propertyName = new Map(data.propertyNames);
   const M = (v: number | null | undefined) => money(v, cur, locale);
   const full = (v: number | null | undefined) => money(v, cur, locale, { compact: false });
   const monthName = new Intl.DateTimeFormat(locale === "ro" ? "ro-RO" : "en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${r.month}-01T00:00:00Z`));
@@ -63,8 +67,6 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
     .filter((x) => Math.abs(x.d) >= 1);
   const noBudget = r.properties.filter((p) => p.ytd.budget == null);
 
-  const loans = ds.loans.map((l) => ({ l, balance: loanBalance(l, ds.asOf) })).filter((x) => x.balance > 0.5);
-  const covenants = covenantViews(ds);
   const cfQuarters = [0, 1, 2, 3].map((q) => {
     const rows = dash.cashFlow.slice(q * 3, q * 3 + 3);
     const sum = (f: (x: (typeof rows)[number]) => number) => rows.reduce((a, x) => a + f(x), 0);
@@ -77,7 +79,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   const maxQ = Math.max(...r.expiries.map((q) => q.pct), 0.0001);
   const k = dash.portfolio;
 
-  if (ds.properties.length === 0)
+  if (data.propertyNames.length === 0)
     return (
       <>
         <div className="top"><h1>{say("Monthly report", "Raport lunar")}</h1></div>
@@ -96,7 +98,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           <label className="tb-cell" htmlFor="month">
             <span className="tb-lab">{say("Month", "Luna")}</span>
             <select id="month" name="month" defaultValue={picked}>
-              {months.map((m) => <option key={m} value={m}>{monthLabel(`${m}-01`, locale)}</option>)}
+              {months.map((m) => <option key={m} value={m}>{monthLabel(`${m}-01`, locale)}{shut.has(m) ? ` (${say("closed", "închisă")})` : ""}</option>)}
             </select>
           </label>
           <div className="tb-cell tb-acts">
@@ -107,18 +109,49 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         </form>
       </div>
 
+      {sp.closed && <div className="notice ok noprint" role="status">{say(`${monthName} is closed. Its report stays as it is now.`, `${monthName} este închisă. Raportul rămâne așa cum este acum.`)}</div>}
+      {sp.reopened && <div className="notice ok noprint" role="status">{say(`${monthName} is open again. Its report follows the records.`, `${monthName} este din nou deschisă. Raportul urmează înregistrările.`)}</div>}
+      {typeof sp.error === "string" && <div className="notice err noprint" role="alert">{sp.error}</div>}
+      <section className="rep-lock noprint">
+        {kept ? (
+          <>
+            <div>
+              <b>{say("This month is closed", "Luna este închisă")}</b>
+              {drift.length === 0 ? <p>{say("The report shows the figures kept on closing. Today's records would give the same ones.", "Raportul arată cifrele păstrate la închidere. Înregistrările de azi ar da aceleași cifre.")}</p> : (
+                <>
+                  <p>{say("The report keeps the figures from closing. Entries made since then would change these:", "Raportul păstrează cifrele de la închidere. Ce s-a înregistrat de atunci ar schimba:")}</p>
+                  <table className="tbl"><thead><tr><th>{say("Figure", "Cifra")}</th><th className="num">{say("In the report", "În raport")}</th><th className="num">{say("From today's records", "Din înregistrările de azi")}</th></tr></thead><tbody>
+                    {drift.map((d) => {
+                      const f = (v: number | null) => (v == null ? "–" : d.key === "occupancy" ? pct(v, locale, 1) : full(v));
+                      return <tr key={d.key}><td>{DRIFT[d.key][locale]}</td><td className="num">{f(d.was)}</td><td className="num">{f(d.now)}</td></tr>;
+                    })}
+                  </tbody></table>
+                  {Object.keys(since).length > 0 && <p className="muted small">{say("Added or changed since, dated in this month or before:", "Adăugate sau modificate de atunci, cu dată în această lună sau înainte:")} {Object.entries(since).map(([k, n]) => `${KIND[k]?.[locale] ?? k} ${n}`).join(", ")}.</p>}
+                </>
+              )}
+            </div>
+            {ctx.canAdmin && <form action={reopenMonthAction}><input type="hidden" name="month" value={picked} /><ConfirmButton className="btn" label={say("Reopen month", "Redeschide luna")} message={say("Reopen this month? The kept figures are dropped and the report follows today's records.", "Redeschizi luna? Cifrele păstrate se pierd, iar raportul urmează înregistrările de azi.")} /></form>}
+          </>
+        ) : (
+          <>
+            <div><b>{say("This month is open", "Luna este deschisă")}</b><p>{say("Payments or costs entered later with a date in this month will change the report. Close the month to keep it as it is.", "Plățile sau costurile introduse mai târziu cu dată în această lună vor schimba raportul. Închide luna ca să rămână așa cum este.")}</p></div>
+            {ctx.canWrite && <form action={closeMonthAction}><input type="hidden" name="month" value={picked} /><button className="btn" type="submit">{say("Close month", "Închide luna")}</button></form>}
+          </>
+        )}
+      </section>
+
       <article className="paper">
         <header className="rep-cover">
           <div className="rep-org">{ctx.orgName}</div>
           <h1>{say("Portfolio report", "Raport de portofoliu")} <span>{monthName}</span></h1>
           <div className="rep-meta">
-            {say("Figures at the close of", "Cifre la închiderea zilei de")} {date(closed, locale)} · {say("Year to date", "De la începutul anului")} {ytdLabel} · {cur} · {say("Prepared", "Întocmit")} {date(now, locale)}
+            {say("Figures at the close of", "Cifre la închiderea zilei de")} {date(closed, locale)} · {say("Year to date", "De la începutul anului")} {ytdLabel} · {cur} · {kept ? say("Month closed", "Lună închisă") : say("Prepared", "Întocmit")} {date(kept ? kept.closedAt.toISOString() : now, locale)}{kept?.closedBy ? `, ${kept.closedBy}` : ""}
           </div>
         </header>
 
         <section className="rep-sec">
           <h2><span className="n">1</span>{say("Summary", "Rezumat")}</h2>
-          <Headline items={headlineItems({ dash, prev, locale, tracksPayments: ds.tracksPayments, links: false })} compareLabel={say(`vs ${date(addMonths(closed, -12), locale)}`, `față de ${date(addMonths(closed, -12), locale)}`)} />
+          <Headline items={headlineItems({ dash, prev, locale, tracksPayments: data.tracksPayments, links: false })} compareLabel={say(`vs ${date(addMonths(closed, -12), locale)}`, `față de ${date(addMonths(closed, -12), locale)}`)} />
           <Briefing title={say("The month in brief", "Luna pe scurt")} when="" sentences={briefing(dash, prev, groups, locale)} />
           <h3>{say("Most pressing decisions", "Cele mai presante decizii")}</h3>
           <table className="rep-t">
@@ -231,7 +264,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           {r.upcoming.length > 12 && <p className="muted small">{say(`And ${r.upcoming.length - 12} more; the full list is under To decide.`, `Și încă ${r.upcoming.length - 12}; lista completă este la De decis.`)}</p>}
         </section>
 
-        {ds.tracksPayments && (
+        {data.tracksPayments && (
           <section className="rep-sec">
             <h2><span className="n">4</span>{say("Collections", "Încasări")}</h2>
             <div className="rep-pair">
@@ -270,12 +303,12 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
 
         {loans.length > 0 && (
           <section className="rep-sec">
-            <h2><span className="n">{ds.tracksPayments ? 5 : 4}</span>{say("Debt and covenants", "Credite și covenante")}</h2>
+            <h2><span className="n">{data.tracksPayments ? 5 : 4}</span>{say("Debt and covenants", "Credite și covenante")}</h2>
             <table className="rep-t">
               <thead><tr><th>{say("Loan", "Credit")}</th><th>{say("Lender", "Creditor")}</th><th className="num">{say("Balance", "Sold")}</th><th className="num">{say("Rate", "Dobândă")}</th><th className="num">{say("Ends", "Scadență")}</th></tr></thead>
               <tbody>
-                {loans.map(({ l, balance }) => (
-                  <tr key={l.id}><td><Link href={`/debt/${l.id}`}>{l.name}</Link></td><td>{l.lender}</td><td className="num">{full(balance)}</td><td className="num">{l.rate == null ? "–" : pct(l.rate, locale, 2)}</td><td className="num">{date(l.maturity, locale)}</td></tr>
+                {loans.map((l) => (
+                  <tr key={l.id}><td><Link href={`/debt/${l.id}`}>{l.name}</Link></td><td>{l.lender}</td><td className="num">{full(l.balance)}</td><td className="num">{l.rate == null ? "–" : pct(l.rate, locale, 2)}</td><td className="num">{date(l.maturity, locale)}</td></tr>
                 ))}
               </tbody>
               <tfoot><tr><th colSpan={2}>Total · LTV {pct(k.ltv, locale, 1)}</th><td className="num">{full(k.debt)}</td><td /><td /></tr></tfoot>
@@ -304,7 +337,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         )}
 
         <section className="rep-sec">
-          <h2><span className="n">{2 + 2 + (ds.tracksPayments ? 1 : 0) + (loans.length > 0 ? 1 : 0)}</span>{say("Next 12 months", "Următoarele 12 luni")}</h2>
+          <h2><span className="n">{2 + 2 + (data.tracksPayments ? 1 : 0) + (loans.length > 0 ? 1 : 0)}</span>{say("Next 12 months", "Următoarele 12 luni")}</h2>
           <p className="muted small">{say("Contracted rent only: a lease stops at its end date and no renewal is assumed. Costs from the budget, or the last 12 months' average.", "Doar chiria contractată: un contract se oprește la data de încheiere, fără reînnoire presupusă. Costuri din buget sau media ultimelor 12 luni.")}</p>
           <table className="rep-t">
             <thead><tr><th>{say("Quarter", "Trimestru")}</th><th className="num">{say("Rent", "Chirie")}</th><th className="num">{say("Service charges", "Taxe de servicii")}</th><th className="num">OPEX</th><th className="num">{say("Loan payments", "Plăți credite")}</th><th className="num">CAPEX</th><th className="num">{say("Net", "Net")}</th></tr></thead>
@@ -316,7 +349,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           </table>
 
           <h3>{say("Notes on the data", "Note despre date")}</h3>
-          <DataChecks checks={checks} clean={completeness.clean} total={completeness.total} locale={locale} propertyName={propertyName} links={false} limit={20} open />
+          <DataChecks checks={checks} clean={data.clean} total={data.total} locale={locale} propertyName={propertyName} links={false} limit={20} open />
           <p className="muted small rep-foot">
             {say(
               "Every figure is computed by fixed, documented rules from the data in Nerva; a definition of each one is available on request.",

@@ -45,6 +45,7 @@ export default async function LoanPage({ params, searchParams }: { params: Promi
           <p>{loan.lender}{loan.properties.length ? ` · ${say("secured on", "garantat cu")} ${loan.properties.map((p) => p.name).join(", ")}` : ""}</p>
         </div>
         <SheetBlock org={ctx.orgName} sheet={loan.name} locale={ctx.locale} />
+        <Link className="btn" href={`/debt/${id}/pack`}>{say("Bank pack", "Dosar pentru bancă")}</Link>
         {ctx.canWrite && (
           <div className="bar">
             <Link className="btn" href={`/debt/${id}/edit`}>{say("Edit", "Editează")}</Link>

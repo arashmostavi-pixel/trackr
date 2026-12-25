@@ -106,6 +106,8 @@ designated representative or authorized agent.
 - Tokens are encrypted with AES-256-GCM before storage. The key is ANAF_TOKEN_KEY, or one
   derived from BETTER_AUTH_SECRET with HKDF.
 - Tokens live in their own table, with row-level security, and are never written to the audit log.
+- On one's own computer Nerva listens on https port 3443 (this machine only) when ANAF is set up. It
+  answers one path and only passes the browser on to Nerva; the certificate is made at each start.
 - The OAuth state travels in a signed, short-lived cookie.
 - Every ANAF call is logged with endpoint, time, status and duration. Payloads and tokens are
   never logged.
@@ -114,14 +116,19 @@ designated representative or authorized agent.
 
 ## Switching it on
 
-1. In e-Factura > Setup, complete each company's details, or use "Fill in from ANAF".
+1. In Invoices > Setup, complete each company's details, or use "Fill in from ANAF".
 2. Sign in to anaf.ro with the qualified certificate and open Servicii online > Înregistrare
    utilizatori > Editare profil Oauth.
 3. Add an application with the E-Factura service and the callback
-   `<BETTER_AUTH_URL>/api/anaf/callback`. The callback must match character for character.
+   shown on that Setup page. On your own computer it is `https://localhost:3443/api/anaf/callback`;
+   on a server, `<BETTER_AUTH_URL>/api/anaf/callback`. ANAF refuses `http://` addresses. The callback
+   must match character for character.
 4. Put the Client ID and Client Secret in `.env` as ANAF_CLIENT_ID and ANAF_CLIENT_SECRET, then
    restart Nerva.
-5. In e-Factura > Setup, press "Connect to SPV". The browser asks for the certificate.
+5. In Invoices > Setup, press "Connect to SPV". The browser asks for the certificate. On your own
+   computer it then warns once about the address localhost:3443, because Nerva makes that certificate
+   itself: choose Advanced, then continue. If the page still does not open, copy its whole address and
+   paste it in Setup under "Stuck after the certificate?".
 6. Send the first invoices in ANAF's test environment. Then switch to production in Setup.
 
 The connection renews itself for a year; after that the certificate is needed again. Setup shows

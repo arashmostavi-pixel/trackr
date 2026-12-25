@@ -31,6 +31,8 @@ services:
       NODE_ENV: production
     ports:
       - "3000:3000"
+      # ANAF returns here over https after the certificate step, on this computer only.
+      - "127.0.0.1:3443:3443"
 
   # Run once a day (cron, Task Scheduler):  docker compose --profile jobs run --rm nightly
   nightly:

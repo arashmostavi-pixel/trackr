@@ -6,6 +6,7 @@ import { eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { eraseFromClosed } from "@/lib/closing";
 import { assertAdmin, inOrg, requireCtx } from "@/lib/context";
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -55,7 +56,11 @@ export async function anonymiseTenantAction(formData: FormData) {
   assertAdmin(ctx);
   const id = String(formData.get("tenantId"));
   if (!UUID.test(id)) throw new Error("Choose a tenant");
-  await inOrg(ctx, (tx) => tx.execute(sql`select app.anonymise_tenant(${id}::uuid)`));
+  await inOrg(ctx, async (tx) => {
+    const [t] = await tx.select({ name: schema.tenant.name }).from(schema.tenant).where(eq(schema.tenant.id, id));
+    await tx.execute(sql`select app.anonymise_tenant(${id}::uuid)`);
+    if (t && t.name !== "Anonymised tenant") await eraseFromClosed(tx, t.name);
+  });
   revalidatePath("/", "layout");
   redirect("/settings?anonymised=1#privacy");
 }

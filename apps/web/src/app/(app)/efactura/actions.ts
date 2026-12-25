@@ -283,3 +283,18 @@ export async function checkTenantAction(formData: FormData) {
   redirect(back(`/tenants/${id}`, "ok" in r ? { anaf: "1" } : { anafError: r.error! }));
 }
 
+
+/** The browser could not open ANAF's return address: its code, pasted by hand, goes through the same checks. */
+export async function finishConnectAction(formData: FormData) {
+  const ctx = await requireCtx();
+  assertAdmin(ctx);
+  let code: string | null = null;
+  let state: string | null = null;
+  try {
+    const q = new URL(String(formData.get("address") ?? "").trim()).searchParams;
+    code = q.get("code");
+    state = q.get("state");
+  } catch { /* not an address */ }
+  if (!code || !state) redirect(`/efactura/setup?error=${encodeURIComponent(ctx.locale === "ro" ? "Adresa nu conține codul de la ANAF. Copiaz-o întreagă, de la https până la capăt." : "This address does not contain ANAF's code. Copy all of it, from https to the end.")}#connect`);
+  redirect(`/api/anaf/callback?${new URLSearchParams({ code, state })}`);
+}

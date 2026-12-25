@@ -170,7 +170,7 @@ export default async function TenantPage({ params, searchParams }: { params: Pro
                     <td>{l.units.length ? l.units.map((u, i) => (
                       <div key={u.id}>{i === 0 || u.property_id !== l.units[i - 1]!.property_id ? <Link className="link" href={`/properties/${u.property_id}`}>{u.property}</Link> : null} <Link className="link" href={`/properties/${u.property_id}?unit=${u.id}#plan`}>{u.code}</Link> <span className="muted small">{num(u.area, L, 0)} {say("sqm", "mp")}</span></div>
                     )) : "–"}</td>
-                    <td>{leaseNumber(l.reference) ?? "–"}{l.versions > 1 && <div className="muted small">{say(`${l.versions - 1} amendment${l.versions > 2 ? "s" : ""}`, l.versions === 2 ? "1 act adițional" : `${l.versions - 1} acte adiționale`)}</div>}</td>
+                    <td><Link className="link" href={`/leases/${l.id}`}>{leaseNumber(l.reference) ?? say("Open lease", "Deschide contractul")}</Link>{l.versions > 1 && <div className="muted small">{say(`${l.versions - 1} amendment${l.versions > 2 ? "s" : ""}`, l.versions === 2 ? "1 act adițional" : `${l.versions - 1} acte adiționale`)}</div>}</td>
                     <td><span className={`badge ${l.status === "active" ? "let" : ""}`}>{l.status === "active" ? say("Active", "Activ") : l.status === "draft" ? say("Draft", "Ciornă") : say("Ended", "Încheiat")}</span></td>
                     <td className="nowrap">{date(l.start_date, L)}</td>
                     <td className="nowrap">{date(l.end_date, L)}</td>

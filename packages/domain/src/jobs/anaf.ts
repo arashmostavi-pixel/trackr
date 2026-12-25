@@ -38,7 +38,9 @@ export function anafEnv(env: Record<string, string | undefined> = process.env): 
   return {
     clientId,
     clientSecret,
-    redirectUri: env.ANAF_REDIRECT_URI || `${app}/api/anaf/callback`,
+    // ANAF refuses http return addresses. On one's own computer Nerva opens https on port 3443 just
+    // for this step (apps/web/src/lib/local-https.ts).
+    redirectUri: env.ANAF_REDIRECT_URI || `${/^http:\/\/localhost(:\d+)?$/.test(app) ? "https://localhost:3443" : app}/api/anaf/callback`,
     loginUrl: (env.ANAF_LOGIN_URL || "https://logincert.anaf.ro").replace(/\/$/, ""),
     apiUrl: (env.ANAF_API_URL || "https://api.anaf.ro").replace(/\/$/, ""),
     publicUrl: (env.ANAF_PUBLIC_URL || "https://webservicesp.anaf.ro").replace(/\/$/, ""),

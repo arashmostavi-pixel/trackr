@@ -191,7 +191,12 @@ set aside:
   A draft changes nothing.
 - For a past date, `loader.ts` takes the due date from the invoices issued by that date, so issuing
   or reversing an invoice later does not change an earlier report. A payment or cost recorded later
-  with an earlier date does change it: months are not locked.
+  with an earlier date does change it, until the month is closed.
+- Closing a month (`lib/closing.ts`, table `month_close`) keeps the whole report as gzipped JSON in
+  `file_blob`. The report page prints that copy, compares it with today's records and lists what was
+  entered since. Nothing is refused: an import or a late cost still goes in, and moves only the live
+  figures. Reopening (owner or asset manager) drops the copy. Erasing a person under GDPR also
+  rewrites the names in every kept report.
 - `/month-end` counts what is left for one month. An invoice belongs to the month of its charges.
 - Payments recorded by hand can be undone on the tenant's page; matched ones in Bank.
 - `/costs` records supplier costs with their file and warns about a repeated invoice number.
@@ -359,9 +364,8 @@ Deliberate cuts and unfinished edges, in rough order of importance.
 | User management | Members are added with an initial password, not by email invitation. A forgotten password is reset by the operator's command, not by email. One organization per bootstrap; no self-service sign-up. No SSO configured |
 | Import templates | No import for payments yet: they are recorded on the Collections page. Expenses import as accounting exports, not from e-Factura |
 | Payments | An amount above what a tenant owes in that currency is refused: there is no credit balance yet. A payment in RON for rent in EUR has to come through Bank or be converted by hand |
-| Closing a month | Nothing is locked: a payment, cost or lease change dated in a past month changes that month's report |
-| Lease page | A lease has no page of its own; its terms are on the unit and the tenant |
-| Bank pack | The report covers the portfolio; there is no pack for one loan |
+| Closing a month | It freezes the monthly report, not the other pages: the overview opened for a past date follows today's records |
+| Bank pack | A page to print, with no Excel version. It shows the position today, not on a past date |
 | Development | No payment schedule per buyer (instalments): collected is one amount per unit. Construction budget and stages are edited under Data |
 | Files | Stored in the database; fine for contracts, but a large archive should move to EU object storage |
 | Background jobs | One command to schedule daily (`pnpm jobs:nightly`), not a queue. Imports run in the request |

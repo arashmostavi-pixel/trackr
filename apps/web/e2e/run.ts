@@ -63,7 +63,7 @@ async function signInOk(page: Page, email: string, password: string) {
 }
 
 async function newContext(browser: Browser): Promise<BrowserContext> {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "en-GB" });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "en-GB", ignoreHTTPSErrors: true });
   await ctx.addCookies([{ name: "trackr_locale", value: "en", url: BASE }]);
   return ctx;
 }
@@ -773,6 +773,61 @@ async function main() {
       step("Ask Nerva explains how to set it up when no key is configured");
     }
 
+    console.log("closing, leases, bank pack");
+    {
+      const last = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
+      const noi = async () => (await page.locator(".paper .rep-t.wide tfoot td").first().innerText()).trim();
+      await page.goto(`${BASE}/reports?month=${last}`);
+      const before = await noi();
+      await page.click(".rep-lock button:has-text('Close month')");
+      await page.waitForURL(/closed=1/);
+      assert.equal(await noi(), before);
+      await withOrg(createDb(databaseUrl("app")).db, { orgId: DEMO_ORG_ID, userId: null }, async (tx) => {
+        await tx.execute(sql`insert into expense (org_id, property_id, category_id, invoice_date, service_from, service_to, net_amount, currency)
+          select org_id, property_id, category_id, ${`${last}-10`}::date, ${`${last}-01`}::date, ${`${last}-28`}::date, 7777, 'EUR' from expense where deleted_at is null limit 1`);
+      });
+      await page.goto(`${BASE}/reports?month=${last}`);
+      assert.equal(await noi(), before, "a closed month keeps its figures");
+      assert.match(await page.locator(".rep-lock").innerText(), /Net operating income, month[\s\S]*costs 1/, "and says what would differ");
+      step("a closed month keeps its report when a late cost is entered, and shows the difference");
+      page.once("dialog", (d) => void d.accept());
+      await page.click(".rep-lock button:has-text('Reopen month')");
+      await page.waitForURL(/reopened=1/);
+      assert.notEqual(await noi(), before, "an open month follows the records");
+      step("a reopened month follows the records again");
+
+      await page.goto(`${BASE}/tenants`);
+      await page.goto(BASE + (await page.locator("tbody a[href^='/tenants/']").first().getAttribute("href")));
+      await page.locator("#leases a[href^='/leases/']").first().click();
+      await page.waitForURL(/\/leases\//);
+      const leaseUrl = page.url().split(/[?#]/)[0]!;
+      await page.fill('#details input[name="reference"]', "E2E-77/2026");
+      await page.fill('#details input[name="deposit"]', "4.500,50");
+      await page.click("#details button[type=submit]");
+      await page.waitForURL(/saved=details/);
+      assert.match(await page.locator("h1").innerText(), /E2E-77\/2026/);
+      assert.match(await page.locator(".facts").first().innerText(), /4,500\.50/);
+      await page.setInputFiles('.drop input[type="file"]', { name: "lease.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 e2e") });
+      await page.click(".drop button[type=submit]");
+      await page.waitForURL(/uploaded=1/);
+      await page.waitForSelector(".file a:has-text('lease.pdf')");
+      await page.fill('#terms input[name="end"]', `${new Date().getFullYear() + 25}-05-31`);
+      await page.click("#terms button[type=submit]");
+      await page.waitForURL(/saved=terms/);
+      assert.match(await page.locator("#history + .card").innerText(), /Extended/);
+      assert.equal(page.url().split("?")[0], leaseUrl);
+      step("a lease has its own page: number, deposit, signed file and an extension kept in its history");
+
+      await page.goto(`${BASE}/debt`);
+      await page.goto(BASE + (await page.locator("tbody a[href^='/debt/']", { hasText: "Office facility" }).first().getAttribute("href")) + "/pack");
+      const pack = await page.locator(".paper").innerText();
+      assert.match(pack, /Bank conditions[\s\S]*Buildings pledged[\s\S]*Who rents/);
+      await page.goto(`${page.url()}?names=hide`);
+      const masked = await page.locator(".paper").innerText();
+      assert.ok(masked.includes("Tenant 1") && masked !== pack, "names can be hidden");
+      step("a loan has a bank pack, with or without tenant names");
+    }
+
     console.log("e-factura");
     await page.goto(`${BASE}/efactura`);
     await page.waitForSelector("h1:has-text('Invoices')");
@@ -790,6 +845,7 @@ async function main() {
         const audit = await tx.execute(sql`select count(*)::int as n from audit_log where entity_type = 'connection_secret'`);
         assert.equal((audit.rows[0] as { n: number }).n, 0, "secrets stay out of the audit log");
       });
+      assert.equal(await (await page.request.get("https://localhost:3443/api/anaf/callback?code=x&state=y", { maxRedirects: 0, ignoreHTTPSErrors: true })).status(), 302, "ANAF returns over https on this computer");
       step("SPV connects through ANAF's OAuth flow and the tokens are stored encrypted");
       const owed = async () => { await page.goto(`${BASE}/collections`); return (await page.locator(".page-head p").innerText()).split(".")[0]; };
       const owedBefore = await owed();

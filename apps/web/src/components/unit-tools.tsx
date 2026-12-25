@@ -1,4 +1,5 @@
 import { schema } from "@trackr/db";
+import Link from "next/link";
 import { TenantLink } from "@/components/tenant-link";
 import { today } from "@trackr/domain";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
@@ -85,7 +86,7 @@ export async function UnitTools({ ctx, propertyId, unitId, open = false }: { ctx
               <input type="hidden" name="breakWas" value={breakOn ?? ""} />
             </div>
             <p className="muted small">{say("A later end date extends the lease. An earlier one ends it early, and the tenant leaves. The old terms stay in the history.", "O dată mai târzie prelungește contractul. O dată mai devreme îl încheie mai repede, iar chiriașul pleacă. Condițiile vechi rămân în istoric.")}</p>
-            <button className="btn primary" type="submit">{say("Change lease", "Modifică contractul")}</button>
+            <div className="bar"><button className="btn primary" type="submit">{say("Change lease", "Modifică contractul")}</button><Link className="btn" href={`/leases/${lease.id}`}>{say("Open the lease", "Deschide contractul")}</Link></div>
           </form>
         ) : (
           <form action={letUnitAction} className="card" style={box}>

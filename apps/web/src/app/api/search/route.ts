@@ -3,9 +3,10 @@ import { today } from "@trackr/domain";
 import { isNull, sql } from "drizzle-orm";
 import { inOrg, requireCtx } from "@/lib/context";
 import { getDataset } from "@/lib/data";
+import { leaseNumber } from "@/lib/leasing";
 import { typeLabel } from "@/lib/i18n";
 
-export interface SearchItem { kind: "property" | "tenant" | "loan" | "account" | "project" | "unit" | "invoice"; label: string; sub: string; href: string }
+export interface SearchItem { kind: "property" | "tenant" | "loan" | "account" | "project" | "unit" | "invoice" | "lease"; label: string; sub: string; href: string }
 
 /**
  * Everything the signed-in person can jump to, for the search box. Plain text matching happens in
@@ -25,6 +26,12 @@ export async function GET() {
     tenantProps.set(l.tenantId, t);
   }
   for (const [id, t] of tenantProps) items.push({ kind: "tenant", label: t.name, sub: [...t.props].filter(Boolean).join(", "), href: `/tenants/${id}` });
+  const seen = new Set<string>();
+  for (const l of ds.leases) {
+    const no = leaseNumber(l.reference);
+    if (no && !seen.has(l.leaseId)) items.push({ kind: "lease", label: no, sub: `${l.tenantName}, ${propName.get(l.propertyId) ?? ""}`, href: `/leases/${l.leaseId}` });
+    seen.add(l.leaseId);
+  }
   const letTo = new Map(ds.leases.map((l) => [l.unitId, l.tenantName]));
   for (const u of ds.units) items.push({ kind: "unit", label: `${u.code}`, sub: `${propName.get(u.propertyId) ?? ""}, ${letTo.get(u.id) ?? (u.lettable ? (ro ? "liber" : "empty") : ro ? "nu se închiriază" : "not let")}`, href: `/properties/${u.propertyId}?unit=${u.id}#unit` });
   const more = await inOrg(ctx, async (tx) => ({

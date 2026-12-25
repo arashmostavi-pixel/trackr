@@ -29,6 +29,6 @@ describe("settings", () => {
     const e = anafEnv({ ANAF_CLIENT_ID: "cid", ANAF_CLIENT_SECRET: "s", BETTER_AUTH_URL: "http://localhost:3000" });
     const u = new URL(authorizeUrl("st4te", e));
     expect(`${u.origin}${u.pathname}`).toBe("https://logincert.anaf.ro/anaf-oauth2/v1/authorize");
-    expect(Object.fromEntries(u.searchParams)).toEqual({ response_type: "code", client_id: "cid", redirect_uri: "http://localhost:3000/api/anaf/callback", state: "st4te", token_content_type: "jwt" });
+    expect(Object.fromEntries(u.searchParams)).toEqual({ response_type: "code", client_id: "cid", redirect_uri: "https://localhost:3443/api/anaf/callback", state: "st4te", token_content_type: "jwt" });
   });
 });

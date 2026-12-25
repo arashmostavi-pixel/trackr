@@ -23,3 +23,4 @@ export * from "./analytics";
 export * from "./integration";
 export * from "./files";
 export * from "./efactura";
+export * from "./closing";
