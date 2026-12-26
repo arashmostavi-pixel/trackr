@@ -986,11 +986,12 @@ async function main() {
 
     if (fakeBank) {
       const on = new Date().toISOString().slice(0, 10);
-      // An issued invoice, and the supplier invoice booked above.
+      // An issued invoice that nobody has paid (the demo pays most of a month early), and the supplier invoice booked above.
       const liveDb = createDb(databaseUrl("app"));
       const live = await withOrg(liveDb.db, { orgId: DEMO_ORG_ID, userId: null }, async (tx) => {
         let made: { id: string; number: string; total: number; tenant: string } | null = null;
-        for (const d of (await tx.execute<{ id: string }>(sql`select id from einvoice where status = 'draft' and deleted_at is null and currency = 'RON' and total > 100 order by total limit 20`)).rows) {
+        for (const d of (await tx.execute<{ id: string }>(sql`select id from einvoice i where status = 'draft' and deleted_at is null and currency = 'RON' and total > 100
+          and not exists (select 1 from payment_allocation a where a.charge_id = any(i.charge_ids) and a.deleted_at is null) order by total limit 20`)).rows) {
           const r = await issueInvoice(tx, DEMO_ORG_ID, d.id).catch(() => null);
           if (!r) continue;
           const [i] = (await tx.execute<{ id: string; number: string | null; total: number; tenant: string }>(sql`select i.id, i.number, i.total::float8, t.name as tenant from einvoice i join tenant t on t.id = i.tenant_id where i.id = ${d.id}::uuid and i.number is not null`)).rows;
