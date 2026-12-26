@@ -1,17 +1,14 @@
+"use client";
+
+import { useAuthStage } from "@/components/auth-stage";
 import { signOutAction } from "@/lib/actions";
 
 export default function NoOrganization() {
+  const ro = useAuthStage().lang === "ro";
   return (
-    <div className="center">
-      <div className="authbox">
-        <div className="card">
-          <h1>No organization</h1>
-          <p className="muted">Your account is not a member of any organization yet. Ask an owner to add you.</p>
-          <form action={signOutAction}>
-            <button className="btn" type="submit">Sign out</button>
-          </form>
-        </div>
-      </div>
-    </div>
+    <form action={signOutAction}>
+      <p style={{ marginTop: 0 }}>{ro ? "Cere unui proprietar al organizației să te adauge, apoi intră din nou în cont." : "Ask an owner of the organization to add you, then sign in again."}</p>
+      <button className="btn block" type="submit">{ro ? "Ieși din cont" : "Sign out"}</button>
+    </form>
   );
 }

@@ -174,6 +174,15 @@ set aside:
 - The price list import is keyed on the unit name within the project; a re-import without a status
   column keeps each unit's stage. Personal ID numbers in buyer names are removed.
 
+## Before the app: sign-in and the opening
+
+- `components/auth-stage.tsx` holds the sign-in, two-factor and no-organization screens. The
+  wordmark's letters rise on near-black, flat bands of blue sweep up on a canvas, and the form arrives
+  on a sheet with a curved edge. The canvas draws only while something moves.
+- After sign-in the screen closes to near-black with the wordmark in the middle, the first frame of
+  the app's own opening (`components/intro.tsx`), told by `trackr.entry` in the tab's session storage.
+- Any key or click finishes either one. Reduced motion and test automation go straight to the end.
+
 ## Saving, and being told about it
 
 - An action ends in a redirect with its result in the address, and the page shows a `.notice`.

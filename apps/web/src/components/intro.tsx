@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Wordmark } from "@/components/logo";
+import { WordmarkLetters } from "@/components/logo";
 
 /**
  * The opening of the app: once per browser tab, on a full load.
  *
- * - 0 to 0.95 s: on a plain near-black screen the wordmark appears, then the organization and the date.
+ * - 0 to 0.95 s: on a plain near-black screen the letters of the wordmark rise, then the organization
+ *   and the date. Coming from sign-in the wordmark is already there (components/auth-stage.tsx).
  * - It holds until 1.05 s and until the page's content has arrived (3 s at most), so the screen
  *   never lifts onto an empty page.
- * - Then the screen slides up like a shutter, and the wordmark flies
+ * - Then the screen sweeps up, left side first, trailing flat bands of blue, and the wordmark flies
  *   into the sidebar logo; the page settles in, its headline tiles rising one after another, figures
  *   counting up to their values, trend lines drawing and bars growing. 1.3 s later it is done.
  *
@@ -23,12 +24,13 @@ import { Wordmark } from "@/components/logo";
 const KEY = "trackr.intro";
 
 /** Runs before the first paint (inline in the HTML): decides whether the opening plays. */
-export const INTRO_DECIDE = `try{var d=document.documentElement;if(!sessionStorage.getItem("${KEY}")&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&(!navigator.webdriver||localStorage.getItem("${KEY}")==="force")){d.setAttribute("data-intro","");sessionStorage.setItem("${KEY}","1")}}catch(e){}`;
+export const INTRO_DECIDE = `try{var d=document.documentElement;var n=sessionStorage.getItem("trackr.entry");sessionStorage.removeItem("trackr.entry");if(!sessionStorage.getItem("${KEY}")&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&(!navigator.webdriver||localStorage.getItem("${KEY}")==="force")){d.setAttribute("data-intro",n?"signed":"");sessionStorage.setItem("${KEY}","1")}}catch(e){}`;
 
 // Times on the opening's own clock: from when its CSS animations start, at the browser's first frame.
 const HOLD_END = 1050; // the earliest lift: names read
+const HOLD_SIGNED = 620; // after sign-in the wordmark is already on screen
 const LIFT_LATEST = 3000; // lift even if the page's content is still loading
-const SETTLE = 1300; // from the lift until everything is in place
+const SETTLE = 1450; // from the lift until everything is in place
 
 export function Intro({ org, when }: { org: string; when: string }) {
   const markRef = useRef<HTMLDivElement>(null);
@@ -72,10 +74,11 @@ export function Intro({ org, when }: { org: string; when: string }) {
       timers.push(setTimeout(end, skipped ? 260 : SETTLE));
     };
 
+    const hold = root.getAttribute("data-intro") === "signed" ? HOLD_SIGNED : HOLD_END;
     const watch = () => {
       if (ended || lifted) return;
       const t = clock();
-      if ((t >= HOLD_END && pageReady()) || t >= LIFT_LATEST) lift();
+      if ((t >= hold && pageReady()) || t >= LIFT_LATEST) lift();
       else raf = requestAnimationFrame(watch);
     };
     watch();
@@ -99,10 +102,15 @@ export function Intro({ org, when }: { org: string; when: string }) {
 
   return (
     <div className="intro" aria-hidden>
-      <div className="intro-bg" />
+      <div className="intro-bg">
+        {/* flat sheets with a slanted wave as lower edge; the top one is the screen, the rest trail it */}
+        {["oklch(0.8 0.06 254)", "oklch(0.6 0.115 254)", "oklch(0.45 0.13 254)", "oklch(0.18 0.005 254)"].map((fill, i) => (
+          <svg key={fill} viewBox="0 0 1000 1600" preserveAspectRatio="none" style={{ "--b": 3 - i } as React.CSSProperties}><path fill={fill} d="M0 0H1000V1560C840 1600 700 1420 540 1330S260 1250 0 1020Z" /></svg>
+        ))}
+      </div>
       <div className="intro-stage">
         <div className="intro-mark" ref={markRef}>
-          <Wordmark height={52} />
+          <WordmarkLetters height={52} />
         </div>
         <div className="intro-words">
           <div className="intro-org">{org}</div>

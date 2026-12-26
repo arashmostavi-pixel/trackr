@@ -184,20 +184,23 @@ export async function loadDataset(tx: Tx, asOf: string): Promise<Dataset> {
         and not exists (select 1 from einvoice st where st.corrects_id = i.id and st.number is not null and st.status <> 'cancelled'
           and st.deleted_at is null and greatest(st.issue_date, st.issued_on) <= ${asOf}::date)
       order by x.charge_id, i.issue_date desc
-    ), ch as (
+    ), home as (
+      -- the building of a lease, for charges that name no unit
+      select distinct on (lv.lease_id) lv.lease_id, u2.property_id
+      from lease_version lv join lease_unit lu on lu.lease_version_id = lv.id join unit u2 on u2.id = lu.unit_id
+      order by lv.lease_id, lv.version_no, lu.id
+    ), ch as materialized (
       select c.id, c.lease_id, c.type::text as type, c.period_from, coalesce(inv.due_date, c.lease_due_date, c.due_date) as due_date, l.tenant_id,
              app.convert(c.net_amount, c.currency, ${cur}, c.period_from)::float8 as net,
              app.convert(c.net_amount + c.vat_amount, c.currency, ${cur}, c.period_from)::float8 as gross,
-             coalesce(u.property_id, (
-               select u2.property_id from lease_version lv
-               join lease_unit lu on lu.lease_version_id = lv.id join unit u2 on u2.id = lu.unit_id
-               where lv.lease_id = c.lease_id limit 1)) as property_id,
+             coalesce(u.property_id, home.property_id) as property_id,
              coalesce(app.convert(pa.paid, c.currency, ${cur}, c.period_from), 0)::float8 as paid,
              pa.last_paid
       from charge c
       join lease l on l.id = c.lease_id
       left join inv on inv.charge_id = c.id
       left join unit u on u.id = c.unit_id
+      left join home on home.lease_id = c.lease_id
       left join (
         select a.charge_id, sum(a.amount) as paid, max(p.received_on) as last_paid
         from payment_allocation a join payment p on p.id = a.payment_id
@@ -207,33 +210,42 @@ export async function loadDataset(tx: Tx, asOf: string): Promise<Dataset> {
         and c.period_from >= ${from}::date and c.period_from <= ${asOf}::date
     )`;
 
-  const income = (
-    await rows<{ property_id: string; m: string; type: string; amount: number }>(tx, sql`${ch}
-      select property_id, to_char(period_from, 'YYYY-MM') as m, type, sum(net)::float8 as amount
-      from ch where property_id is not null group by 1, 2, 3`)
-  ).map<MonthlyIncome>((r) => ({ propertyId: r.property_id, month: r.m, line: CHARGE_LINE[r.type] ?? "other_income", amount: r.amount }));
-
-  const billing = (
-    await rows<{ property_id: string; m: string; billed: number; collected: number }>(tx, sql`${ch}
-      select property_id, to_char(due_date, 'YYYY-MM') as m, sum(gross)::float8 as billed, sum(least(paid, gross))::float8 as collected
-      from ch where property_id is not null and due_date <= ${asOf}::date group by 1, 2`)
-  ).map<MonthlyBilling>((r) => ({ propertyId: r.property_id, month: r.m, billed: r.billed, collected: r.collected }));
-
-  const openCharges = (
-    await rows<{ id: string; lease_id: string; property_id: string; tenant_id: string; due: string; gross: number; paid: number }>(tx, sql`${ch}
-      select id, lease_id, property_id, tenant_id, due_date::text as due, gross, paid
-      from ch where property_id is not null and due_date < ${asOf}::date and paid < gross - 0.005`)
-  ).map<OpenCharge>((r) => ({ chargeId: r.id, leaseId: r.lease_id, propertyId: r.property_id, tenantId: r.tenant_id, dueDate: r.due, gross: r.gross, paid: r.paid }));
-
-  const payStats = (
-    await rows<{ tenant_id: string; property_id: string; m: string; avg_days: number | null; paid_n: number; unpaid_n: number }>(tx, sql`${ch}
-      select tenant_id, min(property_id::text) as property_id, to_char(due_date, 'YYYY-MM') as m,
+  // The charge list is built once and summed four ways in the same query. It reads whole tables, and
+  // right after an import, before Postgres has statistics, it would join them row by row for seconds:
+  // hash joins are asked for instead. That makes the plan look costly, so compiling it is off too.
+  await tx.execute(sql`select set_config('enable_nestloop', 'off', true), set_config('jit', 'off', true)`);
+  const [charges] = await rows<{
+    income: { property_id: string; m: string; type: string; amount: number }[];
+    billing: { property_id: string; m: string; billed: number; collected: number }[];
+    open: { id: string; lease_id: string; property_id: string; tenant_id: string; due: string; gross: number; paid: number }[];
+    stats: { tenant_id: string; property_id: string; m: string; avg_days: number | null; paid_n: number; unpaid_n: number }[];
+  }>(tx, sql`${ch}
+    select
+      (select coalesce(json_agg(q), '[]'::json) from (
+        select property_id, to_char(period_from, 'YYYY-MM') as m, type, sum(net)::float8 as amount
+      from ch where property_id is not null group by 1, 2, 3) q) as income,
+      (select coalesce(json_agg(q), '[]'::json) from (
+        select property_id, to_char(due_date, 'YYYY-MM') as m, sum(gross)::float8 as billed, sum(least(paid, gross))::float8 as collected
+      from ch where property_id is not null and due_date <= ${asOf}::date group by 1, 2) q) as billing,
+      (select coalesce(json_agg(q), '[]'::json) from (
+        select id, lease_id, property_id, tenant_id, due_date::text as due, gross, paid
+      from ch where property_id is not null and due_date < ${asOf}::date and paid < gross - 0.005) q) as open,
+      (select coalesce(json_agg(q), '[]'::json) from (
+        select tenant_id, min(property_id::text) as property_id, to_char(due_date, 'YYYY-MM') as m,
              avg(case when paid >= gross - 0.005 then (last_paid - due_date) end)::float8 as avg_days,
              count(*) filter (where paid >= gross - 0.005)::int as paid_n,
              count(*) filter (where paid < gross - 0.005)::int as unpaid_n
       from ch where property_id is not null and due_date < ${asOf}::date and due_date >= ${addMonths(asOf, -13)}::date
-      group by tenant_id, 3`)
-  ).map<TenantPayStat>((r) => ({ tenantId: r.tenant_id, propertyId: r.property_id, month: r.m, avgDaysToPay: r.avg_days, paidCount: r.paid_n, unpaidCount: r.unpaid_n }));
+      group by tenant_id, 3) q) as stats`);
+  await tx.execute(sql`select set_config('enable_nestloop', 'on', true), set_config('jit', 'on', true)`);
+
+  const income = charges!.income.map<MonthlyIncome>((r) => ({ propertyId: r.property_id, month: r.m, line: CHARGE_LINE[r.type] ?? "other_income", amount: r.amount }));
+
+  const billing = charges!.billing.map<MonthlyBilling>((r) => ({ propertyId: r.property_id, month: r.m, billed: r.billed, collected: r.collected }));
+
+  const openCharges = charges!.open.map<OpenCharge>((r) => ({ chargeId: r.id, leaseId: r.lease_id, propertyId: r.property_id, tenantId: r.tenant_id, dueDate: r.due, gross: r.gross, paid: r.paid }));
+
+  const payStats = charges!.stats.map<TenantPayStat>((r) => ({ tenantId: r.tenant_id, propertyId: r.property_id, month: r.m, avgDaysToPay: r.avg_days, paidCount: r.paid_n, unpaidCount: r.unpaid_n }));
 
   // Expenses are accrued over their service period: an annual invoice is spread across 12 months.
   const expenseRows = await rows<{ property_id: string; line: PnlLine; recoverable: boolean; sf: string; st: string; net: number }>(tx, sql`

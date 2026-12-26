@@ -186,6 +186,24 @@ async function main() {
     await page.goto(`${BASE}/`);
     await page.waitForURL(/\/sign-in/);
     step("an unauthenticated visitor is sent to the sign-in page");
+    {
+      // With the animation on: typing at once finishes it, a wrong password says so, a right one opens the app.
+      const actx = await newContext(browser);
+      await actx.addInitScript(() => localStorage.setItem("trackr.intro", "force"));
+      const a = await actx.newPage();
+      await a.goto(`${BASE}/sign-in`);
+      assert.match((await a.getAttribute(".as", "data-phase")) ?? "", /splash|in/);
+      await a.keyboard.type("x");
+      await a.waitForSelector('.as[data-phase="rest"]', { timeout: 1500 });
+      await a.fill('input[name="email"]', "nobody@example.test");
+      await a.fill('input[name="password"]', "not-the-password");
+      await a.click("button.as-eye");
+      assert.equal(await a.getAttribute('input[name="password"]', "type"), "text");
+      await a.click("button[type=submit]");
+      await a.waitForSelector("text=The email or password is not right.");
+      await actx.close();
+      step("the sign-in animation ends at the first key, and a wrong password is explained");
+    }
     await signIn(page, "demo@trackr.test", "definitely-the-wrong-password");
     await page.waitForSelector('[role="alert"]');
     step("a wrong password is refused");
