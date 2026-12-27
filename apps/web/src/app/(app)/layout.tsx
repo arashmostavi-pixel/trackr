@@ -53,6 +53,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* decides before the first paint whether the opening plays (once per tab) */}
       <script dangerouslySetInnerHTML={{ __html: INTRO_DECIDE }} />
       <Intro
+        waiting={say("Loading your portfolio", "Se încarcă portofoliul")}
         org={ctx.orgName}
         when={`${say("Portfolio at", "Portofoliu la")} ${new Intl.DateTimeFormat(ctx.locale === "ro" ? "ro-RO" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Bucharest" }).format(new Date())}`}
       />

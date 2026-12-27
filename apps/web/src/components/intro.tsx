@@ -1,24 +1,26 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { WordmarkLetters } from "@/components/logo";
 
 /**
  * The opening of the app: once per browser tab, on a full load.
  *
- * - 0 to 0.95 s: on a plain near-black screen the letters of the wordmark rise, then the organization
- *   and the date. Coming from sign-in the wordmark is already there (components/auth-stage.tsx).
- * - It holds until 1.05 s and until the page's content has arrived (3 s at most), so the screen
- *   never lifts onto an empty page.
- * - Then the screen sweeps up, left side first, trailing flat bands of blue, and the wordmark flies
- *   into the sidebar logo; the page settles in, its headline tiles rising one after another, figures
- *   counting up to their values, trend lines drawing and bars growing. 1.3 s later it is done.
+ * One rule: the wordmark only ever sits on near-black. It is printed on the near-black sheet and
+ * leaves with it; it never crosses the blue bands or the page. The sidebar's own logo is already in
+ * place underneath.
  *
- * The wordmark appears in CSS from the first paint. Everything else starts in one frame from one
- * attribute and moves with transform and opacity, which the browser animates off the main thread,
- * so the parts stay in step while the page's script is busy. Any click or key ends it at once. If
- * the script never runs, the screen fades after 4 s. It does not play when reduced motion is asked for, or under test
- * automation unless the tab's localStorage has trackr.intro=force.
+ * - Opened directly: the letters of the wordmark rise in the middle, then the organization and the date.
+ * - Coming from sign-in: the wordmark is already where the sidebar logo is (components/auth-stage.tsx
+ *   put it there), so nothing moves between the two pages. The organization and the date show only
+ *   when the page keeps you waiting.
+ * - Once the page's content is here, the sheet sweeps up, left side first, and three flat bands of
+ *   blue trail it. The page below is finished: no figure counts up, no line draws itself.
+ *
+ * It starts in CSS from the first paint and moves with transform only. Any click or key ends it at
+ * once. After 2 s of waiting it says that it is loading. If the script never runs, the screen fades
+ * after 8 s. It does not play when reduced motion is asked for, or under test automation unless the
+ * tab's localStorage has trackr.intro=force.
  */
 
 const KEY = "trackr.intro";
@@ -27,69 +29,54 @@ const KEY = "trackr.intro";
 export const INTRO_DECIDE = `try{var d=document.documentElement;var n=sessionStorage.getItem("trackr.entry");sessionStorage.removeItem("trackr.entry");if(!sessionStorage.getItem("${KEY}")&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&(!navigator.webdriver||localStorage.getItem("${KEY}")==="force")){d.setAttribute("data-intro",n?"signed":"");sessionStorage.setItem("${KEY}","1")}}catch(e){}`;
 
 // Times on the opening's own clock: from when its CSS animations start, at the browser's first frame.
-const HOLD_END = 1050; // the earliest lift: names read
-const HOLD_SIGNED = 620; // after sign-in the wordmark is already on screen
-const LIFT_LATEST = 3000; // lift even if the page's content is still loading
-const SETTLE = 1450; // from the lift until everything is in place
+const HOLD = 1050; // opened directly: long enough to read the names
+const HOLD_SIGNED = 200; // from sign-in: the wordmark has been there all along
+const NAMES_AT = 700; // from sign-in: when the names appear (globals.css has the same number)
+const NAMES_READ = 1500; // once they have started to appear, stay until they can be read
+const LIFT_LATEST = 7000; // lift even if the page's content is still loading
+const SETTLE = 800; // from the lift until the last band has left
 
-export function Intro({ org, when }: { org: string; when: string }) {
-  const markRef = useRef<HTMLDivElement>(null);
-
+export function Intro({ org, when, waiting }: { org: string; when: string; waiting: string }) {
   useEffect(() => {
     const root = document.documentElement;
+    // Sign-in has no account yet to ask: it speaks the language this browser last used here.
+    try { localStorage.setItem("trackr.lang", document.querySelector(".shell")?.getAttribute("lang") ?? ""); } catch { /* storage off */ }
     if (!root.hasAttribute("data-intro")) return;
-    const timers: ReturnType<typeof setTimeout>[] = [];
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const signed = root.getAttribute("data-intro") === "signed";
     let lifted = false;
-    let ended = false;
-    let skipped = false;
     let raf = 0;
     // The opening's clock: the screen's own fallback fade, which starts at the first frame and runs
-    // (in its 4 s delay) until the lift. Its first animations may be over before this script runs.
+    // (in its delay) until the lift.
     const clockAnim = document.querySelector(".intro")?.getAnimations()[0];
     const clock = () => (typeof clockAnim?.currentTime === "number" ? clockAnim.currentTime : 0);
     const pageReady = () => !!document.querySelector(".page-frame > :not(.route-loading)") && !document.querySelector(".page-frame > .route-loading");
 
     const end = () => {
-      if (ended) return;
-      ended = true;
       cancelAnimationFrame(raf);
-      timers.forEach(clearTimeout);
+      clearTimeout(timer);
       for (const a of ["data-intro", "data-intro-lift", "data-intro-skip"]) root.removeAttribute(a);
     };
-
-    // Everything that moves at the lift starts in the same frame, from one attribute, and moves with
-    // transform and opacity, so it stays in step however busy the page's script is.
-    const lift = () => {
-      if (lifted) return;
+    const lift = (ms: number) => {
       lifted = true;
-      const mark = markRef.current?.getBoundingClientRect();
-      const logo = document.querySelector(".side .brand svg")?.getBoundingClientRect();
-      if (mark?.width && logo?.width) {
-        root.style.setProperty("--fly-x", `${logo.left + logo.width / 2 - (mark.left + mark.width / 2)}px`);
-        root.style.setProperty("--fly-y", `${logo.top + logo.height / 2 - (mark.top + mark.height / 2)}px`);
-        root.style.setProperty("--fly-k", `${logo.width / mark.width}`);
-      }
-      root.setAttribute("data-intro-lift", "");
-      timers.push(setTimeout(countUp, skipped ? 0 : 90));
-      timers.push(setTimeout(end, skipped ? 260 : SETTLE));
+      cancelAnimationFrame(raf);
+      // names that have not appeared by now stay away, rather than flash up on a leaving sheet
+      root.setAttribute("data-intro-lift", signed && clock() < NAMES_AT + 200 ? "plain" : "");
+      clearTimeout(timer);
+      timer = setTimeout(end, ms);
     };
 
-    const hold = root.getAttribute("data-intro") === "signed" ? HOLD_SIGNED : HOLD_END;
+    let readyAt: number | null = null;
     const watch = () => {
-      if (ended || lifted) return;
       const t = clock();
-      if ((t >= hold && pageReady()) || t >= LIFT_LATEST) lift();
+      if (readyAt == null && pageReady()) readyAt = t;
+      const hold = !signed ? HOLD : readyAt != null && readyAt > NAMES_AT ? NAMES_READ : HOLD_SIGNED;
+      if ((readyAt != null && t >= hold) || t >= LIFT_LATEST) lift(SETTLE);
       else raf = requestAnimationFrame(watch);
     };
     watch();
 
-    const skip = () => {
-      if (ended) return;
-      skipped = true;
-      root.setAttribute("data-intro-skip", "");
-      if (!lifted) lift();
-      else { timers.forEach(clearTimeout); timers.push(setTimeout(end, 260)); }
-    };
+    const skip = () => { root.setAttribute("data-intro-skip", ""); if (lifted || pageReady()) lift(260); };
     const onKey = (e: KeyboardEvent) => { if (!["Shift", "Control", "Alt", "Meta"].includes(e.key)) skip(); };
     window.addEventListener("pointerdown", skip, { once: true });
     window.addEventListener("keydown", onKey);
@@ -102,55 +89,26 @@ export function Intro({ org, when }: { org: string; when: string }) {
 
   return (
     <div className="intro" aria-hidden>
-      <div className="intro-bg">
-        {/* flat sheets with a slanted wave as lower edge; the top one is the screen, the rest trail it */}
-        {["oklch(0.8 0.06 254)", "oklch(0.6 0.115 254)", "oklch(0.45 0.13 254)", "oklch(0.18 0.005 254)"].map((fill, i) => (
-          <svg key={fill} viewBox="0 0 1000 1600" preserveAspectRatio="none" style={{ "--b": 3 - i } as React.CSSProperties}><path fill={fill} d="M0 0H1000V1560C840 1600 700 1420 540 1330S260 1250 0 1020Z" /></svg>
-        ))}
-      </div>
-      <div className="intro-stage">
-        <div className="intro-mark" ref={markRef}>
-          <WordmarkLetters height={52} />
-        </div>
-        <div className="intro-words">
-          <div className="intro-org">{org}</div>
-          <div className="intro-when">{when}</div>
+      {["oklch(0.8 0.06 254)", "oklch(0.6 0.115 254)", "oklch(0.45 0.13 254)"].map((fill, i) => (
+        <div key={fill} className="intro-sheet" style={{ "--b": 3 - i } as React.CSSProperties}><Sheet fill={fill} /></div>
+      ))}
+      {/* the screen itself, with everything printed on it */}
+      <div className="intro-sheet">
+        <Sheet fill="oklch(0.18 0.005 254)" />
+        <div className="intro-stage">
+          <div className="intro-mark"><WordmarkLetters height={52} /></div>
+          <div className="intro-words">
+            <div className="intro-org">{org}</div>
+            <div className="intro-when">{when}</div>
+            <div className="intro-waiting">{waiting}</div>
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-/**
- * The headline figures count from zero to their value in 700 ms. The text is read from the page
- * and written back exactly as it was, so the final figure is always the one the server rendered.
- */
-function countUp() {
-  const nodes = [...document.querySelectorAll<HTMLElement>(".headline .hl-val")].slice(0, 8);
-  const ro = (document.querySelector(".shell")?.getAttribute("lang") ?? "en") === "ro";
-  const items = nodes.flatMap((el) => {
-    const text = el.firstChild;
-    if (!text || text.nodeType !== Node.TEXT_NODE) return [];
-    const raw = text.textContent ?? "";
-    const m = /^([^\d-]*)(-?[\d.,\s\u00a0\u202f]*\d)(.*)$/.exec(raw);
-    if (!m) return [];
-    const [, pre, num, post] = m;
-    const dec = ro ? "," : ".";
-    const lastDec = num!.lastIndexOf(dec);
-    const decimals = lastDec >= 0 && /^\d+$/.test(num!.slice(lastDec + 1)) ? num!.length - lastDec - 1 : 0;
-    const value = Number(num!.replace(/[^\d,.-]/g, "").replace(ro ? /\./g : /,/g, "").replace(",", "."));
-    if (!Number.isFinite(value) || value === 0) return [];
-    const fmt = new Intl.NumberFormat(ro ? "ro-RO" : "en-GB", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-    return [{ text, raw, pre: pre!, post: post!, value, fmt }];
-  });
-  if (!items.length) return;
-  const start = performance.now();
-  const ease = (t: number) => 1 - Math.pow(1 - t, 3);
-  const tick = (now: number) => {
-    const t = Math.min(1, (now - start) / 700);
-    for (const i of items) i.text.textContent = t >= 1 ? i.raw : i.pre + i.fmt.format(i.value * ease(t)) + i.post;
-    if (t < 1 && !document.documentElement.hasAttribute("data-intro-skip")) requestAnimationFrame(tick);
-    else for (const i of items) i.text.textContent = i.raw;
-  };
-  requestAnimationFrame(tick);
+/** A flat sheet, taller than the screen, with a slanted wave as lower edge. */
+function Sheet({ fill }: { fill: string }) {
+  return <svg viewBox="0 0 1000 1600" preserveAspectRatio="none"><path fill={fill} d="M0 0H1000V1560C840 1600 700 1420 540 1330S260 1250 0 1020Z" /></svg>;
 }

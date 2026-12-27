@@ -11,8 +11,11 @@ import { WordmarkLetters } from "@/components/logo";
  * - Then flat bands of blue sweep up from the lower left and settle into a calm curve, the wordmark
  *   moves to the corner, and the form arrives on a sheet with a curved edge.
  * - From sign-in to the code the bands flow to another shape.
- * - Once signed in, near-black closes over everything with the wordmark back in the middle, which is
- *   exactly how the app's own opening starts (components/intro.tsx), so the two read as one move.
+ * - Once signed in the field is cleared, not covered: the bands sink off the bottom, the sheet leaves
+ *   to its side, and the wordmark makes one short move over plain near-black to the exact place of
+ *   the sidebar logo. The app's own opening (components/intro.tsx) starts from that same picture.
+ *
+ * The wordmark never sits on anything but near-black.
  *
  * The bands are drawn on a canvas and only while they move; at rest nothing runs. Any key or click
  * finishes the opening at once. With reduced motion, or under test automation, everything is in its
@@ -26,7 +29,11 @@ export const useAuthStage = () => useContext(Stage);
 const HOLD = 820; // the wordmark alone
 const SWEEP = 1500;
 const FLOW = 1000; // from one screen to the next
-const LEAVE = 640;
+// Leaving: the lowest band goes first.
+const CLEAR_AT = 60;
+const CLEAR = 440;
+const CLEAR_STEP = 20;
+const LEAVE = CLEAR_AT + CLEAR + (5 - 1) * CLEAR_STEP;
 
 // Flat colours only. The first is the field itself; the bands go from deep to light and back.
 const FIELD = "oklch(0.18 0.005 254)";
@@ -60,9 +67,12 @@ export function AuthStage({ children }: { children: React.ReactNode }) {
   const shape = useRef({ from: 0 as 0 | 1, to: 0 as 0 | 1, at: -Infinity });
   const api = useRef({ run: () => {}, leave: (to: string) => { window.location.href = to; } });
 
-  // These screens speak the browser's language: Romanian for Romanian browsers, English otherwise.
+  // The language last used in the app on this browser; before that, Romanian for Romanian browsers and
+  // English otherwise.
   useEffect(() => {
-    const l: Lang = navigator.language.toLowerCase().startsWith("ro") ? "ro" : "en";
+    let last: string | null = null;
+    try { last = localStorage.getItem("trackr.lang"); } catch { /* storage off */ }
+    const l: Lang = last === "ro" || last === "en" ? last : navigator.language.toLowerCase().startsWith("ro") ? "ro" : "en";
     setLang(l);
     document.documentElement.lang = l;
   }, []);
@@ -99,7 +109,8 @@ export function AuthStage({ children }: { children: React.ReactNode }) {
     const draw = (now: number) => {
       const sweep = clamp((now - sweepAt) / SWEEP);
       const flow = still ? 1 : inOut(clamp((now - shape.current.at) / FLOW));
-      const cover = clamp((now - leaveAt) / LEAVE);
+      const leaving = leaveAt !== Infinity;
+      const gone = (delay: number) => (leaving ? inOut(clamp((now - leaveAt - CLEAR_AT - delay) / CLEAR)) : 0);
       const panel = panelRef.current!;
       const wide = panel.offsetLeft > 40;
       const field = wide ? H : panel.offsetTop;
@@ -109,9 +120,9 @@ export function AuthStage({ children }: { children: React.ReactNode }) {
         BANDS.forEach((colour, i) => below((u) => {
           // The left side leads, so each band crosses the screen as a diagonal before it settles.
           const e = outQuart(clamp((sweep - u * 0.16 - i * 0.055) / 0.62));
-          return field * mix(rest(shape.current.from, i, u, wide), rest(shape.current.to, i, u, wide), flow) + (1 - e) * H * 1.35;
+          return field * mix(rest(shape.current.from, i, u, wide), rest(shape.current.to, i, u, wide), flow) + (1 - e) * H * 1.35 + gone((BANDS.length - 1 - i) * CLEAR_STEP) * H * 1.15;
         }, colour));
-        const e = outQuart(clamp((sweep - 0.24) / 0.6));
+        const e = outQuart(clamp((sweep - 0.24) / 0.6)) - gone(0);
         g.fillStyle = getComputedStyle(root).colorScheme === "dark" ? "oklch(0.24 0.008 254)" : "oklch(1 0 0)";
         g.beginPath();
         if (wide) {
@@ -127,11 +138,15 @@ export function AuthStage({ children }: { children: React.ReactNode }) {
         }
         g.fill();
       }
-      if (cover > 0) [BANDS[1]!, BANDS[2]!, FIELD].forEach((colour, i) => below((u) => (1 - inOut(clamp((cover - u * 0.14 - i * 0.09) / 0.66))) * H * 1.12 - H * 0.08, colour));
-      return sweep < 1 && sweepAt !== Infinity ? true : flow < 1 || (cover > 0 && cover < 1);
+      // Until the last step is really drawn: a frame can carry a time from just before leaveAt.
+      return (sweep < 1 && sweepAt !== Infinity) || flow < 1 || (leaving && now - leaveAt < LEAVE);
     };
 
-    const tick = (now: number) => { raf = draw(now) ? requestAnimationFrame(tick) : 0; };
+    let away = () => {};
+    const tick = (now: number) => {
+      raf = draw(now) ? requestAnimationFrame(tick) : 0;
+      if (!raf && leaveAt !== Infinity) away(); // the field is plain near-black: change page
+    };
     const run = () => { if (!raf) raf = requestAnimationFrame(tick); };
     const size = () => {
       W = root.clientWidth; H = root.clientHeight;
@@ -161,7 +176,8 @@ export function AuthStage({ children }: { children: React.ReactNode }) {
         sweepAt = Math.min(sweepAt, performance.now() - SWEEP);
         leaveAt = performance.now();
         run();
-        timers.push(setTimeout(() => { window.location.href = to; }, LEAVE));
+        away = () => { away = () => {}; window.location.href = to; };
+        timers.push(setTimeout(() => away(), LEAVE + 700)); // a hidden tab draws no frames
       },
     };
 
@@ -198,7 +214,7 @@ export function AuthStage({ children }: { children: React.ReactNode }) {
     <Stage.Provider value={{ lang, leave: (to) => api.current.leave(to) }}>
       <div className="as" data-phase="splash" ref={rootRef} suppressHydrationWarning>
         <canvas ref={canvasRef} aria-hidden />
-        <div className="as-mark"><WordmarkLetters height={22} /></div>
+        <div className="as-mark"><WordmarkLetters height={17} /></div>
         <header className="as-hello" key={path}>
           <h1 aria-label={words.title}>{words.title.split(" ").map((w, i) => <span key={i} aria-hidden style={{ "--i": i } as React.CSSProperties}>{w} </span>)}</h1>
           <p>{words.text}</p>
