@@ -179,8 +179,8 @@ set aside:
 - `components/auth-stage.tsx` holds the sign-in, two-factor and no-organization screens. The
   wordmark's letters rise on near-black, flat bands of blue sweep up on a canvas, and the form arrives
   on a sheet with a curved edge. The canvas draws only while something moves.
-- After sign-in the screen closes to near-black with the wordmark in the middle, the first frame of
-  the app's own opening (`components/intro.tsx`), told by `trackr.entry` in the tab's session storage.
+- After sign-in the bands sink away and the sheet leaves, so the field is plain near-black, while the
+  wordmark moves to the sidebar logo's place. That is the first frame of the app's own opening (`components/intro.tsx`), told by `trackr.entry` in the tab's session storage.
 - Any key or click finishes either one. Reduced motion and test automation go straight to the end.
 
 ## Saving, and being told about it
@@ -409,6 +409,7 @@ Measured with Chrome slowed 4x (`Emulation.setCPUThrottlingRate`); the scripts a
 - **Long tables.** Row links (`RowLink`, and `TenantLink`, which uses it) fetch their page on hover or focus, not when they scroll into view. The tenants list has about 200 of them.
 - **The opening** (`components/intro.tsx`) plays once per browser tab on a full load.
   - Before the first paint, an inline script decides whether it plays. It skips under reduced motion and under test automation; `localStorage trackr.intro=force` overrides the automation check.
-  - The mark draws in CSS from the first frame.
-  - The lift starts from one attribute once 1.05 s have passed and the page's content is in, or at 3 s regardless. The shutter, the mark's flight into the sidebar logo and the page settling in all move with transform and opacity, so they stay in step while hydration keeps the main thread busy.
-  - Any click or key ends it. Without JavaScript it fades after 4 s.
+  - Opened directly, the letters rise in the middle of the screen, in CSS from the first frame.
+  - The wordmark only ever sits on near-black: it is printed on the near-black sheet and leaves with it, and the sidebar logo is already in place underneath. After sign-in both pages show it at the sidebar logo's exact position, so `.as-mark` and `.intro-mark` in `globals.css` must keep the same numbers as `.side .brand`.
+  - The lift starts from one attribute once the page's content is in, and no sooner than 1.05 s (0.2 s after sign-in), or at 7 s regardless. After 2 s it says that the portfolio is loading. Only the sheets move, with transform; the page below is finished and no figure counts up.
+  - Any click or key ends it. Without JavaScript it fades after 8 s.
